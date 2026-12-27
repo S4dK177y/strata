@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Strata</string>
+    <string name="bootstrap_subtitle">Native Android foundation · Stage 0</string>
+    <string name="bootstrap_abi_label">ABI: %1$s</string>
+    <string name="bootstrap_code_label">code %1$d</string>
+    <string name="bootstrap_sample_balance_label">Sample balance (tabular-nums)</string>
+    <string name="bootstrap_sample_balance_value">148 250,00 ₽</string>
+    <string name="bootstrap_privacy_blur">Privacy Blur &amp; FLAG_SECURE</string>
+    <string name="bootstrap_privacy_blur_desc">Blurs money amounts and hides app preview in Recents</string>
+    <string name="bootstrap_appearance_title">Appearance</string>
+    <string name="bootstrap_theme_label">Theme</string>
+    <string name="bootstrap_theme_system">System</string>
+    <string name="bootstrap_theme_light">Light</string>
+    <string name="bootstrap_theme_dark">Dark</string>
+    <string name="bootstrap_accent_label">Accent palette</string>
+    <string name="bootstrap_language_label">Language</string>
+    <string name="bootstrap_lang_ru">Русский</string>
+    <string name="bootstrap_lang_en">English</string>
+    <string name="bootstrap_updates_title">Updates (GitHub Releases)</string>
+    <string name="bootstrap_updates_idle">Check for signed APK releases directly from GitHub</string>
+    <string name="bootstrap_updates_checking">Checking GitHub Releases…</string>
+    <string name="bootstrap_updates_up_to_date">Up to date (v%1$s)</string>
+    <string name="bootstrap_updates_available">New version available: %1$s</string>
+    <string name="bootstrap_updates_matched_abi">Package: %1$s</string>
+    <string name="bootstrap_updates_downloading">Downloading update… %1$d%%</string>
+    <string name="bootstrap_updates_downloading_unknown">Downloading update…</string>
+    <string name="bootstrap_updates_verifying">Verifying SHA-256 checksum…</string>
+    <string name="bootstrap_updates_ready">Verified and ready to install (%1$s)</string>
+    <string name="bootstrap_updates_check_button">Check for updates</string>
+    <string name="bootstrap_updates_download_button">Download &amp; verify</string>
+    <string name="bootstrap_updates_install_button">Install APK</string>
+    <string name="bootstrap_updates_notify_button">Enable update notifications</string>
+    <string name="bootstrap_updates_install_permission">Allow installing unknown apps to finish updating</string>
+    <string name="bootstrap_dev_url_title">Custom Server URL</string>
+    <string name="bootstrap_dev_url_desc">Override the Strata API base URL for emulator or local testing. Leave empty to use the default production endpoint.</string>
+    <string name="bootstrap_dev_url_hint">https://strata-delta-one.vercel.app</string>
+    <string name="bootstrap_save">Save</string>
+    <string name="bootstrap_cancel">Cancel</string>
+    <string name="bootstrap_custom_url_badge">Custom API: %1$s</string>
+</resources>

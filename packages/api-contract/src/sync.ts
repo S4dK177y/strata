@@ -13,6 +13,7 @@ import {
   RateDecimalSchema,
   RecurringCadenceSchema,
   SavingsAccrualTypeSchema,
+  SavingsAutoAccrualModeSchema,
   TransactionSourceSchema,
   TransactionStatusSchema,
   TransactionTypeSchema,
@@ -84,6 +85,7 @@ export const SyncPullResponseSchema = z
   .object({
     server_time: IsoDateTimeSchema,
     since: IsoDateTimeSchema.nullable(),
+    next_since: IsoDateTimeSchema.nullable().optional(),
     has_more: z.boolean(),
     changes: SyncChangesBundleSchema,
   })
@@ -103,6 +105,10 @@ export const AccountUpsertPayloadSchema = z.object({
     .nullable()
     .default(null),
   is_active: z.boolean().default(true),
+  is_default: z.boolean().default(false),
+  credit_payment_due_day: z.int().min(1).max(31).nullable().default(null),
+  credit_grace_end_date: IsoDateSchema.nullable().default(null),
+  credit_min_payment_minor: NonNegativeMinorUnitsSchema.nullable().default(null),
   sort_order: z.int().default(0),
   created_at: IsoDateTimeSchema.optional(),
 });
@@ -115,6 +121,11 @@ export const SavingsRuleUpsertPayloadSchema = z.object({
   promo_end_date: IsoDateSchema.nullable().default(null),
   capitalization: z.boolean().default(true),
   min_balance_override_minor: NonNegativeMinorUnitsSchema.nullable().default(null),
+  auto_accrual: z.boolean().default(false),
+  payout_day: z.int().min(1).max(31).default(1),
+  auto_accrual_mode: SavingsAutoAccrualModeSchema.default("draft"),
+  payout_account_id: z.uuid().nullable().default(null),
+  last_accrued_period: PeriodKeySchema.nullable().default(null),
   created_at: IsoDateTimeSchema.optional(),
 });
 

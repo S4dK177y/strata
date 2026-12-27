@@ -69,3 +69,10 @@ Before making changes in any new chat or session:
    - NEVER run destructive migrations or commands (`supabase db reset`, `TRUNCATE`, `DROP TABLE`, `DROP COLUMN`, or scripts that overwrite/delete existing user rows).
    - Every schema, API, and math change MUST be strictly additive and backward-compatible (`ADD COLUMN IF NOT EXISTS ... DEFAULT ...`, safe indexes, non-breaking RPC/RLS updates) with zero impact on existing data.
    - All QA and Playwright E2E runs MUST use strictly isolated ephemeral test accounts and clean up **only** their own created `user_id`.
+13. **Web ⇄ Android Lockstep & Unified SemVer (`apps/android`):**
+   - The monorepo uses a single SemVer 2.0.0 version sourced from root `package.json` (`"version"`). Run `npm run version:sync` to update `apps/web/package.json` and `apps/android/version.properties`, and `npm run version:sync -- --check` to verify parity (including `CHANGELOG.md` `## [X.Y.Z]` heading).
+   - Deterministic Android `versionCode` formula: `VERSION_CODE_BASE = (MAJOR * 10_000_000) + (MINOR * 100_000) + (PATCH * 1_000)`, plus `ABI_OFFSET` (`0` = `universal`, `2` = `arm64-v8a`, `3` = `x86_64`).
+   - Starting with **`v1.0.0`**, no product feature is considered complete until changes are applied synchronously across `packages/*`, `apps/web`, and `apps/android`, tested on both platforms, and verified visually.
+   - Before finishing any Android task or stage, run (with JDK 21 toolchain, never system JDK 27):
+     `JAVA_HOME=/home/admin/.local/share/jdks/jdk-21 ./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug`
+   - Never commit keystores (`*.jks`, `*.keystore`), `apps/android/signing.properties`, or `apps/android/local.properties`.

@@ -704,4 +704,121 @@ describe("@strata/api-contract", () => {
       }).success
     ).toBe(false);
   });
+
+  it("supports PR 8.5 fields and next_since in PR 10.0 sync schemas", () => {
+    const pushDefaulted = SyncPushRequestSchema.parse({
+      mutations: [
+        {
+          entity: "accounts",
+          operation: "upsert",
+          id: UUID_1,
+          updated_at: "2026-12-27T10:00:00Z",
+          payload: {
+            name: "Main Debit",
+            type: "debit",
+          },
+        },
+        {
+          entity: "savings_rules",
+          operation: "upsert",
+          id: UUID_2,
+          updated_at: "2026-12-27T10:00:00Z",
+          payload: {
+            account_id: UUID_1,
+            base_rate: 0.14,
+          },
+        },
+      ],
+    });
+    expect(pushDefaulted.mutations[0]?.operation).toBe("upsert");
+    if (pushDefaulted.mutations[0]?.operation === "upsert" && pushDefaulted.mutations[0].entity === "accounts") {
+      expect(pushDefaulted.mutations[0].payload.is_default).toBe(false);
+      expect(pushDefaulted.mutations[0].payload.credit_payment_due_day).toBeNull();
+      expect(pushDefaulted.mutations[0].payload.credit_grace_end_date).toBeNull();
+      expect(pushDefaulted.mutations[0].payload.credit_min_payment_minor).toBeNull();
+    }
+    if (
+      pushDefaulted.mutations[1]?.operation === "upsert" &&
+      pushDefaulted.mutations[1].entity === "savings_rules"
+    ) {
+      expect(pushDefaulted.mutations[1].payload.auto_accrual).toBe(false);
+      expect(pushDefaulted.mutations[1].payload.payout_day).toBe(1);
+      expect(pushDefaulted.mutations[1].payload.auto_accrual_mode).toBe("draft");
+      expect(pushDefaulted.mutations[1].payload.payout_account_id).toBeNull();
+      expect(pushDefaulted.mutations[1].payload.last_accrued_period).toBeNull();
+    }
+
+    const pushExplicit = SyncPushRequestSchema.safeParse({
+      mutations: [
+        {
+          entity: "accounts",
+          operation: "upsert",
+          id: UUID_1,
+          updated_at: "2026-12-27T10:00:00Z",
+          payload: {
+            name: "Credit Card",
+            type: "credit",
+            credit_limit_minor: 5000000,
+            is_default: true,
+            credit_payment_due_day: 25,
+            credit_grace_end_date: "2027-02-15",
+            credit_min_payment_minor: 150000,
+          },
+        },
+        {
+          entity: "savings_rules",
+          operation: "upsert",
+          id: UUID_2,
+          updated_at: "2026-12-27T10:00:00Z",
+          payload: {
+            account_id: UUID_1,
+            base_rate: 0.14,
+            promo_rate: 0.2,
+            promo_end_date: "2027-03-01",
+            auto_accrual: true,
+            payout_day: 28,
+            auto_accrual_mode: "confirmed",
+            payout_account_id: UUID_3,
+            last_accrued_period: "2026-11",
+          },
+        },
+      ],
+    });
+    expect(pushExplicit.success).toBe(true);
+
+    const badPeriod = SyncPushRequestSchema.safeParse({
+      mutations: [
+        {
+          entity: "savings_rules",
+          operation: "upsert",
+          id: UUID_2,
+          updated_at: "2026-12-27T10:00:00Z",
+          payload: {
+            account_id: UUID_1,
+            last_accrued_period: "2026-13",
+          },
+        },
+      ],
+    });
+    expect(badPeriod.success).toBe(false);
+
+    const pullParsed = SyncPullResponseSchema.parse({
+      server_time: "2026-12-27T12:00:00.000Z",
+      since: "2026-12-27T10:00:00.000Z",
+      next_since: "2026-12-27T11:00:00.000Z",
+      has_more: true,
+      changes: {
+        accounts: [],
+        savings_rules: [],
+        categories: [],
+        goals: [],
+        goal_transfers: [],
+        recurring_payments: [],
+        recurring_payment_marks: [],
+        debts: [],
+        transactions: [],
+      },
+    });
+    expect(pullParsed.next_since).toBe("2026-12-27T11:00:00.000Z");
+  });
 });

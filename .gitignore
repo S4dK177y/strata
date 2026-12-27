@@ -35,3 +35,13 @@ Thumbs.db
 .windsurf/
 .vercel
 .env*
+
+# Android local state, build outputs & signing secrets
+apps/android/.gradle/
+apps/android/.kotlin/
+apps/android/local.properties
+apps/android/signing.properties
+apps/android/**/build/
+*.jks
+*.keystore
+*.hprof

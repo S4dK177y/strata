@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Strata</string>
+    <string name="bootstrap_subtitle">Нативный Android-клиент · Этап 0</string>
+    <string name="bootstrap_abi_label">ABI: %1$s</string>
+    <string name="bootstrap_code_label">code %1$d</string>
+    <string name="bootstrap_sample_balance_label">Пример баланса (tabular-nums)</string>
+    <string name="bootstrap_sample_balance_value">148 250,00 ₽</string>
+    <string name="bootstrap_privacy_blur">Privacy Blur и FLAG_SECURE</string>
+    <string name="bootstrap_privacy_blur_desc">Размывает суммы и скрывает экран в списке недавних</string>
+    <string name="bootstrap_appearance_title">Оформление</string>
+    <string name="bootstrap_theme_label">Тема</string>
+    <string name="bootstrap_theme_system">Системная</string>
+    <string name="bootstrap_theme_light">Светлая</string>
+    <string name="bootstrap_theme_dark">Тёмная</string>
+    <string name="bootstrap_accent_label">Акцентная палитра</string>
+    <string name="bootstrap_language_label">Язык</string>
+    <string name="bootstrap_lang_ru">Русский</string>
+    <string name="bootstrap_lang_en">English</string>
+    <string name="bootstrap_updates_title">Обновления (GitHub Releases)</string>
+    <string name="bootstrap_updates_idle">Проверка подписанных APK-релизов напрямую из GitHub</string>
+    <string name="bootstrap_updates_checking">Проверяем GitHub Releases…</string>
+    <string name="bootstrap_updates_up_to_date">Актуальная версия (v%1$s)</string>
+    <string name="bootstrap_updates_available">Доступна новая версия: %1$s</string>
+    <string name="bootstrap_updates_matched_abi">Пакет: %1$s</string>
+    <string name="bootstrap_updates_downloading">Скачивание… %1$d%%</string>
+    <string name="bootstrap_updates_downloading_unknown">Скачивание обновления…</string>
+    <string name="bootstrap_updates_verifying">Проверка контрольной суммы SHA-256…</string>
+    <string name="bootstrap_updates_ready">Проверено и готово к установке (%1$s)</string>
+    <string name="bootstrap_updates_check_button">Проверить обновления</string>
+    <string name="bootstrap_updates_download_button">Скачать и проверить</string>
+    <string name="bootstrap_updates_install_button">Установить APK</string>
+    <string name="bootstrap_updates_notify_button">Включить уведомления об обновлениях</string>
+    <string name="bootstrap_updates_install_permission">Разрешите установку из неизвестных источников для обновления</string>
+    <string name="bootstrap_dev_url_title">Свой адрес сервера</string>
+    <string name="bootstrap_dev_url_desc">Переопределяет базовый URL Strata API для эмулятора или локальной отладки. Оставьте пустым для production-сервера.</string>
+    <string name="bootstrap_dev_url_hint">https://strata-delta-one.vercel.app</string>
+    <string name="bootstrap_save">Сохранить</string>
+    <string name="bootstrap_cancel">Отмена</string>
+    <string name="bootstrap_custom_url_badge">Свой API: %1$s</string>
+</resources>

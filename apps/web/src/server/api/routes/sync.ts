@@ -126,6 +126,7 @@ interface UntypedSyncQueryBuilder<Row> {
   gte: (col: string, val: string) => UntypedSyncQueryBuilder<Row>;
   order: (col: string, opts?: { ascending?: boolean }) => UntypedSyncQueryBuilder<Row>;
   limit: (n: number) => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
+  then: PromiseLike<{ data: Row[] | null; error: { message: string } | null }>["then"];
 }
 
 function getSyncSelectBuilder<T extends SyncEntityName>(
@@ -137,17 +138,40 @@ function getSyncSelectBuilder<T extends SyncEntityName>(
   );
 }
 
+interface EntityDeltaResult<T extends SyncEntityName> {
+  rows: SyncTableRow<T>[];
+  hasMore: boolean;
+  cursor: string | null;
+  error: string | null;
+}
+
+function isSameTimestamp(a: string, b: string): boolean {
+  const aMs = Date.parse(a);
+  const bMs = Date.parse(b);
+  if (!Number.isNaN(aMs) && !Number.isNaN(bMs)) {
+    return aMs === bMs;
+  }
+  return a === b;
+}
+
+function advanceIsoByOneMs(iso: string): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return iso;
+  return new Date(ms + 1).toISOString();
+}
+
 async function pullEntityDelta<T extends SyncEntityName>(
   supabase: NonNullable<ApiEnv["Variables"]["auth"]>["supabase"],
   table: T,
   userId: string,
   since: string | undefined,
   limit: number
-): Promise<{ rows: SyncTableRow<T>[]; hasMore: boolean; error: string | null }> {
+): Promise<EntityDeltaResult<T>> {
   let query = getSyncSelectBuilder(supabase, table)
     .select("*")
     .eq("user_id", userId)
-    .order("updated_at", { ascending: true });
+    .order("updated_at", { ascending: true })
+    .order("id", { ascending: true });
 
   if (since) {
     query = query.gte("updated_at", since);
@@ -155,14 +179,38 @@ async function pullEntityDelta<T extends SyncEntityName>(
 
   const { data, error } = await query.limit(limit + 1);
   if (error) {
-    return { rows: [], hasMore: false, error: error.message };
+    return { rows: [], hasMore: false, cursor: null, error: error.message };
   }
 
-  const rows = data ?? [];
-  const hasMore = rows.length > limit;
+  const rawRows = data ?? [];
+  const hasMore = rawRows.length > limit;
+  let rows = hasMore ? rawRows.slice(0, limit) : rawRows;
+  let cursor: string | null = null;
+
+  if (hasMore && rows.length > 0) {
+    const lastRowUpdatedAt = rows[rows.length - 1]!.updated_at;
+    if (since && rows.every((row) => isSameTimestamp(row.updated_at, since))) {
+      // Degenerate tie: more than `limit` rows share the exact `since` timestamp.
+      // Return the full tie-set and advance cursor by +1ms so pagination never stalls.
+      const tieRes = await getSyncSelectBuilder(supabase, table)
+        .select("*")
+        .eq("user_id", userId)
+        .eq("updated_at", since)
+        .order("id", { ascending: true });
+      if (tieRes.error) {
+        return { rows: [], hasMore: false, cursor: null, error: tieRes.error.message };
+      }
+      rows = tieRes.data ?? rows;
+      cursor = advanceIsoByOneMs(since);
+    } else {
+      cursor = lastRowUpdatedAt;
+    }
+  }
+
   return {
-    rows: hasMore ? rows.slice(0, limit) : rows,
+    rows,
     hasMore,
+    cursor,
     error: null,
   };
 }
@@ -241,16 +289,30 @@ export function createSyncRouter(deps: ApiDependencies) {
       return c.json({ error: "SYNC_PULL_FAILED", message: firstError }, 500);
     }
 
-    const hasMore =
-      accounts.hasMore ||
-      savingsRules.hasMore ||
-      categories.hasMore ||
-      goals.hasMore ||
-      goalTransfers.hasMore ||
-      recurringPayments.hasMore ||
-      recurringPaymentMarks.hasMore ||
-      debts.hasMore ||
-      transactions.hasMore;
+    const allResults = [
+      accounts,
+      savingsRules,
+      categories,
+      goals,
+      goalTransfers,
+      recurringPayments,
+      recurringPaymentMarks,
+      debts,
+      transactions,
+    ];
+    const hasMore = allResults.some((res) => res.hasMore);
+
+    let nextSince: string = serverTime;
+    if (hasMore) {
+      const pendingCursors = allResults
+        .filter((res) => res.hasMore && res.cursor !== null)
+        .map((res) => res.cursor as string);
+      if (pendingCursors.length > 0) {
+        nextSince = pendingCursors.reduce((earliest, candidate) =>
+          compareIsoDesc(earliest, candidate) ? candidate : earliest
+        );
+      }
+    }
 
     const changes: SyncChangesBundle = {
       accounts: accounts.rows as SyncChangesBundle["accounts"],
@@ -276,6 +338,7 @@ export function createSyncRouter(deps: ApiDependencies) {
       {
         server_time: serverTime,
         since: since ?? null,
+        next_since: nextSince,
         has_more: hasMore,
         changes,
       },
@@ -337,9 +400,14 @@ export function createSyncRouter(deps: ApiDependencies) {
           continue;
         }
 
+        const deletePatch =
+          table === "accounts"
+            ? { deleted_at: mutation.updated_at, is_active: false, is_default: false }
+            : { deleted_at: mutation.updated_at };
+
         const deleteRes = await auth.supabase
           .from(table)
-          .update({ deleted_at: mutation.updated_at } as never)
+          .update(deletePatch as never)
           .eq("id", mutation.id)
           .eq("user_id", auth.userId)
           .select("updated_at")
@@ -366,6 +434,28 @@ export function createSyncRouter(deps: ApiDependencies) {
       }
 
       const { created_at: payloadCreatedAt, ...restPayload } = mutation.payload;
+      if (mutation.entity === "accounts") {
+        const shouldBeDefault = Boolean(mutation.payload.is_default && mutation.payload.is_active);
+        if (shouldBeDefault) {
+          const clearDefaultRes = await auth.supabase
+            .from("accounts")
+            .update({ is_default: false })
+            .eq("user_id", auth.userId)
+            .eq("is_default", true)
+            .neq("id", mutation.id);
+          if (clearDefaultRes.error) {
+            results.push({
+              entity: table,
+              id: mutation.id,
+              status: "rejected",
+              reason: clearDefaultRes.error.message,
+            });
+            continue;
+          }
+        }
+        (restPayload as { is_default?: boolean }).is_default = shouldBeDefault;
+      }
+
       const upsertRow = {
         ...restPayload,
         id: mutation.id,

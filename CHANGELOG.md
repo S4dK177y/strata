@@ -4,7 +4,24 @@
 
 ## [Unreleased]
 
+## [0.10.0] — PR 10.0: Native Android Foundation, Sync Hardening, Updater & Release Pipeline
+### Added
+- **Многомодульный нативный Android-клиент (`apps/android`, без GMS/Firebase/Play Services):** 8 модулей (`:app`, `:core:model`, `:core:finance`, `:core:designsystem`, `:core:database`, `:core:network`, `:core:security`, `:core:data`) на стеке Gradle `9.1.0` / AGP `9.0.1` / Kotlin `2.3.20` / KSP `2.3.6` / Hilt `2.59.2` / Room `2.8.4` / Compose BOM `2026.03.01` / Ktor `3.1.3` / WorkManager (`minSdk = 29`, `targetSdk = 36`, `JDK 21` toolchain).
+- **Стартовый экран-каркас `StrataBootstrapScreen`:** Expressive Neobank с авророй и матовым стеклом (`FrostedGlassCard`), превью `AmountText` (`tabular-nums` + Privacy Blur + `FLAG_SECURE`), переключатели темы (`System`/`Light`/`Dark`), всех 5 акцентов (`emerald`/`ocean`/`amethyst`/`sunset`/`graphite`), языка (`RU`/`EN` через Per-App Locales), скрытый диалог `Custom Server URL` (7 тапов по бейджу версии) и карточка проверки обновлений.
+- **Автообновление через GitHub Releases:** `GitHubReleasesApi`, `SemVerParser`, `AbiAssetSelector` (автоподбор `arm64-v8a` / `x86_64` / `universal` + `SHA256SUMS.txt`), `AppUpdateRepository` (прогресс загрузки через `channelFlow`, потоковая проверка `SHA-256` перед установкой), `UpdateCheckWorker` (фоновая проверка каждые 12 ч с `POST_NOTIFICATIONS` на Android 13+) и установка через `FileProvider`.
+- **Единое версионирование SemVer (`npm run version:sync`):** скрипт `scripts/version-sync.mjs` синхронизирует версию из корневого `package.json` в `apps/web/package.json` и `apps/android/version.properties` (`VERSION_CODE_BASE = MAJOR*10_000_000 + MINOR*100_000 + PATCH*1_000`, ABI-офсеты `0`/`2`/`3`), добавлено правило **Web ⇄ Android Lockstep** в `AGENTS.md` (правило №13).
+- **Релизный пайплайн и CI:** `.github/workflows/release.yml` (по тегу `v*.*.*` проверяет паритет версий, гоняет `ktlintCheck`, `detekt`, `testDebugUnitTest`, `lintDebug`, собирает подписанные ABI-split APK с проверкой `apksigner` и публикует `strata-vX.Y.Z-{arm64-v8a,x86_64,universal}.apk` + `SHA256SUMS.txt` в GitHub Releases) и параллельная джоба `android-verify` в `.github/workflows/ci.yml`.
+- **Полный генератор `StrataTokens.kt`:** `packages/design-tokens/scripts/build-tokens.mjs` теперь генерирует полные `Light`/`Dark` семантические палитры, 5 акцентов (аврора, `heroGradientStops`, `frostedBg`/`frostedBorder`) и радиусы `dp` в ktlint/detekt-чистом формате, автоматически синхронизируя их в `apps/android/core/designsystem`.
+- **Локальный AOSP AVD (`pixel-dev-api36`):** создан переиспользуемый лёгкий эмулятор Android 16 (API 36, `x86_64`, `4 GiB` RAM, `4` CPU, `4 GiB` раздел данных, без снапшот-раздувания) и проведена полная визуальная и функциональная QA-приёмка (`Dark`/`Light`, `Emerald`/`Sunset`, `RU`/`EN`, `FLAG_SECURE`, проверка обновлений, `Custom Server URL`, ноль крэшей в `logcat`).
+
+### Changed
+- **Sync Hardening (`@strata/api-contract` & `apps/web`):** в `AccountUpsertPayloadSchema` и `SavingsRuleUpsertPayloadSchema` добавлены backward-compatible поля PR 8.5 (`is_default`, `credit_payment_due_day`, `credit_grace_end_date`, `credit_min_payment_minor`, `auto_accrual`, `payout_day`, `auto_accrual_mode`, `payout_account_id`, `last_accrued_period`), в `GET /api/v1/sync` — детерминированная сортировка `(updated_at ASC, id ASC)`, безопасная обработка совпадения timestamp при пагинации и курсор `next_since`, а в `POST /api/v1/sync/push` — эксклюзивность `accounts.is_default` при `upsert` / архивации / `delete`.
 - **Stories Strip:** карточка `Итоги года` (`Yearly Wrapped`) на `/` переведена из прямоугольной карточки в круглый аватар (`64×64`, градиентное кольцо, иконка `Award` и бейдж года/превью) в едином стиле с остальными сторис; синхронизирован `apps/web/src/app/(app)/loading.tsx`.
+
+### Fixed
+- **QA (Android `pixel-dev-api36`):** устранены артефакты внутренней тени у полупрозрачного `FrostedGlassCard` в светлой теме (`shadowElevation = 0.dp`), улучшен контраст галочки выбранного акцента (`Color.White`), стилизовано выключенное состояние `Switch` токенами Strata и заменены сырые исключения Ktor при `403`/`404`/офлайне на лаконичные пользовательские сообщения.
+
+---
 
 ## [0.9.1] — PR 9.1: Fullscreen Stories-Style Wrapped & Zero-Vulnerability Dependencies
 ### Changed

@@ -154,6 +154,11 @@ class MockQueryBuilder {
     return this;
   }
 
+  neq(col: string, val: unknown) {
+    this.filters.push((row) => row[col] !== val);
+    return this;
+  }
+
   is(col: string, val: null | boolean) {
     this.filters.push((row) => (row[col] ?? null) === val);
     return this;
@@ -2023,5 +2028,245 @@ describe("Strata Hono OpenAPI 3.1 API & Sync", () => {
     const spec = (await specRes.json()) as { paths: Record<string, unknown> };
     expect(spec.paths["/api/v1/accounts/reorder"]).toBeDefined();
     expect(spec.paths["/api/v1/savings-rules/accrue"]).toBeDefined();
+  });
+
+  it("supports PR 10.0 sync hardening: PR 8.5 fields, is_default exclusivity, and deterministic pagination", async () => {
+    const { app, state } = createTestHarness();
+    const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const acc1Id = "10000000-0000-4000-8000-000000000001";
+    const acc2Id = "10000000-0000-4000-8000-000000000002";
+    const ruleId = "20000000-0000-4000-8000-000000000001";
+
+    // Push account 1 as default with credit metadata, and savings rule with auto_accrual fields
+    const push1 = await app.request("http://localhost/api/v1/sync/push", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer token-invited",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        mutations: [
+          {
+            entity: "accounts",
+            operation: "upsert",
+            id: acc1Id,
+            updated_at: "2026-12-27T10:00:00.000Z",
+            payload: {
+              name: "Credit One",
+              type: "credit",
+              currency: "RUB",
+              credit_limit_minor: 5000000,
+              is_default: true,
+              credit_payment_due_day: 25,
+              credit_grace_end_date: "2027-02-15",
+              credit_min_payment_minor: 150000,
+            },
+          },
+          {
+            entity: "savings_rules",
+            operation: "upsert",
+            id: ruleId,
+            updated_at: "2026-12-27T10:00:01.000Z",
+            payload: {
+              account_id: acc1Id,
+              base_rate: 0.14,
+              promo_rate: 0.2,
+              promo_end_date: "2027-03-01",
+              auto_accrual: true,
+              payout_day: 28,
+              auto_accrual_mode: "confirmed",
+              payout_account_id: acc1Id,
+              last_accrued_period: "2026-11",
+            },
+          },
+        ],
+      }),
+    });
+    expect(push1.status).toBe(200);
+    expect(state.accounts.find((a) => a.id === acc1Id)?.is_default).toBe(true);
+    expect(state.accounts.find((a) => a.id === acc1Id)?.credit_payment_due_day).toBe(25);
+    expect(state.savings_rules.find((r) => r.id === ruleId)?.auto_accrual).toBe(true);
+    expect(state.savings_rules.find((r) => r.id === ruleId)?.payout_day).toBe(28);
+    expect(state.savings_rules.find((r) => r.id === ruleId)?.last_accrued_period).toBe("2026-11");
+
+    // Push account 2 as default -> account 1 must lose is_default exclusively
+    const push2 = await app.request("http://localhost/api/v1/sync/push", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer token-invited",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        mutations: [
+          {
+            entity: "accounts",
+            operation: "upsert",
+            id: acc2Id,
+            updated_at: new Date(Date.now() + 10_000).toISOString(),
+            payload: {
+              name: "Debit Primary",
+              type: "debit",
+              currency: "RUB",
+              is_default: true,
+              is_active: true,
+            },
+          },
+        ],
+      }),
+    });
+    expect(push2.status).toBe(200);
+    expect(state.accounts.find((a) => a.id === acc1Id)?.is_default).toBe(false);
+    expect(state.accounts.find((a) => a.id === acc2Id)?.is_default).toBe(true);
+
+    // Push account 2 as inactive with is_default: true -> clears is_default
+    const pushInactive = await app.request("http://localhost/api/v1/sync/push", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer token-invited",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        mutations: [
+          {
+            entity: "accounts",
+            operation: "upsert",
+            id: acc2Id,
+            updated_at: new Date(Date.now() + 20_000).toISOString(),
+            payload: {
+              name: "Debit Primary",
+              type: "debit",
+              currency: "RUB",
+              is_default: true,
+              is_active: false,
+            },
+          },
+        ],
+      }),
+    });
+    expect(pushInactive.status).toBe(200);
+    expect(state.accounts.find((a) => a.id === acc2Id)?.is_default).toBe(false);
+
+    // Restore acc2 as default, then delete via sync/push -> clears is_default & is_active
+    const acc2Row = state.accounts.find((a) => a.id === acc2Id)!;
+    acc2Row.is_default = true;
+    acc2Row.is_active = true;
+    const delRes = await app.request("http://localhost/api/v1/sync/push", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer token-invited",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        mutations: [
+          {
+            entity: "accounts",
+            operation: "delete",
+            id: acc2Id,
+            updated_at: new Date(Date.now() + 40_000).toISOString(),
+          },
+        ],
+      }),
+    });
+    expect(delRes.status).toBe(200);
+    expect(state.accounts.find((a) => a.id === acc2Id)?.is_default).toBe(false);
+    expect(state.accounts.find((a) => a.id === acc2Id)?.is_active).toBe(false);
+
+    // Deterministic pagination with same-timestamp tie-set
+    state.categories = [
+      {
+        id: "30000000-0000-4000-8000-000000000003",
+        user_id: userId,
+        name: "Tie C",
+        kind: "expense",
+        is_passive: false,
+        monthly_limit_minor: null,
+        icon: null,
+        color: null,
+        hint: null,
+        sort_order: 2,
+        created_at: "2026-12-27T08:00:00.000Z",
+        updated_at: "2026-12-27T09:00:00.000Z",
+        deleted_at: null,
+      },
+      {
+        id: "30000000-0000-4000-8000-000000000001",
+        user_id: userId,
+        name: "Tie A",
+        kind: "expense",
+        is_passive: false,
+        monthly_limit_minor: null,
+        icon: null,
+        color: null,
+        hint: null,
+        sort_order: 0,
+        created_at: "2026-12-27T08:00:00.000Z",
+        updated_at: "2026-12-27T09:00:00.000Z",
+        deleted_at: null,
+      },
+      {
+        id: "30000000-0000-4000-8000-000000000002",
+        user_id: userId,
+        name: "Tie B",
+        kind: "expense",
+        is_passive: false,
+        monthly_limit_minor: null,
+        icon: null,
+        color: null,
+        hint: null,
+        sort_order: 1,
+        created_at: "2026-12-27T08:00:00.000Z",
+        updated_at: "2026-12-27T09:00:00.000Z",
+        deleted_at: null,
+      },
+      {
+        id: "30000000-0000-4000-8000-000000000004",
+        user_id: userId,
+        name: "Later D",
+        kind: "expense",
+        is_passive: false,
+        monthly_limit_minor: null,
+        icon: null,
+        color: null,
+        hint: null,
+        sort_order: 3,
+        created_at: "2026-12-27T08:00:00.000Z",
+        updated_at: "2026-12-27T09:05:00.000Z",
+        deleted_at: null,
+      },
+    ];
+
+    const page1 = await app.request(
+      "http://localhost/api/v1/sync?since=2026-12-27T09:00:00.000Z&limit=2",
+      { headers: { Authorization: "Bearer token-invited" } }
+    );
+    expect(page1.status).toBe(200);
+    const p1 = (await page1.json()) as {
+      has_more: boolean;
+      next_since: string | null;
+      changes: { categories: Array<{ id: string }> };
+    };
+    expect(p1.has_more).toBe(true);
+    expect(p1.changes.categories.map((c) => c.id)).toEqual([
+      "30000000-0000-4000-8000-000000000001",
+      "30000000-0000-4000-8000-000000000002",
+      "30000000-0000-4000-8000-000000000003",
+    ]);
+    expect(p1.next_since).toBe("2026-12-27T09:00:00.001Z");
+
+    const page2 = await app.request(
+      `http://localhost/api/v1/sync?since=${encodeURIComponent(p1.next_since!)}&limit=2`,
+      { headers: { Authorization: "Bearer token-invited" } }
+    );
+    expect(page2.status).toBe(200);
+    const p2 = (await page2.json()) as {
+      has_more: boolean;
+      next_since: string | null;
+      changes: { categories: Array<{ id: string }> };
+    };
+    expect(p2.has_more).toBe(false);
+    expect(p2.changes.categories.map((c) => c.id)).toEqual([
+      "30000000-0000-4000-8000-000000000004",
+    ]);
+    expect(p2.next_since).toBeTruthy();
   });
 });

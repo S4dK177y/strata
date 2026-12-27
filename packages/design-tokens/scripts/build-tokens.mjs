@@ -332,11 +332,49 @@ export declare const strataTokens: {
 `;
 fs.writeFileSync(path.join(distDir, "tokens.d.ts"), dts, "utf8");
 
-function hexToComposeColor(value) {
-  if (!value.startsWith("#")) return null;
-  const hex = value.slice(1);
-  if (hex.length === 6) return `0xFF${hex.toUpperCase()}`;
+function cssColorToArgbLong(value) {
+  const trimmed = String(value).trim();
+  if (trimmed.startsWith("#")) {
+    const hex = trimmed.slice(1).toUpperCase();
+    if (hex.length === 6) return `0xFF${hex}L`;
+    if (hex.length === 8) return `0x${hex}L`;
+    return null;
+  }
+  const rgbaMatch = trimmed.match(
+    /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d+(?:\.\d+)?))?\s*\)$/i
+  );
+  if (rgbaMatch) {
+    const r = Math.min(255, Math.max(0, Math.round(Number(rgbaMatch[1]))));
+    const g = Math.min(255, Math.max(0, Math.round(Number(rgbaMatch[2]))));
+    const b = Math.min(255, Math.max(0, Math.round(Number(rgbaMatch[3]))));
+    const a = rgbaMatch[4] === undefined ? 1 : Math.min(1, Math.max(0, Number(rgbaMatch[4])));
+    const alphaByte = Math.round(a * 255);
+    const toHex = (n) => n.toString(16).toUpperCase().padStart(2, "0");
+    return `0x${toHex(alphaByte)}${toHex(r)}${toHex(g)}${toHex(b)}L`;
+  }
   return null;
+}
+
+function extractGradientStops(gradientValue) {
+  const stops = [];
+  const pattern = /#[0-9a-fA-F]{6,8}|rgba?\([^)]+\)/g;
+  const matches = String(gradientValue).match(pattern) ?? [];
+  for (const match of matches) {
+    const argb = cssColorToArgbLong(match);
+    if (argb) stops.push(argb);
+  }
+  return stops;
+}
+
+function remOrPxToDpInt(value) {
+  const trimmed = String(value).trim();
+  if (trimmed.endsWith("rem")) {
+    return Math.round(parseFloat(trimmed.slice(0, -3)) * 16);
+  }
+  if (trimmed.endsWith("px")) {
+    return Math.round(parseFloat(trimmed.slice(0, -2)));
+  }
+  return Math.round(parseFloat(trimmed));
 }
 
 function toKotlinName(key) {
@@ -346,21 +384,198 @@ function toKotlinName(key) {
     .join("");
 }
 
-const kotlinDarkLines = Object.entries(tokens.themes.dark)
-  .map(([k, v]) => {
-    const c = hexToComposeColor(v);
-    return c ? `    val ${toKotlinName(k)} = ${c}` : null;
-  })
-  .filter(Boolean)
-  .join("\n");
+function requireColorLong(obj, key, label) {
+  const val = cssColorToArgbLong(obj[key]);
+  if (!val) {
+    throw new Error(`Could not convert token ${label}.${key} (${obj[key]}) to ARGB Long`);
+  }
+  return val;
+}
 
-const kotlin = `// Auto-generated from tokens.json for future Android Jetpack Compose client
+const PALETTE_KEYS = [
+  "bg.canvas",
+  "bg.surface",
+  "bg.elevated",
+  "bg.glass",
+  "surface.qr",
+  "border.subtle",
+  "border.strong",
+  "border.glow",
+  "text.primary",
+  "text.secondary",
+  "text.muted",
+  "text.onAccent",
+  "accent.brand",
+  "accent.secondary",
+  "accent.neon",
+  "money.income",
+  "money.expense",
+  "money.compensation",
+  "radar.ok",
+  "radar.warn",
+  "radar.expired",
+  "debt.lent",
+  "debt.borrowed",
+  "goal.envelope",
+  "story.ringStart",
+  "story.ringMid",
+  "story.ringEnd",
+];
+
+const ACCENT_KEYS = [
+  "accent.brand",
+  "accent.secondary",
+  "accent.neon",
+  "text.onAccent",
+  "border.glow",
+  "aurora.a",
+  "aurora.b",
+  "aurora.c",
+  "aurora.curtainA",
+  "aurora.curtainA2",
+  "aurora.curtainB",
+  "aurora.curtainB2",
+  "aurora.curtainC",
+  "aurora.curtainC2",
+  "auroraHero.surface",
+  "flash.veilMid",
+  "flash.bloomMid",
+  "flash.bloomOuter",
+];
+
+function toKotlinConstName(key) {
+  return key
+    .replace(/\./g, "_")
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .toUpperCase();
+}
+
+function renderPaletteObject(name, themeObj, frostedBg, frostedBorder) {
+  const lines = PALETTE_KEYS.map(
+    (k) => `    const val ${toKotlinConstName(k)}: Long = ${requireColorLong(themeObj, k, name)}`
+  );
+  lines.push(`    const val FROSTED_BG: Long = ${cssColorToArgbLong(frostedBg)}`);
+  lines.push(`    const val FROSTED_BORDER: Long = ${cssColorToArgbLong(frostedBorder)}`);
+  return `object ${name} {
+${lines.join("\n")}
+
+    fun toPalette(): StrataPaletteHex = StrataPaletteHex(
+${PALETTE_KEYS.map((k) => `        ${toKotlinName(k)} = ${toKotlinConstName(k)},`).join("\n")}
+        frostedBg = FROSTED_BG,
+        frostedBorder = FROSTED_BORDER
+    )
+}`;
+}
+
+function renderAccentInstance(accentName, mode, accentCfg) {
+  const modeObj = accentCfg[mode];
+  const stops = extractGradientStops(modeObj["hero.bg"]);
+  const swatch = cssColorToArgbLong(accentCfg.swatch);
+  const stopLines = stops
+    .map((s, idx) => `                    ${s}${idx === stops.length - 1 ? "" : ","}`)
+    .join("\n");
+  const propLines = [
+    `                swatch = ${swatch},`,
+    ...ACCENT_KEYS.map(
+      (k) =>
+        `                ${toKotlinName(k)} = ${requireColorLong(modeObj, k, `${accentName}.${mode}`)},`
+    ),
+    `                heroGradientStops = listOf(\n${stopLines}\n                )`,
+  ];
+  return `            StrataAccentHex(
+${propLines.join("\n")}
+            )`;
+}
+
+const accentEntries = Object.entries(tokens.accents);
+const kotlin = `// Auto-generated from tokens.json by scripts/build-tokens.mjs. Do not edit manually.
 package app.strata.design.tokens
 
-object StrataDarkHex {
-${kotlinDarkLines}
+/**
+ * Full semantic color palette (ARGB 0xAARRGGBBL) for Light and Dark modes.
+ */
+data class StrataPaletteHex(
+${PALETTE_KEYS.map((k) => `    val ${toKotlinName(k)}: Long,`).join("\n")}
+    val frostedBg: Long,
+    val frostedBorder: Long
+)
+
+/**
+ * Accent override tokens (aurora, hero gradient stops, flash veil, and brand accents).
+ */
+data class StrataAccentHex(
+    val swatch: Long,
+${ACCENT_KEYS.map((k) => `    val ${toKotlinName(k)}: Long,`).join("\n")}
+    val heroGradientStops: List<Long>
+)
+
+/**
+ * All 5 supported Strata accent palettes matching web \`profiles.accent\`.
+ */
+enum class StrataAccentKey(val wireName: String, val swatch: Long) {
+${accentEntries
+  .map(
+    ([name, cfg], idx) =>
+      `    ${name.toUpperCase()}("${name}", ${cssColorToArgbLong(cfg.swatch)})${idx === accentEntries.length - 1 ? ";" : ","}`
+  )
+  .join("\n")}
+
+    fun light(): StrataAccentHex = when (this) {
+${accentEntries
+  .map(([name, cfg]) => `        ${name.toUpperCase()} ->\n${renderAccentInstance(name, "light", cfg)}`)
+  .join("\n")}
+    }
+
+    fun dark(): StrataAccentHex = when (this) {
+${accentEntries
+  .map(([name, cfg]) => `        ${name.toUpperCase()} ->\n${renderAccentInstance(name, "dark", cfg)}`)
+  .join("\n")}
+    }
+
+    companion object {
+        fun fromWireName(value: String?): StrataAccentKey = entries.firstOrNull { it.wireName == value } ?: EMERALD
+    }
+}
+
+${renderPaletteObject("StrataLightHex", tokens.themes.light, "rgba(255, 255, 255, 0.82)", "rgba(15, 20, 25, 0.08)")}
+
+${renderPaletteObject("StrataDarkHex", tokens.themes.dark, "rgba(11, 14, 18, 0.72)", "rgba(255, 255, 255, 0.14)")}
+
+/**
+ * Corner radii in density-independent pixels (dp).
+ */
+object StrataRadiiDp {
+    const val CARD: Int = ${remOrPxToDpInt(tokens.radii.card)}
+    const val HERO: Int = ${remOrPxToDpInt(tokens.radii.hero)}
+    const val PILL: Int = ${remOrPxToDpInt(tokens.radii.pill)}
+}
+
+/**
+ * Unified entry point for Strata design tokens.
+ */
+object StrataTokens {
+    val light: StrataPaletteHex = StrataLightHex.toPalette()
+    val dark: StrataPaletteHex = StrataDarkHex.toPalette()
+    val accents: List<StrataAccentKey> = StrataAccentKey.entries
+
+    fun palette(darkTheme: Boolean): StrataPaletteHex = if (darkTheme) dark else light
+
+    fun accent(key: StrataAccentKey, darkTheme: Boolean): StrataAccentHex = if (darkTheme) key.dark() else key.light()
 }
 `;
+
 fs.writeFileSync(path.join(distDir, "StrataTokens.kt"), kotlin, "utf8");
 
-console.log("Built @strata/design-tokens -> dist/{tokens.css,tokens.js,tokens.d.ts,StrataTokens.kt}");
+const androidTokensPath = path.resolve(
+  rootDir,
+  "../../apps/android/core/designsystem/src/main/kotlin/app/strata/design/tokens/StrataTokens.kt"
+);
+const androidDesignSystemDir = path.resolve(rootDir, "../../apps/android/core/designsystem");
+if (fs.existsSync(androidDesignSystemDir)) {
+  fs.mkdirSync(path.dirname(androidTokensPath), { recursive: true });
+  fs.writeFileSync(androidTokensPath, kotlin, "utf8");
+}
+
+console.log(
+  "Built @strata/design-tokens -> dist/{tokens.css,tokens.js,tokens.d.ts,StrataTokens.kt}"
+);
