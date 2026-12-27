@@ -51,41 +51,46 @@ export function StoriesStrip({
     <>
       <section
         aria-label={t.stories.stripAriaLabel}
-        className="strata-scroll -mx-1 flex items-stretch gap-2.5 overflow-x-auto px-1 pb-1"
+        className="strata-scroll -mx-1 flex items-start gap-2.5 overflow-x-auto px-1 pb-1"
       >
         {wrappedEntry.active ? (
           <Link
             href={`/wrapped?year=${wrappedEntry.year}`}
-            className="strata-frosted group relative flex min-h-[84px] w-[132px] shrink-0 flex-col justify-between overflow-hidden rounded-2xl border border-[var(--strata-border-strong)] p-3 transition hover:scale-[1.01] sm:w-[152px]"
-            style={{
-              backgroundImage:
-                "linear-gradient(135deg, color-mix(in srgb, var(--strata-story-ring-start) 22%, var(--strata-bg-surface)), color-mix(in srgb, var(--strata-story-ring-end) 18%, var(--strata-bg-surface)))",
-            }}
+            className="group flex w-[84px] shrink-0 flex-col items-center gap-1.5 rounded-2xl p-1 text-center transition hover:opacity-95 focus-visible:outline-none sm:w-[92px]"
           >
-            <div className="flex items-center justify-between gap-1">
-              <Award
-                className="h-4 w-4 shrink-0 text-[var(--strata-accent-brand)]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
+            <span
+              className="relative flex h-16 w-16 items-center justify-center rounded-full p-[2.5px] transition group-hover:scale-[1.03]"
+              style={{
+                backgroundImage:
+                  "linear-gradient(135deg, var(--strata-story-ring-start), var(--strata-story-ring-mid), var(--strata-story-ring-end))",
+              }}
+            >
+              <span
+                className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-[var(--strata-bg-canvas)]"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(135deg, color-mix(in srgb, var(--strata-story-ring-start) 28%, var(--strata-bg-elevated)), color-mix(in srgb, var(--strata-story-ring-end) 24%, var(--strata-bg-elevated)))",
+                }}
+              >
+                <Award
+                  className="h-6 w-6 text-[var(--strata-accent-brand)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </span>
               {wrappedEntry.isAdminPreview ? (
-                <span className="rounded-full bg-[var(--strata-radar-warn)]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[var(--strata-radar-warn)]">
-                  {t.stories.previewBadge}
+                <span className="absolute -bottom-1 rounded-full bg-[var(--strata-radar-warn)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--strata-bg-canvas)]">
+                  {t.stories.previewShort}
                 </span>
               ) : (
-                <span className="rounded-full bg-[var(--strata-accent-brand)]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[var(--strata-accent-brand)]">
+                <span className="absolute -bottom-1 rounded-full bg-[var(--strata-accent-brand)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--strata-bg-canvas)]">
                   {wrappedEntry.year}
                 </span>
               )}
-            </div>
-            <div className="min-w-0">
-              <div className="truncate text-xs font-bold text-[var(--strata-text-primary)]">
-                {t.wrapped.entryTitle}
-              </div>
-              <div className="truncate text-[10px] text-[var(--strata-text-secondary)]">
-                {t.wrapped.entrySubtitle.replace("{year}", String(wrappedEntry.year))}
-              </div>
-            </div>
+            </span>
+            <span className="line-clamp-2 w-full text-[11px] leading-tight font-semibold text-[var(--strata-text-primary)]">
+              {t.wrapped.entryTitle}
+            </span>
           </Link>
         ) : null}
 

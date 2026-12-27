@@ -2,13 +2,16 @@ export default function OverviewLoading() {
   return (
     <div className="space-y-6" aria-busy="true" aria-live="polite">
       {/* Stories & Wrapped Strip Skeleton */}
-      <div className="flex items-center gap-2.5 overflow-hidden pb-1">
-        <div className="strata-skeleton h-[84px] w-[132px] shrink-0 rounded-2xl border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)] sm:w-[152px]" />
-        <div className="flex w-[84px] shrink-0 flex-col items-center gap-1.5 sm:w-[92px]">
+      <div className="flex items-start gap-2.5 overflow-hidden pb-1">
+        <div className="flex w-[84px] shrink-0 flex-col items-center gap-1.5 p-1 sm:w-[92px]">
           <div className="strata-skeleton h-16 w-16 rounded-full bg-[var(--strata-bg-surface)]" />
           <div className="strata-skeleton h-3 w-14 rounded-full bg-[var(--strata-bg-surface)]" />
         </div>
-        <div className="flex w-[84px] shrink-0 flex-col items-center gap-1.5 sm:w-[92px]">
+        <div className="flex w-[84px] shrink-0 flex-col items-center gap-1.5 p-1 sm:w-[92px]">
+          <div className="strata-skeleton h-16 w-16 rounded-full bg-[var(--strata-bg-surface)]" />
+          <div className="strata-skeleton h-3 w-14 rounded-full bg-[var(--strata-bg-surface)]" />
+        </div>
+        <div className="flex w-[84px] shrink-0 flex-col items-center gap-1.5 p-1 sm:w-[92px]">
           <div className="strata-skeleton h-16 w-16 rounded-full bg-[var(--strata-bg-surface)]" />
           <div className="strata-skeleton h-3 w-12 rounded-full bg-[var(--strata-bg-surface)]" />
         </div>
