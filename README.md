@@ -4,7 +4,7 @@
   <p>
     <strong>Open-source, privacy-first трекер личных финансов в стиле Expressive Neobank</strong>
     <br />
-    <em>PWA (Next.js 16) + общий REST API (Hono OpenAPI 3.1) + база для нативного Android-клиента</em>
+    <em>PWA (Next.js 16) + общий REST API (Hono OpenAPI 3.1) + нативный Android-клиент (Kotlin / Compose)</em>
   </p>
 
   <p>
@@ -16,6 +16,7 @@
     <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
     <img src="https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-059669?style=flat-square&logo=supabase&logoColor=white" alt="Supabase Postgres + RLS" />
     <img src="https://img.shields.io/badge/API-Hono_OpenAPI_3.1-F59E0B?style=flat-square&logo=hono&logoColor=white" alt="Hono OpenAPI 3.1" />
+    <img src="https://img.shields.io/badge/Android-v0.11.0-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android v0.11.0" />
     <img src="https://img.shields.io/badge/Tests-Vitest_%2B_Playwright-7C3AED?style=flat-square&logo=vitest&logoColor=white" alt="Vitest + Playwright" />
   </p>
 </div>
@@ -50,6 +51,7 @@
 | Пакет / каталог | Назначение | Документация |
 | :--- | :--- | :--- |
 | [`apps/web`](./apps/web) | Next.js 16 App Router (PWA, Tailwind CSS v4, RU/EN, Hono REST API) | [ARCHITECTURE.md](./docs/ARCHITECTURE.md) |
+| [`apps/android`](./apps/android) | Нативный Kotlin / Compose клиент (`9` модулей, Room v2, Delta Sync, `AndroidKeyStore`, App Lock, без GMS) | [ANDROID_PLAN.md](./docs/ANDROID_PLAN.md) |
 | [`packages/design-tokens`](./packages/design-tokens) | Единые дизайн-токены (`tokens.json` → CSS, JS/TS, Kotlin Compose) | [DESIGN_SYSTEM.md](./docs/DESIGN_SYSTEM.md) |
 | [`packages/finance-core`](./packages/finance-core) | Чистая финансовая математика + Golden JSON Test Vectors | [DOMAIN_MATH.md](./docs/DOMAIN_MATH.md) |
 | [`packages/api-contract`](./packages/api-contract) | Zod v4 схемы и OpenAPI 3.1 контракт для Web и Android | [API_CONTRACT.md](./docs/API_CONTRACT.md) |

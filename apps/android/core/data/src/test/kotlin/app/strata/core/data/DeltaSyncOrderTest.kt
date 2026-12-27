@@ -1,0 +1,24 @@
+package app.strata.core.data
+
+import app.strata.core.database.PendingMutationEntity
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class DeltaSyncOrderTest {
+    @Test
+    fun sortsPendingMutationsInStrictForeignKeyOrder() {
+        val mutations =
+            listOf(
+                PendingMutationEntity("tx-1", "transactions", "tx-1", "upsert", "{}", "2026-12-27T10:00:00Z", 1L),
+                PendingMutationEntity("gt-1", "goal_transfers", "gt-1", "upsert", "{}", "2026-12-27T10:00:01Z", 2L),
+                PendingMutationEntity("acc-1", "accounts", "acc-1", "upsert", "{}", "2026-12-27T10:00:02Z", 3L),
+                PendingMutationEntity("goal-1", "goals", "goal-1", "upsert", "{}", "2026-12-27T10:00:03Z", 4L),
+                PendingMutationEntity("cat-1", "categories", "cat-1", "upsert", "{}", "2026-12-27T10:00:04Z", 5L)
+            )
+        val sorted = sortMutationsForPush(mutations)
+        assertEquals(
+            listOf("accounts", "categories", "goals", "goal_transfers", "transactions"),
+            sorted.map { it.entity }
+        )
+    }
+}

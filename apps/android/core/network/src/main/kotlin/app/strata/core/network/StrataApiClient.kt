@@ -1,0 +1,142 @@
+package app.strata.core.network
+
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.expectSuccess
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.request.patch
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+
+@Singleton
+class StrataApiClient
+@Inject
+constructor(
+    private val httpClient: HttpClient,
+    private val json: Json,
+    private val sessionCoordinator: AuthSessionCoordinator,
+    private val baseUrlProvider: ServerBaseUrlProvider
+) {
+    private suspend fun baseUrl(): String = baseUrlProvider.resolveBaseUrl().trimEnd('/')
+
+    suspend fun getHealth(): HealthResponseDto {
+        val response =
+            httpClient.get("${baseUrl()}/api/v1/health") {
+                expectSuccess = false
+            }
+        return parseOrThrow(response)
+    }
+
+    suspend fun getMe(): MeResponseDto = authedGet("/api/v1/me")
+
+    suspend fun patchMe(patch: ProfilePatchRequestDto): MeResponseDto = authedPatch("/api/v1/me", patch)
+
+    suspend fun getFeatureFlags(): FeatureFlagsResponseDto {
+        val token = sessionCoordinator.getValidAccessToken()
+        val response =
+            httpClient.get("${baseUrl()}/api/v1/feature-flags") {
+                expectSuccess = false
+                if (!token.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
+            }
+        return parseOrThrow(response)
+    }
+
+    suspend fun redeemInvite(code: String): RedeemInviteResponseDto =
+        authedPost("/api/v1/invites/redeem", RedeemInviteRequestDto(code.trim()))
+
+    suspend fun completeOnboarding(request: OnboardingCompleteRequestDto): OnboardingCompleteResponseDto =
+        authedPost("/api/v1/onboarding/complete", request)
+
+    suspend fun syncPull(since: String?, limit: Int = 500): SyncPullResponseDto = executeAuthedWithRetry { token ->
+        httpClient.get("${baseUrl()}/api/v1/sync") {
+            expectSuccess = false
+            header(HttpHeaders.Authorization, "Bearer $token")
+            if (!since.isNullOrBlank()) parameter("since", since)
+            parameter("limit", limit)
+        }
+    }
+
+    suspend fun syncPush(request: SyncPushRequestDto): SyncPushResponseDto = authedPost("/api/v1/sync/push", request)
+
+    suspend fun runSavingsAccrual(): SavingsAccrualRunResponseDto =
+        authedPost("/api/v1/savings-rules/accrue", JsonObject(emptyMap()))
+
+    private suspend inline fun <reified T> authedGet(path: String): T = executeAuthedWithRetry { token ->
+        httpClient.get("${baseUrl()}$path") {
+            expectSuccess = false
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+    }
+
+    private suspend inline fun <reified B, reified T> authedPost(path: String, body: B): T =
+        executeAuthedWithRetry { token ->
+            httpClient.post("${baseUrl()}$path") {
+                expectSuccess = false
+                header(HttpHeaders.Authorization, "Bearer $token")
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+        }
+
+    private suspend inline fun <reified B, reified T> authedPatch(path: String, body: B): T =
+        executeAuthedWithRetry { token ->
+            httpClient.patch("${baseUrl()}$path") {
+                expectSuccess = false
+                header(HttpHeaders.Authorization, "Bearer $token")
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+        }
+
+    private suspend inline fun <reified T> executeAuthedWithRetry(
+        requestBlock: suspend (token: String) -> HttpResponse
+    ): T {
+        val token = requireToken()
+        val firstResponse = requestBlock(token)
+        if (firstResponse.status.value == 401) {
+            val firstText = firstResponse.bodyAsText()
+            val firstErr = runCatching { json.decodeFromString<ApiErrorDto>(firstText) }.getOrNull()
+            val errorCode = firstErr?.error ?: "HTTP_401"
+            if (errorCode != "SESSION_REVOKED") {
+                val refreshed = sessionCoordinator.getValidAccessToken(forceRefresh = true)
+                if (!refreshed.isNullOrBlank()) {
+                    return parseOrThrow(requestBlock(refreshed))
+                }
+            } else {
+                sessionCoordinator.emitRevoked("session_revoked")
+            }
+            throw StrataApiException(401, errorCode, firstErr?.message ?: "Authentication required")
+        }
+        return parseOrThrow(firstResponse)
+    }
+
+    private suspend fun requireToken(): String = sessionCoordinator.getValidAccessToken()
+        ?: throw StrataApiException(401, "UNAUTHORIZED", "Authentication required")
+
+    private suspend inline fun <reified T> parseOrThrow(response: HttpResponse): T {
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            val apiErr = runCatching { json.decodeFromString<ApiErrorDto>(text) }.getOrNull()
+            val errorCode = apiErr?.error ?: "HTTP_${response.status.value}"
+            val message = apiErr?.message ?: "Request failed (${response.status.value})"
+            if (response.status.value == 401 && errorCode == "SESSION_REVOKED") {
+                sessionCoordinator.emitRevoked("session_revoked")
+            }
+            throw StrataApiException(response.status.value, errorCode, message)
+        }
+        return json.decodeFromString(text)
+    }
+}

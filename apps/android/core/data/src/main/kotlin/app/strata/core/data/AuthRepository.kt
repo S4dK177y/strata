@@ -1,0 +1,228 @@
+package app.strata.core.data
+
+import app.strata.core.database.CachedProfileDao
+import app.strata.core.database.CachedProfileEntity
+import app.strata.core.model.AccentPalette
+import app.strata.core.model.AppLocale
+import app.strata.core.model.ThemeMode
+import app.strata.core.network.AuthSessionCoordinator
+import app.strata.core.network.OnboardingCompleteRequestDto
+import app.strata.core.network.ProfilePatchRequestDto
+import app.strata.core.network.SessionEvent
+import app.strata.core.network.SignUpOutcome
+import app.strata.core.network.StrataApiClient
+import app.strata.core.network.StrataApiException
+import app.strata.core.network.SupabaseGoTrueClient
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+sealed interface AuthGateState {
+    data object Loading : AuthGateState
+
+    data class Unauthenticated(val reason: String? = null) : AuthGateState
+
+    data class NeedsMfa(val email: String?) : AuthGateState
+
+    data class NeedsInvite(val email: String?) : AuthGateState
+
+    data class NeedsOnboarding(val profile: CachedProfileEntity) : AuthGateState
+
+    data class Authenticated(val profile: CachedProfileEntity) : AuthGateState
+}
+
+@Singleton
+class AuthRepository
+@Inject
+constructor(
+    private val goTrueClient: SupabaseGoTrueClient,
+    private val sessionCoordinator: AuthSessionCoordinator,
+    private val apiClient: StrataApiClient,
+    private val cachedProfileDao: CachedProfileDao,
+    private val preferencesStore: UpdatePreferencesStore,
+    private val syncEngine: DeltaSyncEngine
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _gateState = MutableStateFlow<AuthGateState>(AuthGateState.Loading)
+    val gateState: StateFlow<AuthGateState> = _gateState.asStateFlow()
+
+    init {
+        scope.launch {
+            sessionCoordinator.events.collect { event ->
+                if (event is SessionEvent.Revoked) {
+                    syncEngine.clearAllUserLocalData()
+                    _gateState.value = AuthGateState.Unauthenticated(reason = event.reason)
+                }
+            }
+        }
+    }
+
+    suspend fun bootstrapSession() {
+        val session = sessionCoordinator.getCurrentSession()
+        if (session == null) {
+            _gateState.value = AuthGateState.Unauthenticated()
+            return
+        }
+
+        // Instant offline-first boot using cached profile when available
+        val cached = cachedProfileDao.get()
+        if (cached != null && !cached.mfaRequired && !cached.inviteRequired) {
+            _gateState.value =
+                if (cached.onboardingCompleted) {
+                    AuthGateState.Authenticated(cached)
+                } else {
+                    AuthGateState.NeedsOnboarding(cached)
+                }
+            syncPreferencesFromProfile(cached)
+        }
+
+        refreshGateFromServer(fallbackEmail = session.email, hasCached = cached != null)
+    }
+
+    suspend fun signIn(email: String, password: String): Result<Unit> = runCatching {
+        val session = goTrueClient.signInWithPassword(email, password)
+        sessionCoordinator.saveSession(session)
+        if (session.aal != "aal2") {
+            val factors = runCatching {
+                goTrueClient.getVerifiedTotpFactors(session.accessToken)
+            }.getOrDefault(emptyList())
+            if (factors.isNotEmpty()) {
+                _gateState.value = AuthGateState.NeedsMfa(session.email)
+                return@runCatching
+            }
+        }
+        refreshGateFromServer(fallbackEmail = session.email, hasCached = false)
+    }
+
+    suspend fun signUp(email: String, password: String): Result<Boolean> = runCatching {
+        when (val outcome = goTrueClient.signUp(email, password)) {
+            SignUpOutcome.ConfirmationRequired -> true
+            is SignUpOutcome.Authenticated -> {
+                sessionCoordinator.saveSession(outcome.session)
+                refreshGateFromServer(fallbackEmail = outcome.session.email, hasCached = false)
+                false
+            }
+        }
+    }
+
+    suspend fun sendPasswordReset(email: String): Result<Unit> = runCatching {
+        goTrueClient.sendPasswordReset(email)
+    }
+
+    suspend fun verifyMfaTotp(code: String): Result<Unit> = runCatching {
+        val token = sessionCoordinator.getValidAccessToken()
+            ?: throw StrataApiException(401, "UNAUTHORIZED", "Session expired")
+        val factors = goTrueClient.getVerifiedTotpFactors(token)
+        if (factors.isEmpty()) {
+            refreshGateFromServer(fallbackEmail = sessionCoordinator.getCurrentSession()?.email, hasCached = false)
+            return@runCatching
+        }
+
+        var lastError: Exception? = null
+        var upgraded = false
+        for (factor in factors) {
+            try {
+                val nextSession = goTrueClient.challengeAndVerifyTotp(token, factor.id, code)
+                sessionCoordinator.saveSession(nextSession)
+                upgraded = true
+                break
+            } catch (e: StrataApiException) {
+                lastError = e
+            }
+        }
+        if (!upgraded) {
+            throw lastError ?: StrataApiException(400, "INVALID_TOTP", "Invalid verification code")
+        }
+        refreshGateFromServer(fallbackEmail = sessionCoordinator.getCurrentSession()?.email, hasCached = false)
+    }
+
+    suspend fun redeemInvite(code: String): Result<Unit> = runCatching {
+        apiClient.redeemInvite(code)
+        refreshGateFromServer(fallbackEmail = sessionCoordinator.getCurrentSession()?.email, hasCached = false)
+    }
+
+    suspend fun completeOnboarding(request: OnboardingCompleteRequestDto): Result<Unit> = runCatching {
+        apiClient.completeOnboarding(request)
+        refreshGateFromServer(fallbackEmail = sessionCoordinator.getCurrentSession()?.email, hasCached = false)
+        scope.launch { syncEngine.syncNow(triggerAccrual = false) }
+    }
+
+    suspend fun updateProfilePreferences(
+        locale: AppLocale? = null,
+        theme: ThemeMode? = null,
+        accent: AccentPalette? = null,
+        privacyBlurDefault: Boolean? = null
+    ) {
+        val patch =
+            ProfilePatchRequestDto(
+                locale = locale?.wireName,
+                theme = theme?.wireName,
+                accent = accent?.wireName,
+                privacyBlurDefault = privacyBlurDefault
+            )
+        runCatching {
+            val updated = apiClient.patchMe(patch).toCachedEntity()
+            cachedProfileDao.upsert(updated)
+            if (_gateState.value is AuthGateState.Authenticated) {
+                _gateState.value = AuthGateState.Authenticated(updated)
+            }
+        }
+    }
+
+    suspend fun signOut(reason: String? = null) {
+        val session = sessionCoordinator.getCurrentSession()
+        if (session != null) {
+            goTrueClient.signOutLocal(session.accessToken)
+        }
+        sessionCoordinator.clearSession()
+        syncEngine.clearAllUserLocalData()
+        _gateState.value = AuthGateState.Unauthenticated(reason = reason)
+    }
+
+    private suspend fun refreshGateFromServer(fallbackEmail: String?, hasCached: Boolean) {
+        try {
+            val me = apiClient.getMe()
+            val cached = me.toCachedEntity()
+            cachedProfileDao.upsert(cached)
+            syncPreferencesFromProfile(cached)
+            _gateState.value =
+                when {
+                    cached.mfaRequired -> AuthGateState.NeedsMfa(cached.email ?: fallbackEmail)
+                    cached.inviteRequired -> AuthGateState.NeedsInvite(cached.email ?: fallbackEmail)
+                    !cached.onboardingCompleted -> AuthGateState.NeedsOnboarding(cached)
+                    else -> {
+                        scope.launch { syncEngine.syncNow(triggerAccrual = true) }
+                        AuthGateState.Authenticated(cached)
+                    }
+                }
+        } catch (e: StrataApiException) {
+            when {
+                e.statusCode == 401 -> {
+                    syncEngine.clearAllUserLocalData()
+                    _gateState.value =
+                        AuthGateState.Unauthenticated(
+                            reason = if (e.errorCode == "SESSION_REVOKED") "session_revoked" else null
+                        )
+                }
+                e.errorCode == "MFA_REQUIRED" -> _gateState.value = AuthGateState.NeedsMfa(fallbackEmail)
+                e.errorCode == "INVITE_REQUIRED" -> _gateState.value = AuthGateState.NeedsInvite(fallbackEmail)
+                !hasCached -> throw e
+            }
+        } catch (e: IOException) {
+            if (!hasCached) throw e
+        }
+    }
+
+    private suspend fun syncPreferencesFromProfile(profile: CachedProfileEntity) {
+        preferencesStore.setThemeMode(ThemeMode.fromWireName(profile.theme))
+        preferencesStore.setAccentPalette(AccentPalette.fromWireName(profile.accent))
+        preferencesStore.setPrivacyBlur(profile.privacyBlurDefault)
+    }
+}

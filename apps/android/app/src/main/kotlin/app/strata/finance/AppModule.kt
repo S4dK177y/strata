@@ -17,7 +17,9 @@ object AppModule {
         versionName = BuildConfig.VERSION_NAME,
         versionCode = BuildConfig.VERSION_CODE,
         githubRepo = BuildConfig.GITHUB_REPO,
-        defaultApiBaseUrl = BuildConfig.STRATA_API_BASE_URL
+        defaultApiBaseUrl = BuildConfig.STRATA_API_BASE_URL,
+        supabaseUrl = BuildConfig.SUPABASE_URL,
+        supabaseAnonKey = BuildConfig.SUPABASE_ANON_KEY
     )
 
     @Provides

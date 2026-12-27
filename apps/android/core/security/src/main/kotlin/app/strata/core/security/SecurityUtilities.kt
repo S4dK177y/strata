@@ -12,7 +12,9 @@ data class StrataAppBuildInfo(
     val versionName: String,
     val versionCode: Int,
     val githubRepo: String,
-    val defaultApiBaseUrl: String
+    val defaultApiBaseUrl: String,
+    val supabaseUrl: String = "",
+    val supabaseAnonKey: String = ""
 )
 
 class UserAgentProvider(private val buildInfo: StrataAppBuildInfo) {

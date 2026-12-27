@@ -1,0 +1,765 @@
+package app.strata.finance
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.strata.core.data.SyncRunState
+import app.strata.core.data.UserPreferences
+import app.strata.core.designsystem.AmountText
+import app.strata.core.designsystem.AuroraBackground
+import app.strata.core.designsystem.FrostedGlassCard
+import app.strata.core.designsystem.LiquidPillBottomBar
+import app.strata.core.designsystem.MoneyFormatter
+import app.strata.core.designsystem.StrataNavTab
+import app.strata.core.designsystem.StrataPrimaryButton
+import app.strata.core.designsystem.StrataSegmentedPill
+import app.strata.core.designsystem.StrataTextField
+import app.strata.core.designsystem.StrataTheme
+import app.strata.core.designsystem.StrataToastHost
+import app.strata.core.designsystem.StrataToastKind
+import app.strata.core.designsystem.rememberStrataToastState
+import app.strata.core.designsystem.toTokenKey
+import app.strata.core.finance.AccountSelection
+import app.strata.core.finance.AmountCalculator
+import app.strata.core.finance.FinanceAccount
+import app.strata.core.finance.TransactionType
+import app.strata.core.model.AccentPalette
+import app.strata.core.model.AppLocale
+import app.strata.core.model.AppReleaseInfo
+import app.strata.core.model.ThemeMode
+import app.strata.core.model.UpdateCheckState
+import app.strata.core.security.AppLockSettings
+import app.strata.design.tokens.StrataTokens
+import java.io.File
+
+@Composable
+fun MainShellScreen(
+    snapshot: OverviewSnapshot,
+    preferences: UserPreferences,
+    currentLocale: AppLocale,
+    primaryAbi: String,
+    appLockSettings: AppLockSettings,
+    syncState: SyncRunState,
+    pendingMutationsCount: Int,
+    updateState: UpdateCheckState,
+    needsNotificationPermission: Boolean,
+    onSyncNow: ((Result<SyncRunState.Succeeded>) -> Unit) -> Unit,
+    onQuickAddTransaction: (String, Long, String?, String?, String, () -> Unit) -> Unit,
+    onQuickAddAccount: (String, String, String, Long, () -> Unit) -> Unit,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onAccentChange: (AccentPalette) -> Unit,
+    onPrivacyBlurChange: (Boolean) -> Unit,
+    onLocaleChange: (AppLocale) -> Unit,
+    onEnableAppLock: (String, Boolean) -> Unit,
+    onSetBiometricEnabled: (Boolean) -> Unit,
+    onSetLockTimeout: (Int) -> Unit,
+    onDisableAppLock: () -> Unit,
+    onLockNow: () -> Unit,
+    onCustomServerUrlSave: (String) -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onDownloadUpdate: (AppReleaseInfo) -> Unit,
+    onInstallApk: (File) -> Unit,
+    onSignOut: () -> Unit
+) {
+    var selectedTab by remember { mutableStateOf(StrataNavTab.OVERVIEW) }
+    var showQuickAdd by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    val toastState = rememberStrataToastState()
+
+    val syncSuccessFmt = stringResource(R.string.sync_toast_ok)
+    val syncFailMsg = stringResource(R.string.sync_toast_offline)
+    val savedOfflineMsg = stringResource(R.string.quick_add_saved_offline)
+
+    val navLabels =
+        mapOf(
+            StrataNavTab.OVERVIEW to stringResource(R.string.nav_overview),
+            StrataNavTab.OPERATIONS to stringResource(R.string.nav_operations),
+            StrataNavTab.CAPITAL to stringResource(R.string.nav_capital),
+            StrataNavTab.PLANS to stringResource(R.string.nav_plans)
+        )
+
+    AuroraBackground {
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().statusBarsPadding(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item {
+                    ShellTopBar(
+                        displayName = snapshot.displayName.ifBlank { snapshot.email.orEmpty() },
+                        privacyBlur = preferences.privacyBlur,
+                        syncState = syncState,
+                        pendingCount = pendingMutationsCount,
+                        onTogglePrivacy = { onPrivacyBlurChange(!preferences.privacyBlur) },
+                        onSyncClick = {
+                            onSyncNow { result ->
+                                result.fold(
+                                    onSuccess = { ok ->
+                                        toastState.show(
+                                            String.format(syncSuccessFmt, ok.pushedCount, ok.pulledCount),
+                                            StrataToastKind.SUCCESS
+                                        )
+                                    },
+                                    onFailure = { err ->
+                                        toastState.show(err.message ?: syncFailMsg, StrataToastKind.INFO)
+                                    }
+                                )
+                            }
+                        },
+                        onSettingsClick = { showSettings = true }
+                    )
+                }
+
+                when (selectedTab) {
+                    StrataNavTab.OVERVIEW -> {
+                        item {
+                            HeroSummaryCard(
+                                snapshot = snapshot,
+                                accent = preferences.accentPalette,
+                                locale = currentLocale,
+                                pendingCount = pendingMutationsCount
+                            )
+                        }
+                        item {
+                            Text(
+                                text = stringResource(R.string.overview_accounts_title, snapshot.accountsCount),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StrataTheme.colors.textPrimary,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                        if (snapshot.accounts.isEmpty()) {
+                            item {
+                                FrostedGlassCard(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = stringResource(R.string.overview_accounts_empty),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = StrataTheme.colors.textSecondary
+                                    )
+                                }
+                            }
+                        } else {
+                            items(snapshot.accounts, key = { it.id }) { acc ->
+                                AccountPreviewRow(
+                                    account = acc,
+                                    balanceMinor = snapshot.balances[acc.id] ?: acc.initialBalanceMinor,
+                                    currency = snapshot.baseCurrency,
+                                    locale = currentLocale
+                                )
+                            }
+                        }
+                    }
+
+                    StrataNavTab.OPERATIONS -> {
+                        item {
+                            StagePreviewCard(
+                                title = stringResource(R.string.preview_operations_title),
+                                desc = stringResource(R.string.preview_operations_desc),
+                                stats = listOf(
+                                    stringResource(R.string.stat_transactions) to snapshot.transactionsCount,
+                                    stringResource(R.string.stat_categories) to snapshot.categoriesCount
+                                )
+                            )
+                        }
+                        if (snapshot.recentTransactions.isNotEmpty()) {
+                            items(snapshot.recentTransactions, key = { it.id }) { tx ->
+                                FrostedGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = tx.comment.ifBlank { tx.type.wireName },
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = StrataTheme.colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${tx.occurredAt.take(10)} · ${tx.status.wireName}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = StrataTheme.colors.textMuted
+                                            )
+                                        }
+                                        val isPositive = tx.type == TransactionType.INCOME ||
+                                            tx.type == TransactionType.PASSIVE_INCOME ||
+                                            tx.type == TransactionType.COMPENSATION
+                                        val signed = if (isPositive) tx.amountMinor else -tx.amountMinor
+                                        AmountText(
+                                            text = MoneyFormatter.formatMinor(
+                                                signed,
+                                                snapshot.baseCurrency,
+                                                currentLocale,
+                                                showSign = true
+                                            ),
+                                            color = if (isPositive) {
+                                                StrataTheme.colors.moneyIncome
+                                            } else {
+                                                StrataTheme.colors.moneyExpense
+                                            },
+                                            style = MaterialTheme.typography.bodyLarge
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    StrataNavTab.CAPITAL -> {
+                        item {
+                            StagePreviewCard(
+                                title = stringResource(R.string.preview_capital_title),
+                                desc = stringResource(R.string.preview_capital_desc),
+                                stats = listOf(
+                                    stringResource(R.string.stat_accounts) to snapshot.accountsCount,
+                                    stringResource(R.string.stat_savings_rules) to snapshot.savingsRulesCount
+                                )
+                            )
+                        }
+                    }
+
+                    StrataNavTab.PLANS -> {
+                        item {
+                            StagePreviewCard(
+                                title = stringResource(R.string.preview_plans_title),
+                                desc = stringResource(R.string.preview_plans_desc),
+                                stats = listOf(
+                                    stringResource(R.string.stat_goals) to snapshot.goalsCount,
+                                    stringResource(R.string.stat_debts) to snapshot.debtsCount,
+                                    stringResource(R.string.stat_recurring) to snapshot.recurringCount
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            LiquidPillBottomBar(
+                selectedTab = selectedTab,
+                labels = navLabels,
+                onTabSelected = { selectedTab = it },
+                onQuickAddClick = { showQuickAdd = true },
+                quickAddContentDescription = stringResource(R.string.quick_add_title),
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+
+            StrataToastHost(
+                state = toastState,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        }
+    }
+
+    if (showQuickAdd) {
+        QuickAddDialog(
+            snapshot = snapshot,
+            locale = currentLocale,
+            onDismiss = { showQuickAdd = false },
+            onAddTransaction = { type, amountMinor, accountId, comment ->
+                showQuickAdd = false
+                onQuickAddTransaction(type, amountMinor, accountId, null, comment) {
+                    toastState.show(savedOfflineMsg, StrataToastKind.SUCCESS)
+                }
+            },
+            onAddAccount = { name, type, initMinor ->
+                showQuickAdd = false
+                onQuickAddAccount(name, type, snapshot.baseCurrency, initMinor) {
+                    toastState.show(savedOfflineMsg, StrataToastKind.SUCCESS)
+                }
+            }
+        )
+    }
+
+    if (showSettings) {
+        SettingsDialog(
+            email = snapshot.email,
+            preferences = preferences,
+            currentLocale = currentLocale,
+            primaryAbi = primaryAbi,
+            appLockSettings = appLockSettings,
+            updateState = updateState,
+            needsNotificationPermission = needsNotificationPermission,
+            onDismiss = { showSettings = false },
+            onThemeModeChange = onThemeModeChange,
+            onAccentChange = onAccentChange,
+            onPrivacyBlurChange = onPrivacyBlurChange,
+            onLocaleChange = onLocaleChange,
+            onEnableAppLock = onEnableAppLock,
+            onSetBiometricEnabled = onSetBiometricEnabled,
+            onSetLockTimeout = onSetLockTimeout,
+            onDisableAppLock = onDisableAppLock,
+            onLockNow = {
+                showSettings = false
+                onLockNow()
+            },
+            onCustomServerUrlSave = onCustomServerUrlSave,
+            onRequestNotificationPermission = onRequestNotificationPermission,
+            onCheckUpdates = onCheckUpdates,
+            onDownloadUpdate = onDownloadUpdate,
+            onInstallApk = onInstallApk,
+            onSignOut = {
+                showSettings = false
+                onSignOut()
+            }
+        )
+    }
+}
+
+@Composable
+private fun ShellTopBar(
+    displayName: String,
+    privacyBlur: Boolean,
+    syncState: SyncRunState,
+    pendingCount: Int,
+    onTogglePrivacy: () -> Unit,
+    onSyncClick: () -> Unit,
+    onSettingsClick: () -> Unit
+) {
+    val colors = StrataTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
+            if (displayName.isNotBlank()) {
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onSyncClick, enabled = syncState !is SyncRunState.Syncing) {
+                when {
+                    syncState is SyncRunState.Syncing -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = colors.accentBrand
+                        )
+                    }
+                    pendingCount > 0 -> {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudUpload,
+                            contentDescription = stringResource(R.string.sync_now),
+                            tint = colors.accentSecondary
+                        )
+                    }
+                    else -> {
+                        Icon(
+                            imageVector = Icons.Rounded.Sync,
+                            contentDescription = stringResource(R.string.sync_now),
+                            tint = colors.textSecondary
+                        )
+                    }
+                }
+            }
+            IconButton(onClick = onTogglePrivacy) {
+                Icon(
+                    imageVector = if (privacyBlur) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                    contentDescription = stringResource(R.string.settings_privacy_blur),
+                    tint = if (privacyBlur) colors.accentBrand else colors.textSecondary
+                )
+            }
+            IconButton(onClick = onSettingsClick) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = stringResource(R.string.settings_title),
+                    tint = colors.textSecondary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroSummaryCard(snapshot: OverviewSnapshot, accent: AccentPalette, locale: AppLocale, pendingCount: Int) {
+    val colors = StrataTheme.colors
+    val stops = StrataTokens.accent(accent.toTokenKey(), colors.isDark).heroGradientStops.map { Color(it) }
+    val gradient = Brush.linearGradient(colors = stops)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = colors.bgSurface,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Box(
+            modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(gradient)
+                .padding(20.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.overview_net_worth),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White.copy(alpha = 0.82f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color.Black.copy(alpha = 0.24f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (pendingCount > 0) {
+                                    Icons.Rounded.CloudUpload
+                                } else {
+                                    Icons.Rounded.CloudDone
+                                },
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = if (pendingCount > 0) {
+                                    stringResource(R.string.sync_pending_badge, pendingCount)
+                                } else {
+                                    stringResource(R.string.sync_synced_badge)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+                AmountText(
+                    text = MoneyFormatter.formatMinor(snapshot.netWorthMinor, snapshot.baseCurrency, locale),
+                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            text = stringResource(R.string.overview_safe_to_spend),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.82f)
+                        )
+                        AmountText(
+                            text = MoneyFormatter.formatMinor(snapshot.safeToSpendMinor, snapshot.baseCurrency, locale),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White
+                        )
+                    }
+                    if (snapshot.creditDebtMinor > 0L) {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = stringResource(R.string.overview_credit_debt),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.82f)
+                            )
+                            AmountText(
+                                text = MoneyFormatter.formatMinor(
+                                    snapshot.creditDebtMinor,
+                                    snapshot.baseCurrency,
+                                    locale
+                                ),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountPreviewRow(account: FinanceAccount, balanceMinor: Long, currency: String, locale: AppLocale) {
+    val colors = StrataTheme.colors
+    FrostedGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier =
+                Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(colors.bgElevated),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AccountBalanceWallet,
+                    contentDescription = null,
+                    tint = colors.accentBrand,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = account.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = account.type.wireName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textMuted
+                )
+            }
+            AmountText(
+                text = MoneyFormatter.formatMinor(balanceMinor, currency, locale),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.textPrimary
+            )
+        }
+    }
+}
+
+@Composable
+private fun StagePreviewCard(title: String, desc: String, stats: List<Pair<String, Int>>) {
+    val colors = StrataTheme.colors
+    FrostedGlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
+            Text(
+                text = desc,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                for ((label, count) in stats) {
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.bgElevated,
+                        border = BorderStroke(1.dp, colors.borderSubtle)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = count.toString(),
+                                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold,
+                                color = colors.accentBrand
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickAddDialog(
+    snapshot: OverviewSnapshot,
+    locale: AppLocale,
+    onDismiss: () -> Unit,
+    onAddTransaction: (type: String, amountMinor: Long, accountId: String?, comment: String) -> Unit,
+    onAddAccount: (name: String, type: String, initialMinor: Long) -> Unit
+) {
+    val colors = StrataTheme.colors
+    var mode by remember { mutableStateOf("expense") }
+    var amountText by remember { mutableStateOf("") }
+    var labelText by remember { mutableStateOf("") }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    val defaultAccountId = AccountSelection.pickDefaultAccountId(snapshot.accounts).ifBlank { null }
+    val invalidAmountMsg = stringResource(R.string.quick_add_invalid_amount)
+    val invalidNameMsg = stringResource(R.string.quick_add_invalid_name)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.bgSurface,
+        title = { Text(stringResource(R.string.quick_add_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StrataSegmentedPill(
+                        label = stringResource(R.string.quick_add_expense),
+                        selected = mode == "expense",
+                        onClick = {
+                            mode = "expense"
+                            errorText = null
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    StrataSegmentedPill(
+                        label = stringResource(R.string.quick_add_income),
+                        selected = mode == "income",
+                        onClick = {
+                            mode = "income"
+                            errorText = null
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    StrataSegmentedPill(
+                        label = stringResource(R.string.quick_add_account),
+                        selected = mode == "account",
+                        onClick = {
+                            mode = "account"
+                            errorText = null
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                StrataTextField(
+                    value = labelText,
+                    onValueChange = {
+                        labelText = it
+                        errorText = null
+                    },
+                    label = stringResource(
+                        if (mode == "account") R.string.quick_add_account_name else R.string.quick_add_comment
+                    )
+                )
+                StrataTextField(
+                    value = amountText,
+                    onValueChange = {
+                        amountText = it
+                        errorText = null
+                    },
+                    label = stringResource(
+                        if (mode == "account") R.string.quick_add_initial_balance else R.string.quick_add_amount
+                    ),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                )
+                val previewMinor =
+                    if (mode == "account") {
+                        AmountCalculator.evaluateSignedAmountExpression(amountText.ifBlank { "0" })
+                    } else {
+                        AmountCalculator.evaluateAmountExpression(amountText)
+                    }
+                if (previewMinor != null) {
+                    Text(
+                        text = MoneyFormatter.formatMinor(previewMinor, snapshot.baseCurrency, locale),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.accentSecondary
+                    )
+                }
+                if (!errorText.isNullOrBlank()) {
+                    Text(
+                        text = errorText.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.moneyExpense
+                    )
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                StrataPrimaryButton(
+                    text = stringResource(R.string.common_save),
+                    onClick = {
+                        if (mode == "account") {
+                            val name = labelText.trim()
+                            val initMinor = AmountCalculator.evaluateSignedAmountExpression(amountText.ifBlank { "0" })
+                            when {
+                                name.isEmpty() -> errorText = invalidNameMsg
+                                initMinor == null -> errorText = invalidAmountMsg
+                                else -> onAddAccount(name, "debit", initMinor)
+                            }
+                        } else {
+                            val amtMinor = AmountCalculator.evaluateAmountExpression(amountText)
+                            if (amtMinor == null) {
+                                errorText = invalidAmountMsg
+                            } else {
+                                onAddTransaction(mode, amtMinor, defaultAccountId, labelText.trim())
+                            }
+                        }
+                    }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
+            }
+        }
+    )
+}

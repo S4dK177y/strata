@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_brand_name">Strata</string>
+    <string name="auth_subtitle">Ваш личный финансовый учёт</string>
+    <string name="auth_mode_sign_in">Вход</string>
+    <string name="auth_mode_sign_up">Регистрация</string>
+    <string name="auth_mode_reset">Сброс</string>
+    <string name="auth_email_label">Email</string>
+    <string name="auth_email_placeholder">you@example.com</string>
+    <string name="auth_password_label">Пароль</string>
+    <string name="auth_password_confirm_label">Повторите пароль</string>
+    <string name="auth_show_password">Показать пароль</string>
+    <string name="auth_hide_password">Скрыть пароль</string>
+    <string name="auth_submit_sign_in">Войти</string>
+    <string name="auth_submit_sign_up">Создать аккаунт</string>
+    <string name="auth_submit_reset">Отправить ссылку</string>
+    <string name="auth_forgot_password">Забыли пароль?</string>
+    <string name="auth_back_to_sign_in">Вернуться ко входу</string>
+    <string name="auth_error_invalid_email">Введите корректный email</string>
+    <string name="auth_error_password_short">Пароль должен быть не короче 8 символов</string>
+    <string name="auth_error_password_mismatch">Пароли не совпадают</string>
+    <string name="auth_error_session_revoked">Сессия истекла или была отозвана. Войдите снова.</string>
+    <string name="auth_signup_confirmation_sent">Проверьте почту, чтобы подтвердить аккаунт, затем войдите.</string>
+    <string name="auth_reset_sent">Если аккаунт с таким email существует, ссылка для сброса отправлена.</string>
+    <string name="auth_check_updates">Проверить обновления</string>
+    <string name="auth_custom_server_badge">Свой API: %1$s</string>
+    <string name="auth_dev_url_title">Свой URL сервера</string>
+    <string name="auth_dev_url_desc">Переопределите базовый URL API Strata для эмулятора или локальных тестов. Оставьте пустым для прода.</string>
+    <string name="auth_dev_url_hint">https://strata-delta-one.vercel.app</string>
+    <string name="auth_save">Сохранить</string>
+    <string name="auth_cancel">Отмена</string>
+    <string name="auth_theme_system">Система</string>
+    <string name="auth_theme_light">Светлая</string>
+    <string name="auth_theme_dark">Тёмная</string>
+    <string name="auth_lang_ru">RU</string>
+    <string name="auth_lang_en">EN</string>
+    <string name="auth_sign_out">Выйти</string>
+
+    <string name="mfa_title">Двухфакторная защита</string>
+    <string name="mfa_subtitle">Введите 6-значный код из приложения-аутентификатора</string>
+    <string name="mfa_verifying">Проверка кода…</string>
+    <string name="mfa_error_invalid">Неверный или просроченный код. Попробуйте снова.</string>
+    <string name="mfa_success">Подтверждено!</string>
+    <string name="mfa_verify_button">Подтвердить</string>
+
+    <string name="invite_title">Вход по инвайту</string>
+    <string name="invite_subtitle">Введите персональный код приглашения, чтобы активировать пространство Strata.</string>
+    <string name="invite_code_label">Код приглашения</string>
+    <string name="invite_code_placeholder">STRATA-XXXX</string>
+    <string name="invite_submit">Активировать доступ</string>
+    <string name="invite_error_empty">Введите код приглашения</string>
+
+    <string name="onboarding_step_indicator">Шаг %1$d из 3</string>
+    <string name="onboarding_next">Далее</string>
+    <string name="onboarding_back">Назад</string>
+    <string name="onboarding_finish">Начать работу</string>
+    <string name="onboarding_step1_title">Профиль и оформление</string>
+    <string name="onboarding_step1_subtitle">Выберите валюту, тему, акцент и режим приватности по умолчанию.</string>
+    <string name="onboarding_display_name">Имя (необязательно)</string>
+    <string name="onboarding_currency_label">Базовая валюта</string>
+    <string name="onboarding_theme_label">Тема</string>
+    <string name="onboarding_accent_label">Акцентная палитра</string>
+    <string name="onboarding_language_label">Язык</string>
+    <string name="onboarding_privacy_blur">Размывать суммы по умолчанию</string>
+    <string name="onboarding_step2_title">Стартовые счета</string>
+    <string name="onboarding_step2_subtitle">Выберите счета для старта. Баланс поддерживает формулы, например 15000+500.</string>
+    <string name="onboarding_account_balance">Начальный баланс</string>
+    <string name="onboarding_account_credit_limit">Кредитный лимит</string>
+    <string name="onboarding_account_preview">Будет сохранено: %1$s</string>
+    <string name="onboarding_account_invalid_expr">Некорректное выражение</string>
+    <string name="onboarding_step3_title">Стартовые категории</string>
+    <string name="onboarding_step3_subtitle">Отметьте категории, которые нужны с первого дня.</string>
+    <string name="onboarding_cat_expense">Расходы</string>
+    <string name="onboarding_cat_income">Доходы</string>
+    <string name="onboarding_cat_passive">Пассивные</string>
+
+    <string name="applock_title">Strata заблокирована</string>
+    <string name="applock_subtitle">Введите 4-значный PIN или используйте биометрию</string>
+    <string name="applock_biometric_title">Разблокировать Strata</string>
+    <string name="applock_biometric_subtitle">Подтвердите личность для доступа к финансам</string>
+    <string name="applock_biometric_cancel">Ввести PIN</string>
+    <string name="applock_biometric_button">Биометрия</string>
+    <string name="applock_wrong_pin">Неверный PIN. Осталось попыток: %1$d.</string>
+    <string name="applock_locked_out">Слишком много попыток. Повторите через %1$d с.</string>
+    <string name="applock_backspace">Удалить цифру</string>
+    <string name="applock_forgot_sign_out">Выйти из аккаунта</string>
+</resources>

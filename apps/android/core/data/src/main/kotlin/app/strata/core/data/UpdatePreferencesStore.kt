@@ -33,7 +33,7 @@ data class UserPreferences(
 @Singleton
 class UpdatePreferencesStore
 @Inject
-constructor(@ApplicationContext private val context: Context) {
+constructor(@param:ApplicationContext private val context: Context) {
     val preferences: Flow<UserPreferences> =
         context.strataPreferencesDataStore.data.map { prefs ->
             UserPreferences(

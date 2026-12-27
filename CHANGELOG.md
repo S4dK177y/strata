@@ -4,6 +4,23 @@
 
 ## [Unreleased]
 
+## [0.11.0] — PR 11: Android Finance Core, Auth/MFA/Invite/Onboarding, Offline Room Sync & App Lock
+### Added
+- **`:core:finance` 1:1 pure-Kotlin порт `@strata/finance-core`:** `AmountCalculator`, `BalancesEngine`, `SavingsEngine`, `RecurringEngine`, `GoalsEngine`, `DebtsEngine`, `WrappedEngine` и `AccountSelection` с 100% паритетом до 1 копейки на `packages/finance-core/test-vectors/golden-scenarios.json`.
+- **Expressive Neobank дизайн-система (`:core:designsystem`):** `AuroraCurtains`, `AuthFlashOverlay`, `LiquidPillBottomBar`, `OtpCodeInput` (`Dot → Digit` с автопроверкой и shake при ошибке), `StrataToastHost`, `StrataSkeletonBox`/`StrataSkeletonCard`, `StrataTextField`/`StrataPrimaryButton`/`StrataSecondaryButton`/`StrataSegmentedPill`/`AccentSwatchRow` и `MoneyFormatter`.
+- **Offline-first Room v2 + Delta Sync (`:core:database` & `:core:data`):** схема из 13 таблиц (9 синхронизируемых финансовых сущностей + `pending_mutations` outbox + `cached_profile` + `cached_feature_flags` + `app_meta`) с явной миграцией `MIGRATION_1_2` (проверено обновлением `v0.10.0 → v0.11.0` на AVD без потерь и крэшей), `DeltaSyncEngine` (FK-порядок отправки, многостраничный pull с защитой outbox, суточное автоначисление) и фоновый `DeltaSyncWorker` (`WorkManager`).
+- **`:core:security`:** шифрование сессии Supabase в `AndroidKeyStore` (`AES-256-GCM`), декодер JWT claims, `PinHashManager` (`PBKDF2-HMAC-SHA256`), `AppLockManager` (биометрия + 4-значный PIN, таймауты `0s`/`30s`/`60s`, блокировка при уходе в фон и lockout после 5 ошибок).
+- **`:core:network`:** `SupabaseGoTrueClient` (вход, регистрация, refresh, локальный signout, сброс пароля, MFA TOTP challenge/verify), `AuthSessionCoordinator` и типизированный `StrataApiClient` с автоповтором при истечении токена.
+- **Модуль `:feature:auth` и обновлённый `:app` (`9` модулей):** `AuthScreen` (вход/регистрация/сброс, темы, RU/EN, 7 тапов для `Custom Server URL`, проверка обновлений), `MfaVerifyScreen`, `InviteGateScreen`, 3-шаговый `OnboardingScreen` (математические выражения баланса, валюта, 5 акцентов, Privacy Blur), `AppLockScreen`, а также `MainShellScreen` с `LiquidPillBottomBar`, живым `HeroSummaryCard` (`Net Worth`, `Safe-to-Spend`, бейдж очереди синхронизации), офлайн-добавлением через `+` и `SettingsDialog`.
+
+### Changed
+- **Zero-warning CI & Release workflows:** в `.github/workflows/ci.yml` и `.github/workflows/release.yml` обновлены `actions/checkout@v7`, `actions/setup-node@v7`, `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6` (удалён невалидный параметр `build-root-directory`) и заменена публикация релиза на нативный `gh release create`.
+- Устранён deprecation `@param:ApplicationContext` (KT-73255) в `:core:data` и `Icons.Rounded.Logout` → `Icons.AutoMirrored.Rounded.Logout` в `SettingsOverlay.kt`.
+
+### Fixed
+- **Контрастность `HeroSummaryCard` в светлой теме (`P1`):** текст и суммы (`Net Worth`, `Safe-to-Spend`, `Credit debt`) переведены на белый цвет поверх насыщенных градиентов всех 5 акцентов, а бейдж синхронизации — на контрастную полупрозрачную тёмную пилюлю.
+- **Изоляция `AppLockScreen` в дереве accessibility (`P2`):** при заблокированном приложении `MainActivity` полностью исключает `MainShellScreen` из композиции, предотвращая утечку сумм и названий счетов через accessibility API.
+
 ## [0.10.0] — PR 10.0: Native Android Foundation, Sync Hardening, Updater & Release Pipeline
 ### Added
 - **Многомодульный нативный Android-клиент (`apps/android`, без GMS/Firebase/Play Services):** 8 модулей (`:app`, `:core:model`, `:core:finance`, `:core:designsystem`, `:core:database`, `:core:network`, `:core:security`, `:core:data`) на стеке Gradle `9.1.0` / AGP `9.0.1` / Kotlin `2.3.20` / KSP `2.3.6` / Hilt `2.59.2` / Room `2.8.4` / Compose BOM `2026.03.01` / Ktor `3.1.3` / WorkManager (`minSdk = 29`, `targetSdk = 36`, `JDK 21` toolchain).

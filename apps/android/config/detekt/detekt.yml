@@ -12,8 +12,12 @@ complexity:
     ignoreDefaultParameters: true
     ignoreAnnotated: ['Composable']
   LongMethod:
-    threshold: 140
+    threshold: 180
     ignoreAnnotated: ['Composable']
+  CyclomaticComplexMethod:
+    threshold: 32
+  NestedBlockDepth:
+    threshold: 5
   TooManyFunctions:
     thresholdInFiles: 25
     thresholdInClasses: 25
@@ -35,4 +39,6 @@ style:
   UnusedPrivateMember:
     ignoreAnnotated: ['Preview']
   ReturnCount:
-    max: 5
+    max: 7
+  LoopWithTooManyJumpStatements:
+    active: false

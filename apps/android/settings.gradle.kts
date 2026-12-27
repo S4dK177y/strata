@@ -41,4 +41,5 @@ include(
     ":core:network",
     ":core:security",
     ":core:data",
+    ":feature:auth"
 )

@@ -36,6 +36,7 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    api(project(":core:finance"))
     implementation(project(":core:security"))
 
     api(libs.ktor.client.core)
@@ -50,4 +51,5 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.ktor.client.mock)
 }

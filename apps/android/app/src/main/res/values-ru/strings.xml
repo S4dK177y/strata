@@ -1,41 +1,87 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Strata</string>
-    <string name="bootstrap_subtitle">Нативный Android-клиент · Этап 0</string>
-    <string name="bootstrap_abi_label">ABI: %1$s</string>
-    <string name="bootstrap_code_label">code %1$d</string>
-    <string name="bootstrap_sample_balance_label">Пример баланса (tabular-nums)</string>
-    <string name="bootstrap_sample_balance_value">148 250,00 ₽</string>
-    <string name="bootstrap_privacy_blur">Privacy Blur и FLAG_SECURE</string>
-    <string name="bootstrap_privacy_blur_desc">Размывает суммы и скрывает экран в списке недавних</string>
-    <string name="bootstrap_appearance_title">Оформление</string>
-    <string name="bootstrap_theme_label">Тема</string>
-    <string name="bootstrap_theme_system">Системная</string>
-    <string name="bootstrap_theme_light">Светлая</string>
-    <string name="bootstrap_theme_dark">Тёмная</string>
-    <string name="bootstrap_accent_label">Акцентная палитра</string>
-    <string name="bootstrap_language_label">Язык</string>
-    <string name="bootstrap_lang_ru">Русский</string>
-    <string name="bootstrap_lang_en">English</string>
-    <string name="bootstrap_updates_title">Обновления (GitHub Releases)</string>
-    <string name="bootstrap_updates_idle">Проверка подписанных APK-релизов напрямую из GitHub</string>
-    <string name="bootstrap_updates_checking">Проверяем GitHub Releases…</string>
-    <string name="bootstrap_updates_up_to_date">Актуальная версия (v%1$s)</string>
-    <string name="bootstrap_updates_available">Доступна новая версия: %1$s</string>
-    <string name="bootstrap_updates_matched_abi">Пакет: %1$s</string>
-    <string name="bootstrap_updates_downloading">Скачивание… %1$d%%</string>
-    <string name="bootstrap_updates_downloading_unknown">Скачивание обновления…</string>
-    <string name="bootstrap_updates_verifying">Проверка контрольной суммы SHA-256…</string>
-    <string name="bootstrap_updates_ready">Проверено и готово к установке (%1$s)</string>
-    <string name="bootstrap_updates_check_button">Проверить обновления</string>
-    <string name="bootstrap_updates_download_button">Скачать и проверить</string>
-    <string name="bootstrap_updates_install_button">Установить APK</string>
-    <string name="bootstrap_updates_notify_button">Включить уведомления об обновлениях</string>
-    <string name="bootstrap_updates_install_permission">Разрешите установку из неизвестных источников для обновления</string>
-    <string name="bootstrap_dev_url_title">Свой адрес сервера</string>
-    <string name="bootstrap_dev_url_desc">Переопределяет базовый URL Strata API для эмулятора или локальной отладки. Оставьте пустым для production-сервера.</string>
-    <string name="bootstrap_dev_url_hint">https://strata-delta-one.vercel.app</string>
-    <string name="bootstrap_save">Сохранить</string>
-    <string name="bootstrap_cancel">Отмена</string>
-    <string name="bootstrap_custom_url_badge">Свой API: %1$s</string>
+    <string name="common_save">Сохранить</string>
+    <string name="common_cancel">Отмена</string>
+    <string name="common_close">Закрыть</string>
+
+    <string name="nav_overview">Обзор</string>
+    <string name="nav_operations">Операции</string>
+    <string name="nav_capital">Капитал</string>
+    <string name="nav_plans">Планы</string>
+
+    <string name="overview_net_worth">Капитал</string>
+    <string name="overview_safe_to_spend">Свободные деньги</string>
+    <string name="overview_credit_debt">Долг по кредиткам</string>
+    <string name="overview_accounts_title">Счета (%1$d)</string>
+    <string name="overview_accounts_empty">Счетов пока нет. Нажмите +, чтобы добавить счёт офлайн или выполните синхронизацию.</string>
+
+    <string name="sync_now">Синхронизировать</string>
+    <string name="sync_pending_badge">В очереди: %1$d</string>
+    <string name="sync_synced_badge">Синхр.</string>
+    <string name="sync_toast_ok">Готово: отправлено %1$d, получено %2$d</string>
+    <string name="sync_toast_offline">Нет сети — изменения ждут в очереди</string>
+
+    <string name="quick_add_title">Быстрое добавление</string>
+    <string name="quick_add_expense">Расход</string>
+    <string name="quick_add_income">Доход</string>
+    <string name="quick_add_account">Счёт</string>
+    <string name="quick_add_amount">Сумма (можно 500+120)</string>
+    <string name="quick_add_initial_balance">Начальный баланс</string>
+    <string name="quick_add_comment">Комментарий</string>
+    <string name="quick_add_account_name">Название счёта</string>
+    <string name="quick_add_invalid_amount">Введите корректную сумму</string>
+    <string name="quick_add_invalid_name">Введите название счёта</string>
+    <string name="quick_add_saved_offline">Сохранено локально и добавлено в очередь</string>
+
+    <string name="preview_operations_title">Операции</string>
+    <string name="preview_operations_desc">Полноценная офлайн-лента операций, поиск, фильтры и калькулятор появятся на Этапе 2.</string>
+    <string name="preview_capital_title">Капитал</string>
+    <string name="preview_capital_desc">Счета, карты и правила копилок с Промо-радаром появятся на Этапе 3.</string>
+    <string name="preview_plans_title">Планы</string>
+    <string name="preview_plans_desc">Цели, NPER, регулярные платежи и FIFO-реестр долгов появятся на Этапе 3.</string>
+
+    <string name="stat_transactions">Операции</string>
+    <string name="stat_categories">Категории</string>
+    <string name="stat_accounts">Счета</string>
+    <string name="stat_savings_rules">Копилки</string>
+    <string name="stat_goals">Цели</string>
+    <string name="stat_debts">Долги</string>
+    <string name="stat_recurring">Регулярные</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="settings_theme">Тема</string>
+    <string name="settings_theme_system">Система</string>
+    <string name="settings_theme_light">Светлая</string>
+    <string name="settings_theme_dark">Тёмная</string>
+    <string name="settings_accent">Акцентная палитра</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_privacy_blur">Приватность и FLAG_SECURE</string>
+    <string name="settings_privacy_blur_desc">Размывает суммы и скрывает экран в списке задач</string>
+    <string name="settings_applock_title">Защита приложения (биометрия и PIN)</string>
+    <string name="settings_applock_enable">Включить 4-значный PIN</string>
+    <string name="settings_applock_biometric">Использовать биометрию</string>
+    <string name="settings_applock_timeout">Таймаут блокировки</string>
+    <string name="settings_applock_lock_now">Заблокировать</string>
+    <string name="settings_applock_disable">Отключить</string>
+    <string name="settings_pin_label">4-значный PIN</string>
+    <string name="settings_pin_confirm_label">Повторите PIN</string>
+    <string name="settings_pin_len_error">PIN должен состоять ровно из 4 цифр</string>
+    <string name="settings_pin_match_error">PIN-коды не совпадают</string>
+    <string name="settings_updates_title">Обновления (GitHub Releases)</string>
+    <string name="settings_sign_out">Выйти из аккаунта</string>
+
+    <string name="updates_idle">Проверка подписанных APK-релизов напрямую из GitHub</string>
+    <string name="updates_checking">Проверка GitHub Releases…</string>
+    <string name="updates_up_to_date">Установлена актуальная версия (v%1$s)</string>
+    <string name="updates_available">Доступна новая версия: %1$s</string>
+    <string name="updates_downloading">Загрузка обновления… %1$d%%</string>
+    <string name="updates_downloading_unknown">Загрузка обновления…</string>
+    <string name="updates_verifying">Проверка SHA-256…</string>
+    <string name="updates_ready">Проверено и готово к установке (%1$s)</string>
+    <string name="updates_check_button">Проверить обновления</string>
+    <string name="updates_download_button">Скачать и проверить</string>
+    <string name="updates_install_button">Установить APK</string>
+    <string name="updates_notify_button">Включить уведомления об обновлениях</string>
+    <string name="updates_install_permission">Разрешите установку из неизвестных источников, чтобы завершить обновление</string>
 </resources>

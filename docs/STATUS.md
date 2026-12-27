@@ -25,7 +25,8 @@
 - **Stage 3 (Stories, Yearly Wrapped & Native Android):**
   - **PR 9 — Stories Engine, Yearly Wrapped & Smart Default Account** ✅ **Completed & Verified**.
   - **PR 10.0 (`v0.10.0`) — Native Android Foundation, Sync Hardening, Tokens, AVD, Self-Updater & Release Pipeline** ✅ **Completed & Verified**.
-  - **PR 11 (`v0.11.0`) — `:core:finance` 1:1 Port, Expressive Neobank Design System, Room + Delta Sync & Auth/Security** *(Next Up)*.
+  - **PR 11 (`v0.11.0`) — `:core:finance` 1:1 Port, Expressive Neobank Design System, Room v2 + Delta Sync & Auth/Security** ✅ **Completed & Verified**.
+  - **PR 12 (`v0.12.0`) — Native Android Operations Ledger, Search/Filters & Full Quick Add** *(Next Up)*.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -126,6 +127,12 @@
   - Built 8-module `apps/android` scaffold (`Gradle 9.1.0`, `AGP 9.0.1`, `Kotlin 2.3.20`, `KSP 2.3.6`, `Hilt 2.59.2`, `Room 2.8.4`, `Compose BOM 2026.03.01`, `Ktor 3.1.3`, `WorkManager`, zero GMS/Firebase), `StrataBootstrapScreen` (theme, 5 accents, RU/EN, Privacy Blur + `FLAG_SECURE`, 7-tap `Custom Server URL`), and full GitHub Releases self-updater (`SemVerParser`, `AbiAssetSelector`, `Sha256Verifier`, `AppUpdateRepository`, `UpdateCheckWorker`, `FileProvider`).
   - Generated RSA-4096 release keystore outside git (`~/.local/share/strata-keystore/`), uploaded all 7 GitHub Actions secrets, added `.github/workflows/release.yml` (ABI-split signed APKs + `SHA256SUMS.txt` on `v*.*.*` tags) and `android-verify` job to `.github/workflows/ci.yml`. Verified signed release APKs locally (`arm64-v8a` `1000002` `3.9M`, `x86_64` `1000003` `3.9M`, `universal` `1000000` `4.0M`) with `apksigner` & `aapt2`.
   - Created reusable AOSP `android-36` `x86_64` AVD (`pixel-dev-api36`, `4 GiB` RAM, `4` CPU, cold boot) and executed live QA (`Dark`/`Light`, `Emerald`/`Sunset`, `RU`/`EN`, `FLAG_SECURE`, updates check, `Custom Server URL`, zero logcat errors). Fixed 4 QA findings (`FrostedGlassCard` Light shadow bleed, white swatch checkmarks, themed off-state switch, friendly GitHub API error messages).
+- **PR 11 (`v0.11.0` — Android Finance Core, Auth/MFA/Invite/Onboarding, Offline Room Sync & App Lock):**
+  - Ported `@strata/finance-core` + `account-selection.ts` 1:1 to pure Kotlin in `:core:finance` (`AmountCalculator`, `BalancesEngine`, `SavingsEngine`, `RecurringEngine`, `GoalsEngine`, `DebtsEngine`, `WrappedEngine`, `AccountSelection`), verified against `golden-scenarios.json` with exact 1-kopeck parity.
+  - Added Expressive Neobank primitives in `:core:designsystem` (`AuroraCurtains`, `AuthFlashOverlay`, `LiquidPillBottomBar`, `OtpCodeInput`, `StrataToastHost`, `StrataSkeletonBox`/`Card`, `StrataTextField`/buttons/pills/`AccentSwatchRow`, `MoneyFormatter`).
+  - Upgraded `:core:database` to Room v2 (`13` tables, `exportSchema = true`, `2.json` cross-checked against `MIGRATION_1_2` with `0` mismatches) and added `:core:security` (`AndroidKeyStore` AES-256-GCM session store, JWT decoder, PBKDF2-HMAC-SHA256 PIN, `AppLockManager`), `:core:network` (`SupabaseGoTrueClient`, `AuthSessionCoordinator`, `StrataApiClient` with 401 refresh retry), and `:core:data` (`DeltaSyncEngine`, `DeltaSyncWorker`, `AuthRepository`, `FinanceLocalRepository`).
+  - Built 9th module `:feature:auth` (`AuthScreen`, `MfaVerifyScreen`, `InviteGateScreen`, `OnboardingScreen`, `AppLockScreen`) and updated `:app` (`MainActivity`, `MainViewModel`, `MainShellScreen`, `SettingsOverlay`, RU/EN strings). Eliminated CI/Release workflow warnings (`checkout@v7`, `setup-node@v7`, `setup-java@v6`, `setup-gradle@v6`, `gh release create`).
+  - Verified on `pixel-dev-api36` AVD with signed minified release APK (`v0.11.0`, `1100003`): clean `v0.10.0 → v0.11.0` `MIGRATION_1_2` upgrade, full isolated ephemeral Supabase E2E (invalid creds, real TOTP MFA `aal1 → aal2`, invalid/valid invite redemption, 3-step onboarding with `10000+500`, Privacy Blur + `FLAG_SECURE`, offline write `500+250` → queued badge → online auto-sync verified in live Supabase, PIN `2580` AppLock & BG/FG re-lock, zero crashes). Fixed **P1** Hero Light-mode contrast and **P2** AppLock accessibility leak; cleaned up all ephemeral Supabase test data (`0` leftovers).
 
 ## QA & Testing Stage Requirements
 - **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**
@@ -142,4 +149,4 @@
 - **Vercel:** connected to `S4dK177y/strata` (`apps/web`)
 
 ## Next Up
-- **PR 11 (`v0.11.0`) — Android Core Finance, Design System, Room + Delta Sync & Auth/Security:** 1:1 port of `@strata/finance-core` into `:core:finance` verified against `golden-scenarios.json`, full Expressive Neobank primitives, Room schema (9 tables + `pending_mutations`) + `DeltaSyncEngine`, Auth/Invite Gate/2FA TOTP/Onboarding, Biometric + PIN + `FLAG_SECURE`, and `v0.11.0` GitHub Release (verifying live `v0.10.0 → v0.11.0` update notification).
+- **PR 12 (`v0.12.0`) — Android Operations Ledger, Search/Filters & Full Quick Add:** offline-first transaction ledger, all 11 operation types, inline calculator toolbar, category/account/status/date filters, draft confirmation, and edit/soft-delete synced with Web & Supabase.

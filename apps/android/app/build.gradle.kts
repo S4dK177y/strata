@@ -49,8 +49,8 @@ val enableAbiSplits =
 val apiBaseUrl =
     System.getenv("STRATA_API_BASE_URL")?.takeIf { it.isNotBlank() }
         ?: "https://strata-delta-one.vercel.app"
-val supabaseUrl = System.getenv("SUPABASE_URL").orEmpty()
-val supabaseAnonKey = System.getenv("SUPABASE_ANON_KEY").orEmpty()
+val supabaseUrl = resolveSecret("SUPABASE_URL", "supabaseUrl").orEmpty()
+val supabaseAnonKey = resolveSecret("SUPABASE_ANON_KEY", "supabaseAnonKey").orEmpty()
 
 fun escapeBuildConfigString(value: String): String = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
@@ -171,10 +171,14 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":core:security"))
     implementation(project(":core:data"))
+    implementation(project(":feature:auth"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -186,6 +190,7 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

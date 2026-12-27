@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_brand_name">Strata</string>
+    <string name="auth_subtitle">Your personal finance ledger</string>
+    <string name="auth_mode_sign_in">Sign in</string>
+    <string name="auth_mode_sign_up">Sign up</string>
+    <string name="auth_mode_reset">Reset</string>
+    <string name="auth_email_label">Email</string>
+    <string name="auth_email_placeholder">you@example.com</string>
+    <string name="auth_password_label">Password</string>
+    <string name="auth_password_confirm_label">Confirm password</string>
+    <string name="auth_show_password">Show password</string>
+    <string name="auth_hide_password">Hide password</string>
+    <string name="auth_submit_sign_in">Sign in</string>
+    <string name="auth_submit_sign_up">Create account</string>
+    <string name="auth_submit_reset">Send reset link</string>
+    <string name="auth_forgot_password">Forgot password?</string>
+    <string name="auth_back_to_sign_in">Back to sign in</string>
+    <string name="auth_error_invalid_email">Enter a valid email address</string>
+    <string name="auth_error_password_short">Password must be at least 8 characters</string>
+    <string name="auth_error_password_mismatch">Passwords do not match</string>
+    <string name="auth_error_session_revoked">Your session expired or was revoked. Please sign in again.</string>
+    <string name="auth_signup_confirmation_sent">Check your email to confirm your account, then sign in.</string>
+    <string name="auth_reset_sent">If an account exists for that email, a reset link has been sent.</string>
+    <string name="auth_check_updates">Check updates</string>
+    <string name="auth_custom_server_badge">Custom API: %1$s</string>
+    <string name="auth_dev_url_title">Custom Server URL</string>
+    <string name="auth_dev_url_desc">Override the Strata API base URL for emulator or local testing. Leave empty to use the default production endpoint.</string>
+    <string name="auth_dev_url_hint">https://strata-delta-one.vercel.app</string>
+    <string name="auth_save">Save</string>
+    <string name="auth_cancel">Cancel</string>
+    <string name="auth_theme_system">System</string>
+    <string name="auth_theme_light">Light</string>
+    <string name="auth_theme_dark">Dark</string>
+    <string name="auth_lang_ru">RU</string>
+    <string name="auth_lang_en">EN</string>
+    <string name="auth_sign_out">Sign out</string>
+
+    <string name="mfa_title">Two-factor authentication</string>
+    <string name="mfa_subtitle">Enter the 6-digit code from your authenticator app</string>
+    <string name="mfa_verifying">Verifying code…</string>
+    <string name="mfa_error_invalid">Invalid or expired code. Try again.</string>
+    <string name="mfa_success">Verified!</string>
+    <string name="mfa_verify_button">Verify</string>
+
+    <string name="invite_title">Invite-only access</string>
+    <string name="invite_subtitle">Enter your personal invite code to activate your Strata workspace.</string>
+    <string name="invite_code_label">Invite code</string>
+    <string name="invite_code_placeholder">STRATA-XXXX</string>
+    <string name="invite_submit">Activate access</string>
+    <string name="invite_error_empty">Enter an invite code</string>
+
+    <string name="onboarding_step_indicator">Step %1$d of 3</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_finish">Start using Strata</string>
+    <string name="onboarding_step1_title">Profile &amp; appearance</string>
+    <string name="onboarding_step1_subtitle">Choose your currency, theme, accent palette, and privacy defaults.</string>
+    <string name="onboarding_display_name">Display name (optional)</string>
+    <string name="onboarding_currency_label">Base currency</string>
+    <string name="onboarding_theme_label">Theme</string>
+    <string name="onboarding_accent_label">Accent palette</string>
+    <string name="onboarding_language_label">Language</string>
+    <string name="onboarding_privacy_blur">Blur balances by default</string>
+    <string name="onboarding_step2_title">Starter accounts</string>
+    <string name="onboarding_step2_subtitle">Select accounts to create. Balances support math like 15000+500.</string>
+    <string name="onboarding_account_balance">Initial balance</string>
+    <string name="onboarding_account_credit_limit">Credit limit</string>
+    <string name="onboarding_account_preview">Will save: %1$s</string>
+    <string name="onboarding_account_invalid_expr">Invalid expression</string>
+    <string name="onboarding_step3_title">Starter categories</string>
+    <string name="onboarding_step3_subtitle">Pick the categories you want ready on day one.</string>
+    <string name="onboarding_cat_expense">Expenses</string>
+    <string name="onboarding_cat_income">Income</string>
+    <string name="onboarding_cat_passive">Passive</string>
+
+    <string name="applock_title">Strata is locked</string>
+    <string name="applock_subtitle">Enter your 4-digit PIN or use biometrics</string>
+    <string name="applock_biometric_title">Unlock Strata</string>
+    <string name="applock_biometric_subtitle">Verify your identity to access your finances</string>
+    <string name="applock_biometric_cancel">Use PIN</string>
+    <string name="applock_biometric_button">Biometrics</string>
+    <string name="applock_wrong_pin">Wrong PIN. %1$d attempts left.</string>
+    <string name="applock_locked_out">Too many attempts. Try again in %1$ds.</string>
+    <string name="applock_backspace">Delete digit</string>
+    <string name="applock_forgot_sign_out">Sign out</string>
+</resources>

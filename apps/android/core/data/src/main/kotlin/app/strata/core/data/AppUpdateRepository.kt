@@ -40,7 +40,7 @@ sealed interface DownloadUpdateEvent {
 class AppUpdateRepository
 @Inject
 constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val releasesApi: GitHubReleasesApi,
     private val buildInfo: StrataAppBuildInfo,
     private val preferencesStore: UpdatePreferencesStore
