@@ -252,7 +252,19 @@ object BalancesEngine {
         }
     }
 
-    fun computePeriodSummary(transactions: List<FinanceTransaction>, year: Int, month: Int? = null): PeriodSummary {
+    fun computePeriodSummary(transactions: List<FinanceTransaction>, year: Int, month: Int? = null): PeriodSummary =
+        summarizeConfirmedActive(transactions) { tx ->
+            val ym = extractYearMonth(tx.occurredAt)
+            ym.year == year && (month == null || month == 0 || ym.month == month)
+        }
+
+    fun computeAllTimePeriodSummary(transactions: List<FinanceTransaction>): PeriodSummary =
+        summarizeConfirmedActive(transactions) { true }
+
+    private fun summarizeConfirmedActive(
+        transactions: List<FinanceTransaction>,
+        predicate: (FinanceTransaction) -> Boolean
+    ): PeriodSummary {
         var activeIncomeMinor = 0L
         var passiveIncomeMinor = 0L
         var grossExpenseMinor = 0L
@@ -260,10 +272,7 @@ object BalancesEngine {
         var transactionCount = 0
 
         for (tx in transactions) {
-            if (!isConfirmedActiveTx(tx)) continue
-            val ym = extractYearMonth(tx.occurredAt)
-            if (ym.year != year) continue
-            if (month != null && month != 0 && ym.month != month) continue
+            if (!isConfirmedActiveTx(tx) || !predicate(tx)) continue
 
             transactionCount++
             when (tx.type) {

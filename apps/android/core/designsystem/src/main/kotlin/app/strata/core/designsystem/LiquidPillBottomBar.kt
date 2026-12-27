@@ -68,10 +68,10 @@ fun LiquidPillBottomBar(
         Surface(
             modifier = Modifier.fillMaxWidth().height(64.dp),
             shape = RoundedCornerShape(999.dp),
-            color = colors.frostedBg,
+            color = colors.bgSurface.copy(alpha = 0.98f),
             border = BorderStroke(1.dp, colors.frostedBorder),
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp
+            shadowElevation = if (colors.isDark) 0.dp else 4.dp
         ) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)

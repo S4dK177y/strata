@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ops_title">Операции</string>
+    <string name="ops_showing_count">%1$d из %2$d</string>
+    <plurals name="ops_drafts_badge">
+        <item quantity="one">%1$d черновик</item>
+        <item quantity="few">%1$d черновика</item>
+        <item quantity="many">%1$d черновиков</item>
+        <item quantity="other">%1$d черновиков</item>
+    </plurals>
+
+    <string name="ops_period_month">Месяц</string>
+    <string name="ops_period_year">Год</string>
+    <string name="ops_period_all_time">Всё время</string>
+    <string name="ops_prev_period">Предыдущий период</string>
+    <string name="ops_next_period">Следующий период</string>
+
+    <string name="ops_kpi_saldo">Сальдо периода</string>
+    <string name="ops_kpi_income">Доходы</string>
+    <string name="ops_kpi_expense">Расходы</string>
+    <string name="ops_cashflow_income_pct">Доходы %1$d%%</string>
+    <string name="ops_cashflow_expense_pct">Расходы %1$d%%</string>
+
+    <string name="ops_search_placeholder">Поиск по комментарию, сумме, категории…</string>
+    <string name="ops_clear_search">Очистить поиск</string>
+    <string name="ops_filters_toggle">Фильтры</string>
+    <string name="ops_filters_type">Тип операции</string>
+    <string name="ops_filters_account">Счёт</string>
+    <string name="ops_filters_category">Категория</string>
+    <string name="ops_filters_status">Статус</string>
+    <string name="ops_filters_all">Все</string>
+    <string name="ops_filters_reset">Сбросить фильтры</string>
+
+    <string name="ops_chip_all">Все</string>
+    <string name="ops_chip_expenses">Расходы</string>
+    <string name="ops_chip_income">Доходы</string>
+    <string name="ops_chip_transfers">Переводы</string>
+    <string name="ops_chip_drafts">Черновики</string>
+
+    <string name="ops_status_all">Все</string>
+    <string name="ops_status_confirmed">Подтвержд.</string>
+    <string name="ops_status_draft">Черновик</string>
+    <string name="ops_confirm_draft">Подтвердить</string>
+    <string name="ops_draft_confirmed_toast">Черновик подтверждён</string>
+    <string name="ops_draft_needs_account">Выберите счёт(а), чтобы подтвердить черновик</string>
+
+    <string name="ops_today">Сегодня</string>
+    <string name="ops_yesterday">Вчера</string>
+    <string name="ops_no_account">Без счёта</string>
+    <string name="ops_no_category">Без категории</string>
+    <string name="ops_none_option">Не выбрано</string>
+    <string name="ops_primary_badge">Основной</string>
+
+    <string name="ops_empty_title">Операций пока нет</string>
+    <string name="ops_empty_desc">Добавьте первый расход, доход или перевод. Всё сохраняется офлайн и синхронизируется автоматически.</string>
+    <string name="ops_empty_cta">Добавить операцию</string>
+    <string name="ops_empty_filtered_title">Ничего не найдено</string>
+    <string name="ops_empty_filtered_desc">Попробуйте сменить период, запрос поиска или фильтры.</string>
+
+    <string name="ops_deleted_toast">Операция удалена</string>
+    <string name="ops_undo">Отменить</string>
+    <string name="ops_restored_toast">Операция восстановлена</string>
+    <string name="ops_saved_toast">Сохранено и поставлено в очередь</string>
+    <string name="ops_updated_toast">Изменения сохранены</string>
+    <string name="ops_delete_title">Удалить операцию?</string>
+    <string name="ops_delete_body">Операция будет скрыта из ленты и балансов. Удаление синхронизируется между устройствами.</string>
+    <string name="ops_delete_confirm">Удалить</string>
+    <string name="ops_cancel">Отмена</string>
+    <string name="ops_done">Готово</string>
+
+    <string name="tx_type_expense">Расход</string>
+    <string name="tx_type_income">Доход</string>
+    <string name="tx_type_transfer">Перевод</string>
+    <string name="tx_type_compensation">Компенсация</string>
+    <string name="tx_type_passive_income">Пассивный</string>
+    <string name="tx_type_transit_in">Транзит +</string>
+    <string name="tx_type_transit_out">Транзит −</string>
+    <string name="tx_type_debt_given">Дал в долг</string>
+    <string name="tx_type_debt_received_back">Вернули долг</string>
+    <string name="tx_type_debt_borrowed">Взял в долг</string>
+    <string name="tx_type_debt_paid_back">Вернул долг</string>
+
+    <string name="qa_title_new">Новая операция</string>
+    <string name="qa_title_edit">Редактирование</string>
+    <string name="qa_more_types">Ещё</string>
+    <string name="qa_calc_toggle">Калькулятор</string>
+    <string name="qa_calc_eval">Посчитать выражение</string>
+    <string name="qa_account_from">Со счёта</string>
+    <string name="qa_account_to">На счёт</string>
+    <string name="qa_account_target">Счёт зачисления</string>
+    <string name="qa_select_account">Выбрать счёт</string>
+    <string name="qa_swap_accounts">Поменять счета местами</string>
+    <string name="qa_no_accounts_hint">Создайте счёт, чтобы сразу подтверждать операции.</string>
+    <string name="qa_create_account">Создать счёт</string>
+    <string name="qa_category">Категория</string>
+    <string name="qa_date">Дата и время</string>
+    <string name="qa_comment_placeholder">Комментарий (необязательно)</string>
+    <string name="qa_comment_debt_placeholder">Человек или заметка</string>
+    <string name="qa_goal">Конверт цели</string>
+    <string name="qa_debt">Связать с долгом</string>
+    <string name="qa_add_to_debts">Добавить в список долгов</string>
+    <string name="qa_debt_counterparty">Контрагент</string>
+    <string name="qa_debt_due_date">Срок возврата (необязательно)</string>
+    <string name="qa_clear_date">Очистить</string>
+    <string name="qa_save_as_draft">Сохранить как черновик</string>
+    <string name="qa_save_as_draft_desc">Не влияет на балансы до подтверждения</string>
+    <string name="qa_submit_add">Добавить операцию</string>
+    <string name="qa_submit_draft">Сохранить черновик</string>
+    <string name="qa_submit_save">Сохранить</string>
+    <string name="qa_submit_confirm">Подтвердить операцию</string>
+
+    <string name="qa_err_amount">Введите корректную сумму или выражение</string>
+    <string name="qa_err_account">Выберите счёт или сохраните как черновик</string>
+    <string name="qa_err_transfer_accounts">Выберите счета списания и зачисления</string>
+    <string name="qa_err_same_transfer">Счета списания и зачисления должны отличаться</string>
+    <string name="qa_err_counterparty">Укажите контрагента или комментарий для долга</string>
+</resources>

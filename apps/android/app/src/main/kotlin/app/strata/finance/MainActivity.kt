@@ -15,6 +15,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,12 +40,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.os.LocaleListCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.strata.core.data.AuthGateState
 import app.strata.core.designsystem.AuroraBackground
 import app.strata.core.designsystem.StrataSkeletonCard
 import app.strata.core.designsystem.StrataTheme
 import app.strata.core.model.AppLocale
+import app.strata.core.model.ThemeMode
 import app.strata.core.security.PrivacyFlagHelper
 import app.strata.feature.auth.AppLockScreen
 import app.strata.feature.auth.AuthScreen
@@ -84,6 +87,18 @@ class MainActivity : AppCompatActivity() {
 
             LaunchedEffect(prefs.privacyBlur, isLocked) {
                 PrivacyFlagHelper.applyFlagSecure(window, prefs.privacyBlur || isLocked)
+            }
+
+            val isDarkTheme =
+                when (prefs.themeMode) {
+                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.DARK -> true
+                }
+            LaunchedEffect(isDarkTheme) {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !isDarkTheme
+                controller.isAppearanceLightNavigationBars = !isDarkTheme
             }
 
             val currentLocale = resolveCurrentLocale()
@@ -157,7 +172,6 @@ class MainActivity : AppCompatActivity() {
                                     updateState = updateState,
                                     needsNotificationPermission = needsNotificationPermission,
                                     onSyncNow = viewModel::syncNow,
-                                    onQuickAddTransaction = viewModel::createQuickTransaction,
                                     onQuickAddAccount = viewModel::createQuickAccount,
                                     onThemeModeChange = viewModel::setThemeMode,
                                     onAccentChange = viewModel::setAccentPalette,

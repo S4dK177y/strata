@@ -3,8 +3,24 @@
 Все заметные изменения проекта **Strata** документируются в этом файле в формате [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/).
 
 ## [Unreleased]
+
+## [0.12.0] — PR 12: Android Operations Ledger, Search/Filters & Full Quick Add
+### Added
+- **`:feature:operations` (10-й модуль Android):** нативная офлайн-лента операций (`OperationsScreen`, `OperationsViewModel`, `OperationsFilterEngine`, `TransactionTypeMeta`) строго на `StrataTheme.colors`, `tabular-nums`, `AmountText` (Privacy Blur) и полных RU/EN ресурсах.
+- **Экран «Операции» (Variant A):** переключатель периода (`Месяц / Год / Всё время`), KPI-полоса на `BalancesEngine.computePeriodSummary` / `computeAllTimePeriodSummary` с полосой Cashflow Ratio без обрезаний, поиск по комментарию/сумме (с поддержкой `.`/`,` и пробелов)/категории/счёту/типу, быстрые чипы (`Все`, `Расходы`, `Доходы`, `Переводы`, `Черновики`), раскрываемая панель расширенных фильтров, группировка по датам с дневным сальдо, 1-тап подтверждение черновиков (`draft → confirmed`), редактирование по тапу и `swipe-to-delete` с отменой (`Undo`).
+- **Полный `ReceiptQuickAddSheet` (паритет с Web PR 6.7):** все 11 типов операций (3 базовых + раскрываемые 8 расширенных), мягкое фоновое тонирование по типу, встроенный калькулятор выражений (`AmountCalculator`) с панелью операторов (`+ − × ÷ ( ) =`), умный дефолтный счёт (`AccountSelection.pickDefaultAccount` с бейджем `Star`), переводы со 180° `Swap`, категории с иконками, быстрые чипы `Сегодня`/`Вчера` + `DatePicker`/`TimePicker`, опциональный конверт цели, фильтр долгов по направлению + атомарное создание долга («Добавить в список долгов») и переключатель черновика.
+- **Полный офлайн CRUD и LWW-защита в `:core:data` & `:core:finance`:** `BalancesEngine.computeAllTimePeriodSummary`, `StrataToastHost` с кнопкой `Undo` и 6-секундным таймером, `TransactionDraftInput`, `createTransactionFullOffline`, `updateTransactionOffline`, `confirmDraftTransactionOffline`, `softDeleteTransactionOffline`, `restoreSoftDeletedTransactionOffline`, `syncPayloadJson` (явные `null` для очищенных FK), сохранение `external_hash`, `SyncDebtPayload` и монотонный `nextMonotonicUpdatedAt` против LWW-рассинхрона часов.
+- **Unit-тесты:** `BalancesEnginePeriodTest`, `TransactionSyncPayloadTest`, `OperationsFilterEngineTest`, `QuickAddFormLogicTest`.
+
+### Changed
+- **`MainShellScreen`:** переведён на не-вложенную прокрутку (`Column` + `Box(weight(1f))`), подключены `OperationsScreen`, `ReceiptQuickAddSheet`, `QuickCreateAccountDialog`, блок последних операций на Обзоре и тост с `Undo`.
+
 ### Fixed
-- **Fail-closed MFA hardening (Android):** `NetworkModule.provideJson` получил `coerceInputValues = true`, `GoTrueUserDto.factors` стал nullable, `SupabaseGoTrueClient.signInWithPasswordDetailed` проверяет подтверждённые факторы прямо из ответа `/token`, `AuthRepository.signIn` сбрасывает сессию при ошибке `/api/v1/me` вместо входа в обход проверки, а `AuthFlashOverlay` не срабатывает на `AuthScreen` перед переходом на `MfaVerifyScreen`. Покрыто unit-тестами (`factors: null`, смешанные `unverified` + `verified` факторы).
+- **Fail-closed MFA hardening (Android):** `NetworkModule.provideJson` получил `coerceInputValues = true`, `GoTrueUserDto.factors` стал nullable, `SupabaseGoTrueClient.signInWithPasswordDetailed` проверяет подтверждённые факторы прямо из ответа `/token`, `AuthRepository.signIn` сбрасывает сессию при ошибке `/api/v1/me` вместо входа в обход проверки, а `AuthFlashOverlay` не срабатывает на `AuthScreen` перед переходом на `MfaVerifyScreen`. Проверено вживую на `pixel-dev-api36` с реальным подтверждённым TOTP-фактором (и на debug, и на подписанном R8 release APK).
+- **`LiquidPillBottomBar` читаемость (`P2`):** повышен уровень непрозрачности плавающего дока (`bgSurface.copy(alpha = 0.98f)` + мягкая тень в Light-теме), чтобы прокручиваемые карточки не просвечивали.
+- **`StrataToastHost` Undo & `SwipeToDismissBox` (`P2`):** увеличен таймер тоста с действием до `6 с`, увеличена тач-зона кнопки `Undo`, добавлен `LaunchedEffect(tx.id)` сброс `SwipeToDismissBox` при восстановлении записи.
+- **Склонение черновиков (`P3`):** добавлены корректные `plurals` для EN (`1 draft` / `2 drafts`) и RU (`1 черновик` / `2 черновика` / `5 черновиков`).
+- **Визуальная полировка `ReceiptQuickAddSheet` и системных баров (`P3`):** drag-handle перенесён внутрь верхнего градиента (`dragHandle = null`) для бесшовного фона, поле суммы переведено на `width(IntrinsicSize.Min).widthIn(min = 48.dp, max = 240.dp)`, а `MainActivity` синхронизирует иконки статус- и нав-бара с текущей темой через `WindowCompat.getInsetsController`.
 
 ## [0.11.0] — PR 11: Android Finance Core, Auth/MFA/Invite/Onboarding, Offline Room Sync & App Lock
 ### Added

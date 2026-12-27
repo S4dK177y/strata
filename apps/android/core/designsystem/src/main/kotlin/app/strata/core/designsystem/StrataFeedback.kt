@@ -13,6 +13,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,13 +42,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 enum class StrataToastKind { INFO, SUCCESS, ERROR }
 
-data class StrataToastMessage(val id: Long, val text: String, val kind: StrataToastKind = StrataToastKind.INFO)
+data class StrataToastMessage(
+    val id: Long,
+    val text: String,
+    val kind: StrataToastKind = StrataToastKind.INFO,
+    val actionLabel: String? = null,
+    val onAction: (() -> Unit)? = null
+)
 
 @Stable
 class StrataToastState {
@@ -56,9 +64,20 @@ class StrataToastState {
 
     private var counter = 0L
 
-    fun show(text: String, kind: StrataToastKind = StrataToastKind.INFO) {
+    fun show(
+        text: String,
+        kind: StrataToastKind = StrataToastKind.INFO,
+        actionLabel: String? = null,
+        onAction: (() -> Unit)? = null
+    ) {
         counter++
-        current = StrataToastMessage(counter, text, kind)
+        current = StrataToastMessage(
+            id = counter,
+            text = text,
+            kind = kind,
+            actionLabel = actionLabel,
+            onAction = onAction
+        )
     }
 
     fun dismiss() {
@@ -74,7 +93,7 @@ fun StrataToastHost(state: StrataToastState, modifier: Modifier = Modifier) {
     val message = state.current
     LaunchedEffect(message?.id) {
         if (message != null) {
-            delay(3_200L)
+            delay(if (message.actionLabel != null) 6_000L else 3_200L)
             state.dismiss()
         }
     }
@@ -104,7 +123,8 @@ fun StrataToastHost(state: StrataToastState, modifier: Modifier = Modifier) {
                     shape = RoundedCornerShape(16.dp),
                     color = colors.bgSurface,
                     border = BorderStroke(1.dp, tint.copy(alpha = 0.45f)),
-                    tonalElevation = 0.dp
+                    tonalElevation = 0.dp,
+                    shadowElevation = 4.dp
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
@@ -115,8 +135,31 @@ fun StrataToastHost(state: StrataToastState, modifier: Modifier = Modifier) {
                         Text(
                             text = message.text,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textPrimary
+                            color = colors.textPrimary,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
+                        val actionLabel = message.actionLabel
+                        if (!actionLabel.isNullOrBlank() && message.onAction != null) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = colors.accentBrand.copy(alpha = 0.14f),
+                                modifier =
+                                Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        message.onAction.invoke()
+                                        state.dismiss()
+                                    }
+                            ) {
+                                Text(
+                                    text = actionLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.accentBrand,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

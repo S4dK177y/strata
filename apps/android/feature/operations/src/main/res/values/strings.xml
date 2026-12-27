@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ops_title">Operations</string>
+    <string name="ops_showing_count">%1$d of %2$d</string>
+    <plurals name="ops_drafts_badge">
+        <item quantity="one">%1$d draft</item>
+        <item quantity="other">%1$d drafts</item>
+    </plurals>
+
+    <string name="ops_period_month">Month</string>
+    <string name="ops_period_year">Year</string>
+    <string name="ops_period_all_time">All time</string>
+    <string name="ops_prev_period">Previous period</string>
+    <string name="ops_next_period">Next period</string>
+
+    <string name="ops_kpi_saldo">Period net</string>
+    <string name="ops_kpi_income">Income</string>
+    <string name="ops_kpi_expense">Expense</string>
+    <string name="ops_cashflow_income_pct">Income %1$d%%</string>
+    <string name="ops_cashflow_expense_pct">Expense %1$d%%</string>
+
+    <string name="ops_search_placeholder">Search comment, amount, category…</string>
+    <string name="ops_clear_search">Clear search</string>
+    <string name="ops_filters_toggle">Filters</string>
+    <string name="ops_filters_type">Type</string>
+    <string name="ops_filters_account">Account</string>
+    <string name="ops_filters_category">Category</string>
+    <string name="ops_filters_status">Status</string>
+    <string name="ops_filters_all">All</string>
+    <string name="ops_filters_reset">Reset filters</string>
+
+    <string name="ops_chip_all">All</string>
+    <string name="ops_chip_expenses">Expenses</string>
+    <string name="ops_chip_income">Income</string>
+    <string name="ops_chip_transfers">Transfers</string>
+    <string name="ops_chip_drafts">Drafts</string>
+
+    <string name="ops_status_all">All</string>
+    <string name="ops_status_confirmed">Confirmed</string>
+    <string name="ops_status_draft">Draft</string>
+    <string name="ops_confirm_draft">Confirm</string>
+    <string name="ops_draft_confirmed_toast">Draft confirmed</string>
+    <string name="ops_draft_needs_account">Pick account(s) to confirm this draft</string>
+
+    <string name="ops_today">Today</string>
+    <string name="ops_yesterday">Yesterday</string>
+    <string name="ops_no_account">No account</string>
+    <string name="ops_no_category">No category</string>
+    <string name="ops_none_option">None</string>
+    <string name="ops_primary_badge">Primary</string>
+
+    <string name="ops_empty_title">No operations yet</string>
+    <string name="ops_empty_desc">Add your first expense, income, or transfer. Everything saves offline and syncs automatically.</string>
+    <string name="ops_empty_cta">Add operation</string>
+    <string name="ops_empty_filtered_title">No matching operations</string>
+    <string name="ops_empty_filtered_desc">Try changing the period, search query, or active filters.</string>
+
+    <string name="ops_deleted_toast">Operation deleted</string>
+    <string name="ops_undo">Undo</string>
+    <string name="ops_restored_toast">Operation restored</string>
+    <string name="ops_saved_toast">Saved and queued for sync</string>
+    <string name="ops_updated_toast">Changes saved</string>
+    <string name="ops_delete_title">Delete operation?</string>
+    <string name="ops_delete_body">The operation will be removed from your ledger and balances. This syncs across devices.</string>
+    <string name="ops_delete_confirm">Delete</string>
+    <string name="ops_cancel">Cancel</string>
+    <string name="ops_done">Done</string>
+
+    <string name="tx_type_expense">Expense</string>
+    <string name="tx_type_income">Income</string>
+    <string name="tx_type_transfer">Transfer</string>
+    <string name="tx_type_compensation">Refund</string>
+    <string name="tx_type_passive_income">Passive</string>
+    <string name="tx_type_transit_in">Transit +</string>
+    <string name="tx_type_transit_out">Transit −</string>
+    <string name="tx_type_debt_given">Lent</string>
+    <string name="tx_type_debt_received_back">Debt repaid</string>
+    <string name="tx_type_debt_borrowed">Borrowed</string>
+    <string name="tx_type_debt_paid_back">Paid back</string>
+
+    <string name="qa_title_new">New operation</string>
+    <string name="qa_title_edit">Edit operation</string>
+    <string name="qa_more_types">More</string>
+    <string name="qa_calc_toggle">Calculator</string>
+    <string name="qa_calc_eval">Evaluate expression</string>
+    <string name="qa_account_from">From account</string>
+    <string name="qa_account_to">To account</string>
+    <string name="qa_account_target">To account</string>
+    <string name="qa_select_account">Select account</string>
+    <string name="qa_swap_accounts">Swap accounts</string>
+    <string name="qa_no_accounts_hint">Add an account to confirm operations right away.</string>
+    <string name="qa_create_account">Create account</string>
+    <string name="qa_category">Category</string>
+    <string name="qa_date">Date &amp; time</string>
+    <string name="qa_comment_placeholder">Comment (optional)</string>
+    <string name="qa_comment_debt_placeholder">Person or note</string>
+    <string name="qa_goal">Goal envelope</string>
+    <string name="qa_debt">Link to debt</string>
+    <string name="qa_add_to_debts">Add to debts list</string>
+    <string name="qa_debt_counterparty">Counterparty</string>
+    <string name="qa_debt_due_date">Due date (optional)</string>
+    <string name="qa_clear_date">Clear</string>
+    <string name="qa_save_as_draft">Save as draft</string>
+    <string name="qa_save_as_draft_desc">Will not affect balances until confirmed</string>
+    <string name="qa_submit_add">Add operation</string>
+    <string name="qa_submit_draft">Save draft</string>
+    <string name="qa_submit_save">Save changes</string>
+    <string name="qa_submit_confirm">Confirm operation</string>
+
+    <string name="qa_err_amount">Enter a valid amount or expression</string>
+    <string name="qa_err_account">Select an account or save as draft</string>
+    <string name="qa_err_transfer_accounts">Select both source and destination accounts</string>
+    <string name="qa_err_same_transfer">Source and destination accounts must differ</string>
+    <string name="qa_err_counterparty">Enter a counterparty or comment for the debt</string>
+</resources>
