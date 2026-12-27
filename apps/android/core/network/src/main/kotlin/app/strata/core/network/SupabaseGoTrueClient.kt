@@ -47,7 +47,9 @@ data class GoTrueFactorDto(
 )
 
 @Serializable
-data class GoTrueUserDto(val id: String, val email: String? = null, val factors: List<GoTrueFactorDto> = emptyList())
+data class GoTrueUserDto(val id: String, val email: String? = null, val factors: List<GoTrueFactorDto>? = null)
+
+data class PasswordSignInResult(val session: StoredAuthSession, val hasVerifiedFactor: Boolean)
 
 @Serializable
 data class GoTrueSignUpResponseDto(
@@ -102,7 +104,10 @@ constructor(
         }
     }
 
-    suspend fun signInWithPassword(email: String, password: String): StoredAuthSession {
+    suspend fun signInWithPassword(email: String, password: String): StoredAuthSession =
+        signInWithPasswordDetailed(email, password).session
+
+    suspend fun signInWithPasswordDetailed(email: String, password: String): PasswordSignInResult {
         requireConfigured()
         val response =
             httpClient.post("$baseUrl/auth/v1/token?grant_type=password") {
@@ -112,7 +117,11 @@ constructor(
                 setBody(GoTruePasswordRequest(email.trim(), password))
             }
         val body = parseSuccessOrThrow<GoTrueTokenResponseDto>(response)
-        return body.toStoredSession(fallbackEmail = email.trim())
+        val hasVerified = body.user?.factors.orEmpty().any { it.status == "verified" }
+        return PasswordSignInResult(
+            session = body.toStoredSession(fallbackEmail = email.trim()),
+            hasVerifiedFactor = hasVerified
+        )
     }
 
     suspend fun signUp(email: String, password: String): SignUpOutcome {
@@ -195,7 +204,7 @@ constructor(
                 header(HttpHeaders.Authorization, "Bearer $accessToken")
             }
         val user = parseSuccessOrThrow<GoTrueUserDto>(response)
-        return user.factors.filter { it.factorType == "totp" && it.status == "verified" }
+        return user.factors.orEmpty().filter { it.factorType == "totp" && it.status == "verified" }
     }
 
     suspend fun challengeAndVerifyTotp(accessToken: String, factorId: String, code: String): StoredAuthSession {

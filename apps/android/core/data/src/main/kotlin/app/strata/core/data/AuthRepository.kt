@@ -87,18 +87,29 @@ constructor(
     }
 
     suspend fun signIn(email: String, password: String): Result<Unit> = runCatching {
-        val session = goTrueClient.signInWithPassword(email, password)
+        val result = goTrueClient.signInWithPasswordDetailed(email, password)
+        val session = result.session
         sessionCoordinator.saveSession(session)
         if (session.aal != "aal2") {
-            val factors = runCatching {
-                goTrueClient.getVerifiedTotpFactors(session.accessToken)
-            }.getOrDefault(emptyList())
-            if (factors.isNotEmpty()) {
+            if (result.hasVerifiedFactor) {
+                _gateState.value = AuthGateState.NeedsMfa(session.email)
+                return@runCatching
+            }
+            val factors = runCatching { goTrueClient.getVerifiedTotpFactors(session.accessToken) }
+            if (factors.getOrNull()?.isNotEmpty() == true) {
                 _gateState.value = AuthGateState.NeedsMfa(session.email)
                 return@runCatching
             }
         }
-        refreshGateFromServer(fallbackEmail = session.email, hasCached = false)
+        try {
+            refreshGateFromServer(fallbackEmail = session.email, hasCached = false)
+        } catch (e: StrataApiException) {
+            sessionCoordinator.clearSession()
+            throw e
+        } catch (e: IOException) {
+            sessionCoordinator.clearSession()
+            throw e
+        }
     }
 
     suspend fun signUp(email: String, password: String): Result<Boolean> = runCatching {

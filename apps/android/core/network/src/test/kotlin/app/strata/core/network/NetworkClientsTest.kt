@@ -92,4 +92,58 @@ class NetworkClientsTest {
         assertEquals("MFA_REQUIRED", parsed.error)
         assertTrue(parsed.message.contains("Two-factor"))
     }
+
+    @Test
+    fun handlesNullFactorsAndMixedMfaFactorStatuses() = runTest {
+        val lenientJson =
+            Json {
+                ignoreUnknownKeys = true
+                isLenient = true
+                explicitNulls = false
+                coerceInputValues = true
+            }
+        val nullFactorsUser = lenientJson.decodeFromString<GoTrueUserDto>("""{"id":"u-1","factors":null}""")
+        assertTrue(nullFactorsUser.factors.isNullOrEmpty())
+
+        val jwt = fakeJwt("u-mfa", "aal1", 2_000_000_000L)
+        val mixedBody =
+            """{"access_token":"$jwt","refresh_token":"r1","expires_in":3600,""" +
+                """"user":{"id":"u-mfa","email":"mfa@strata.app","factors":[""" +
+                """{"id":"f1","factor_type":"totp","status":"unverified"},""" +
+                """{"id":"f2","factor_type":"totp","status":"verified"}]}}"""
+        val unverifiedOnlyBody =
+            """{"access_token":"$jwt","refresh_token":"r2","expires_in":3600,""" +
+                """"user":{"id":"u-mfa","email":"mfa@strata.app","factors":[""" +
+                """{"id":"f1","factor_type":"totp","status":"unverified"}]}}"""
+
+        var callCount = 0
+        val engine =
+            MockEngine {
+                callCount++
+                respond(
+                    content = if (callCount == 1) mixedBody else unverifiedOnlyBody,
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, "application/json")
+                )
+            }
+        val client = HttpClient(engine) { install(ContentNegotiation) { json(lenientJson) } }
+        val goTrue =
+            SupabaseGoTrueClient(
+                httpClient = client,
+                json = lenientJson,
+                buildInfo =
+                StrataAppBuildInfo(
+                    versionName = "0.11.0",
+                    versionCode = 1100000,
+                    githubRepo = "S4dK177y/strata",
+                    defaultApiBaseUrl = "https://strata.example",
+                    supabaseUrl = "https://demo.supabase.co",
+                    supabaseAnonKey = "anon-key"
+                )
+            )
+        val mixedRes = goTrue.signInWithPasswordDetailed("mfa@strata.app", "secret123")
+        assertTrue(mixedRes.hasVerifiedFactor)
+        val unverifiedRes = goTrue.signInWithPasswordDetailed("mfa@strata.app", "secret123")
+        assertTrue(!unverifiedRes.hasVerifiedFactor)
+    }
 }

@@ -3,6 +3,8 @@
 Все заметные изменения проекта **Strata** документируются в этом файле в формате [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/).
 
 ## [Unreleased]
+### Fixed
+- **Fail-closed MFA hardening (Android):** `NetworkModule.provideJson` получил `coerceInputValues = true`, `GoTrueUserDto.factors` стал nullable, `SupabaseGoTrueClient.signInWithPasswordDetailed` проверяет подтверждённые факторы прямо из ответа `/token`, `AuthRepository.signIn` сбрасывает сессию при ошибке `/api/v1/me` вместо входа в обход проверки, а `AuthFlashOverlay` не срабатывает на `AuthScreen` перед переходом на `MfaVerifyScreen`. Покрыто unit-тестами (`factors: null`, смешанные `unverified` + `verified` факторы).
 
 ## [0.11.0] — PR 11: Android Finance Core, Auth/MFA/Invite/Onboarding, Offline Room Sync & App Lock
 ### Added

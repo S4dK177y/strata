@@ -127,14 +127,19 @@ constructor(
                 AuthMode.SIGN_IN -> {
                     authRepository.signIn(email, current.password).fold(
                         onSuccess = {
-                            _uiState.update {
-                                it.copy(
-                                    visualState = AuthVisualState.ENTERING,
-                                    flashTrigger = it.flashTrigger + 1
-                                )
+                            val needsMfa = authRepository.gateState.value is app.strata.core.data.AuthGateState.NeedsMfa
+                            if (needsMfa) {
+                                _uiState.update { it.copy(visualState = AuthVisualState.IDLE) }
+                            } else {
+                                _uiState.update {
+                                    it.copy(
+                                        visualState = AuthVisualState.ENTERING,
+                                        flashTrigger = it.flashTrigger + 1
+                                    )
+                                }
+                                delay(240L)
+                                _uiState.update { it.copy(visualState = AuthVisualState.IDLE) }
                             }
-                            delay(240L)
-                            _uiState.update { it.copy(visualState = AuthVisualState.IDLE) }
                         },
                         onFailure = { err ->
                             _uiState.update {
