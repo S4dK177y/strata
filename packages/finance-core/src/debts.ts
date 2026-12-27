@@ -19,6 +19,8 @@ export interface DebtLedgerRow {
   daysUntilDue: number | null;
   isOverdue: boolean;
   repaymentTransactionIds: string[];
+  isFromTransaction: boolean;
+  sourceTransactionId: string | null;
 }
 
 export interface DebtsLedgerSummary {
@@ -32,18 +34,78 @@ export interface DebtsLedgerSummary {
   dueSoonCount: number;
 }
 
+interface InternalDebtEntry {
+  debt: Debt;
+  isFromTransaction: boolean;
+  sourceTransactionId: string | null;
+  idx: number;
+}
+
 export function computeDebtsLedger(
   debts: Debt[],
   transactions: Transaction[],
   asOfDate?: string,
 ): DebtsLedgerSummary {
-  const activeDebts = debts
-    .filter((d) => !d.deletedAt)
-    .map((d, idx) => ({ debt: d, idx }))
-    .sort((a, b) => {
-      const dateCmp = a.debt.openedAt.localeCompare(b.debt.openedAt);
-      return dateCmp !== 0 ? dateCmp : a.idx - b.idx;
+  const activeTxs = transactions.filter(isConfirmedActiveTx);
+
+  const explicitDebts = debts.filter((d) => !d.deletedAt);
+  const entries: InternalDebtEntry[] = explicitDebts.map((d, idx) => ({
+    debt: d,
+    isFromTransaction: false,
+    sourceTransactionId: null,
+    idx,
+  }));
+
+  // Track unlinked debt_given / debt_borrowed transactions so real user operations
+  // added without an explicit debts row still show up in the Debts ledger.
+  const matchedExplicitIds = new Set<string>();
+  let nextIdx = entries.length;
+
+  for (const tx of activeTxs) {
+    if (tx.debtId) continue;
+    if (tx.type !== "debt_given" && tx.type !== "debt_borrowed") continue;
+
+    const direction: Debt["direction"] = tx.type === "debt_given" ? "lent" : "borrowed";
+    const txDate = tx.occurredAt.slice(0, 10);
+    const txCommentLower = tx.comment.trim().toLowerCase();
+
+    // Avoid double-counting when a user already created a matching explicit debt record
+    const duplicateExplicit = explicitDebts.find((d) => {
+      if (matchedExplicitIds.has(d.id)) return false;
+      if (d.direction !== direction) return false;
+      if (d.openedAt.slice(0, 10) !== txDate) return false;
+      if (d.amountMinor !== tx.amountMinor) return false;
+      const cp = d.counterparty.trim().toLowerCase();
+      return Boolean(cp && txCommentLower && (txCommentLower.includes(cp) || cp.includes(txCommentLower)));
     });
+
+    if (duplicateExplicit) {
+      matchedExplicitIds.add(duplicateExplicit.id);
+      continue;
+    }
+
+    entries.push({
+      debt: {
+        id: `tx:${tx.id}`,
+        direction,
+        counterparty: tx.comment.trim(),
+        amountMinor: tx.amountMinor,
+        manualRepaidMinor: 0,
+        openedAt: txDate,
+        dueDate: null,
+        comment: tx.comment,
+      },
+      isFromTransaction: true,
+      sourceTransactionId: tx.id,
+      idx: nextIdx,
+    });
+    nextIdx += 1;
+  }
+
+  const activeDebts = entries.sort((a, b) => {
+    const dateCmp = a.debt.openedAt.localeCompare(b.debt.openedAt);
+    return dateCmp !== 0 ? dateCmp : a.idx - b.idx;
+  });
 
   const repaidMap = new Map<string, number>();
   const matchedTxIdsMap = new Map<string, string[]>();
@@ -51,8 +113,6 @@ export function computeDebtsLedger(
     repaidMap.set(item.debt.id, 0);
     matchedTxIdsMap.set(item.debt.id, []);
   }
-
-  const activeTxs = transactions.filter(isConfirmedActiveTx);
 
   // Pass 1: exact debtId links
   for (const tx of activeTxs) {
@@ -120,7 +180,8 @@ export function computeDebtsLedger(
   let overdueCount = 0;
   let dueSoonCount = 0;
 
-  const rows: DebtLedgerRow[] = activeDebts.map(({ debt }) => {
+  const rows: DebtLedgerRow[] = activeDebts.map(
+    ({ debt, isFromTransaction, sourceTransactionId }) => {
     const cappedManual = Math.min(debt.amountMinor, Math.max(0, debt.manualRepaidMinor));
     const repaidFromTransactionsMinor = Math.min(
       Math.max(0, debt.amountMinor - cappedManual),
@@ -170,6 +231,8 @@ export function computeDebtsLedger(
       daysUntilDue,
       isOverdue,
       repaymentTransactionIds: matchedTxIdsMap.get(debt.id) ?? [],
+      isFromTransaction,
+      sourceTransactionId,
     };
   });
 

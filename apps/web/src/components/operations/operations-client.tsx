@@ -39,6 +39,7 @@ import {
   getCategoryIcon,
   TRANSACTION_TYPE_META,
 } from "@/lib/category-icons";
+import { apiFetch } from "@/lib/client-fetch";
 import { toCoreTransaction } from "@/lib/finance-mappers";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
@@ -88,7 +89,7 @@ export function OperationsClient({
   initialStatusFilter = "",
 }: OperationsClientProps) {
   const { locale, t } = useI18n();
-  const { openQuickAdd, registerOnMutated } = useQuickAdd();
+  const { openQuickAdd, notifyMutated, registerOnMutated } = useQuickAdd();
 
   const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
   const [total, setTotal] = useState(initialTotal);
@@ -148,7 +149,7 @@ export function OperationsClient({
         if (statusFilter) params.set("status", statusFilter);
         if (debouncedSearch) params.set("search", debouncedSearch);
 
-        const res = await fetch(`/api/v1/transactions?${params.toString()}`);
+        const res = await apiFetch(`/api/v1/transactions?${params.toString()}`);
         if (!res.ok) {
           toast.error(t.errors.generic);
           return;
@@ -319,7 +320,7 @@ export function OperationsClient({
 
     setConfirmingId(tx.id);
     try {
-      const res = await fetch(`/api/v1/transactions/${tx.id}`, {
+      const res = await apiFetch(`/api/v1/transactions/${tx.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "confirmed" }),
@@ -331,6 +332,7 @@ export function OperationsClient({
       }
 
       toast.success(t.transactions.confirmedToast);
+      notifyMutated();
       void fetchTransactions({ offset: 0, append: false });
     } catch {
       toast.error(t.errors.generic);

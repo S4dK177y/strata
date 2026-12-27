@@ -1,6 +1,7 @@
 import {
   AccountTypeSchema,
   CurrencyCodeSchema,
+  IsoDateSchema,
   MinorUnitsSchema,
   NonNegativeMinorUnitsSchema,
   z,
@@ -32,6 +33,10 @@ export const AccountCreateRequestSchema = z
       .nullable()
       .optional(),
     is_active: z.boolean().default(true),
+    is_default: z.boolean().default(false),
+    credit_payment_due_day: z.int().min(1).max(31).nullable().optional(),
+    credit_grace_end_date: IsoDateSchema.nullable().optional(),
+    credit_min_payment_minor: NonNegativeMinorUnitsSchema.nullable().optional(),
     sort_order: z.int().optional(),
   })
   .openapi("AccountCreateRequest");
@@ -51,6 +56,10 @@ export const AccountUpdateRequestSchema = z
       .nullable()
       .optional(),
     is_active: z.boolean().optional(),
+    is_default: z.boolean().optional(),
+    credit_payment_due_day: z.int().min(1).max(31).nullable().optional(),
+    credit_grace_end_date: IsoDateSchema.nullable().optional(),
+    credit_min_payment_minor: NonNegativeMinorUnitsSchema.nullable().optional(),
     sort_order: z.int().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, {
@@ -58,6 +67,20 @@ export const AccountUpdateRequestSchema = z
   })
   .openapi("AccountUpdateRequest");
 export type AccountUpdateRequest = z.infer<typeof AccountUpdateRequestSchema>;
+
+export const AccountReorderRequestSchema = z
+  .object({
+    ordered_ids: z.array(z.uuid()).min(1).max(200),
+  })
+  .openapi("AccountReorderRequest");
+export type AccountReorderRequest = z.infer<typeof AccountReorderRequestSchema>;
+
+export const AccountReorderResponseSchema = z
+  .object({
+    accounts: z.array(AccountSchema),
+  })
+  .openapi("AccountReorderResponse");
+export type AccountReorderResponse = z.infer<typeof AccountReorderResponseSchema>;
 
 export const AccountResponseSchema = z
   .object({

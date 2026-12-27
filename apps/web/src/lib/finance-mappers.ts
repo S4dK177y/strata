@@ -29,6 +29,11 @@ export function toCoreAccount(row: ApiAccount): CoreAccount {
     initialBalanceMinor: row.initial_balance_minor,
     creditLimitMinor: row.credit_limit_minor,
     isActive: row.is_active,
+    isDefault: row.is_default,
+    sortOrder: row.sort_order,
+    creditPaymentDueDay: row.credit_payment_due_day,
+    creditGraceEndDate: row.credit_grace_end_date,
+    creditMinPaymentMinor: row.credit_min_payment_minor,
     deletedAt: row.deleted_at,
   };
 }
@@ -58,6 +63,7 @@ export function toCoreTransaction(row: ApiTransaction): CoreTransaction {
     recurringPaymentId: row.recurring_payment_id,
     comment: row.comment,
     status: row.status,
+    externalHash: row.external_hash,
     deletedAt: row.deleted_at,
   };
 }
@@ -112,6 +118,11 @@ export function toCoreSavingsRule(row: ApiSavingsRule): CoreSavingsRule {
     promoEndDate: row.promo_end_date,
     capitalization: row.capitalization,
     minBalanceOverrideMinor: row.min_balance_override_minor,
+    autoAccrual: row.auto_accrual,
+    payoutDay: row.payout_day,
+    autoAccrualMode: row.auto_accrual_mode,
+    payoutAccountId: row.payout_account_id,
+    lastAccruedPeriod: row.last_accrued_period,
     deletedAt: row.deleted_at,
   };
 }

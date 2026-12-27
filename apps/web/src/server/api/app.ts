@@ -56,6 +56,11 @@ export function createApiApp(deps: ApiDependencies = defaultDeps) {
     description: "Supabase SSR session cookie for Web PWA",
   });
 
+  app.use("*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store, no-cache, must-revalidate");
+  });
+
   app.onError((err, c) => {
     console.error("[strata-api] unhandled error:", err);
     return c.json(

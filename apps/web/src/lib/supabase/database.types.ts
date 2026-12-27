@@ -18,12 +18,16 @@ export type Database = {
         Row: {
           bank_name: string | null
           created_at: string
+          credit_grace_end_date: string | null
           credit_limit_minor: number
+          credit_min_payment_minor: number | null
+          credit_payment_due_day: number | null
           currency: string
           deleted_at: string | null
           id: string
           initial_balance_minor: number
           is_active: boolean
+          is_default: boolean
           last4_digits: string | null
           name: string
           sort_order: number
@@ -31,15 +35,20 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bank_name?: string | null
           created_at?: string
+          credit_grace_end_date?: string | null
           credit_limit_minor?: number
+          credit_min_payment_minor?: number | null
+          credit_payment_due_day?: number | null
           currency?: string
           deleted_at?: string | null
           id?: string
           initial_balance_minor?: number
           is_active?: boolean
+          is_default?: boolean
           last4_digits?: string | null
           name: string
           sort_order?: number
@@ -50,12 +59,16 @@ export type Database = {
         Update: {
           bank_name?: string | null
           created_at?: string
+          credit_grace_end_date?: string | null
           credit_limit_minor?: number
+          credit_min_payment_minor?: number | null
+          credit_payment_due_day?: number | null
           currency?: string
           deleted_at?: string | null
           id?: string
           initial_balance_minor?: number
           is_active?: boolean
+          is_default?: boolean
           last4_digits?: string | null
           name?: string
           sort_order?: number
@@ -81,6 +94,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           created_at?: string
@@ -128,6 +142,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_minor: number
           comment?: string
@@ -161,16 +176,17 @@ export type Database = {
       feature_flags: {
         Row: {
           admin_preview: boolean
-          config: Json
+          config: NonNullable<Json>
           enabled: boolean
           ends_at: string | null
           key: string
           starts_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_preview?: boolean
-          config?: Json
+          config?: NonNullable<Json>
           enabled?: boolean
           ends_at?: string | null
           key: string
@@ -179,7 +195,7 @@ export type Database = {
         }
         Update: {
           admin_preview?: boolean
-          config?: Json
+          config?: NonNullable<Json>
           enabled?: boolean
           ends_at?: string | null
           key?: string
@@ -201,6 +217,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_minor: number
           comment?: string
@@ -258,6 +275,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -311,6 +329,7 @@ export type Database = {
           updated_at: string
           used_count: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -353,8 +372,9 @@ export type Database = {
           theme: string
           tour_completed_at: string | null
           updated_at: string
-          wrapped_settings: Json
+          wrapped_settings: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           accent?: string
           base_currency?: string
@@ -370,7 +390,7 @@ export type Database = {
           theme?: string
           tour_completed_at?: string | null
           updated_at?: string
-          wrapped_settings?: Json
+          wrapped_settings?: NonNullable<Json>
         }
         Update: {
           accent?: string
@@ -387,7 +407,7 @@ export type Database = {
           theme?: string
           tour_completed_at?: string | null
           updated_at?: string
-          wrapped_settings?: Json
+          wrapped_settings?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -402,6 +422,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -448,6 +469,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           amount_minor: number
@@ -499,26 +521,37 @@ export type Database = {
         Row: {
           account_id: string
           accrual_type: string
+          auto_accrual: boolean
+          auto_accrual_mode: string
           base_rate: number
           capitalization: boolean
           created_at: string
           deleted_at: string | null
           id: string
+          last_accrued_period: string | null
           min_balance_override_minor: number | null
+          payout_account_id: string | null
+          payout_day: number
           promo_end_date: string | null
           promo_rate: number
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           accrual_type?: string
+          auto_accrual?: boolean
+          auto_accrual_mode?: string
           base_rate?: number
           capitalization?: boolean
           created_at?: string
           deleted_at?: string | null
           id?: string
+          last_accrued_period?: string | null
           min_balance_override_minor?: number | null
+          payout_account_id?: string | null
+          payout_day?: number
           promo_end_date?: string | null
           promo_rate?: number
           updated_at?: string
@@ -527,12 +560,17 @@ export type Database = {
         Update: {
           account_id?: string
           accrual_type?: string
+          auto_accrual?: boolean
+          auto_accrual_mode?: string
           base_rate?: number
           capitalization?: boolean
           created_at?: string
           deleted_at?: string | null
           id?: string
+          last_accrued_period?: string | null
           min_balance_override_minor?: number | null
+          payout_account_id?: string | null
+          payout_day?: number
           promo_end_date?: string | null
           promo_rate?: number
           updated_at?: string
@@ -543,6 +581,13 @@ export type Database = {
             foreignKeyName: "savings_rules_account_id_fkey"
             columns: ["account_id"]
             isOneToOne: true
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "savings_rules_payout_account_id_fkey"
+            columns: ["payout_account_id"]
+            isOneToOne: false
             referencedRelation: "accounts"
             referencedColumns: ["id"]
           },
@@ -567,6 +612,7 @@ export type Database = {
           title_ru: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_preview?: boolean
           badge_en?: string | null
@@ -622,6 +668,7 @@ export type Database = {
           title_ru: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           accent_token?: string | null
           body_en?: string
@@ -671,6 +718,7 @@ export type Database = {
           user_id: string
           viewed_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           story_id: string
@@ -714,6 +762,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_from_id?: string | null
           account_to_id?: string | null
@@ -804,9 +853,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_admin_telemetry: { Args: never; Returns: Json }
+      get_admin_telemetry: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_auth_state: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           current_aal: string
           mfa_enrolled: boolean
@@ -816,7 +865,7 @@ export type Database = {
         }[]
       }
       get_my_sessions: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           aal: string
           created_at: string
@@ -831,7 +880,10 @@ export type Database = {
       }
       redeem_invite_code: { Args: { p_code: string }; Returns: string }
       revoke_my_session: { Args: { p_session_id: string }; Returns: boolean }
-      revoke_other_sessions: { Args: never; Returns: number }
+      revoke_other_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never

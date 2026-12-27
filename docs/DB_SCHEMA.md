@@ -8,6 +8,7 @@ Versioned migrations live in [`supabase/migrations/`](../supabase/migrations):
 - `20261126000005_profile_accent.sql` — adds `profiles.accent` (`emerald` | `ocean` | `amethyst` | `sunset` | `graphite`).
 - `20261126000006_tour_and_admin_hardening.sql` — adds `profiles.tour_completed_at` (`TIMESTAMPTZ NULL`), enforces `RESTRICTIVE` `is_session_mfa_allowed()` on `invite_codes` reads, and hardens `get_admin_telemetry()` with active session + MFA checks.
 - `20261126000007_unlimited_invites_and_dashboard_layout.sql` — adds `profiles.dashboard_layout` (`JSONB NULL`), relaxes `invite_codes.max_uses` to allow `NULL` (unlimited uses), and updates `redeem_invite_code()` & `get_admin_telemetry()`.
+- `20261227000001_pr85_accounts_savings_credit.sql` — strictly additive Stage 2.5 migration adding `accounts.is_default` (+ partial unique index `uq_accounts_user_default_active`), `accounts.credit_payment_due_day`, `accounts.credit_grace_end_date`, `accounts.credit_min_payment_minor`, and `savings_rules.{auto_accrual, payout_day, auto_accrual_mode, payout_account_id, last_accrued_period}` (+ covering FK index `idx_savings_rules_payout_account_id`). Zero existing rows modified.
 
 ## Global Conventions
 - **Money:** `BIGINT` (`*_minor` in kopecks/cents). `transactions.amount_minor > 0`. Interest rates use `NUMERIC(6, 5)`.
@@ -17,8 +18,8 @@ Versioned migrations live in [`supabase/migrations/`](../supabase/migrations):
 
 ## Tables (15)
 1. `profiles` (`id`, `role`, `display_name`, `locale`, `base_currency`, `theme`, `privacy_blur_default`, `onboarding_completed`, `invite_redeemed_at`, `wrapped_settings JSONB`, `created_at`, `updated_at`) — protected against self-escalation via `protect_profile_privileged_fields()` trigger; auto-created on signup by `handle_new_user()`.
-2. `accounts` (`id`, `user_id`, `name`, `type`, `currency`, `initial_balance_minor`, `credit_limit_minor`, `bank_name`, `last4_digits`, `is_active`, `sort_order`, sync cols)
-3. `savings_rules` (`id`, `user_id`, `account_id UNIQUE`, `accrual_type`, `base_rate`, `promo_rate`, `promo_end_date`, `capitalization`, `min_balance_override_minor`, sync cols)
+2. `accounts` (`id`, `user_id`, `name`, `type`, `currency`, `initial_balance_minor`, `credit_limit_minor`, `credit_payment_due_day`, `credit_grace_end_date`, `credit_min_payment_minor`, `bank_name`, `last4_digits`, `is_active`, `is_default`, `sort_order`, sync cols)
+3. `savings_rules` (`id`, `user_id`, `account_id UNIQUE`, `accrual_type`, `base_rate`, `promo_rate`, `promo_end_date`, `capitalization`, `min_balance_override_minor`, `auto_accrual`, `payout_day`, `auto_accrual_mode`, `payout_account_id`, `last_accrued_period`, sync cols)
 4. `categories` (`id`, `user_id`, `name`, `kind`, `is_passive`, `monthly_limit_minor`, `icon`, `color`, `hint`, `sort_order`, sync cols)
 5. `goals` (`id`, `user_id`, `name`, `priority`, `target_amount_minor`, `initial_amount_minor`, `monthly_plan_minor`, `storage_account_id`, `is_archived`, `sort_order`, sync cols)
 6. `goal_transfers` (`id`, `user_id`, `from_goal_id`, `to_goal_id`, `amount_minor`, `occurred_at`, `comment`, sync cols)

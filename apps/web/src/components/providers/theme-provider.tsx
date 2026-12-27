@@ -6,13 +6,14 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import type { AccentPalette, Theme } from "@strata/api-contract";
 
 const THEME_STORAGE_KEY = "strata-theme";
 const ACCENT_STORAGE_KEY = "strata-accent";
+const STORE_CHANGE_EVENT = "strata-theme-store-change";
 
 export type ResolvedTheme = "light" | "dark";
 
@@ -65,6 +66,34 @@ function getSystemTheme(): ResolvedTheme {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+function subscribeStorage(onStoreChange: () => void): () => void {
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === THEME_STORAGE_KEY || event.key === ACCENT_STORAGE_KEY) {
+      onStoreChange();
+    }
+  };
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener(STORE_CHANGE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener(STORE_CHANGE_EVENT, onStoreChange);
+  };
+}
+
+function subscribeSystemTheme(onStoreChange: () => void): () => void {
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  mq.addEventListener("change", onStoreChange);
+  return () => {
+    mq.removeEventListener("change", onStoreChange);
+  };
+}
+
+function emitStoreChange() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(STORE_CHANGE_EVENT));
+  }
+}
+
 function applyThemeToDom(theme: Theme, systemTheme: ResolvedTheme, accent: AccentPalette) {
   if (typeof document === "undefined") return;
   const resolved: ResolvedTheme = theme === "system" ? systemTheme : theme;
@@ -95,9 +124,21 @@ function applyThemeToDom(theme: Theme, systemTheme: ResolvedTheme, accent: Accen
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => readStoredTheme());
-  const [accent, setAccentState] = useState<AccentPalette>(() => readStoredAccent());
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() => getSystemTheme());
+  const theme = useSyncExternalStore<Theme>(
+    subscribeStorage,
+    readStoredTheme,
+    () => "system"
+  );
+  const accent = useSyncExternalStore<AccentPalette>(
+    subscribeStorage,
+    readStoredAccent,
+    () => "emerald"
+  );
+  const systemTheme = useSyncExternalStore<ResolvedTheme>(
+    subscribeSystemTheme,
+    getSystemTheme,
+    () => "dark"
+  );
 
   const resolvedTheme: ResolvedTheme = theme === "system" ? systemTheme : theme;
 
@@ -105,78 +146,47 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     applyThemeToDom(theme, systemTheme, accent);
   }, [theme, systemTheme, accent]);
 
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleMediaChange = (event: MediaQueryListEvent) => {
-      setSystemTheme(event.matches ? "dark" : "light");
-    };
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === THEME_STORAGE_KEY) {
-        setThemeState(
-          event.newValue === "light" || event.newValue === "dark"
-            ? event.newValue
-            : "system"
-        );
-      } else if (event.key === ACCENT_STORAGE_KEY) {
-        setAccentState(isValidAccent(event.newValue) ? event.newValue : "emerald");
+  const setTheme = useCallback((next: Theme, opts?: { syncServer?: boolean }) => {
+    try {
+      if (next === "system") {
+        window.localStorage.removeItem(THEME_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(THEME_STORAGE_KEY, next);
       }
-    };
+    } catch {
+      // Ignore storage errors
+    }
+    emitStoreChange();
+    applyThemeToDom(next, getSystemTheme(), readStoredAccent());
 
-    mq.addEventListener("change", handleMediaChange);
-    window.addEventListener("storage", handleStorage);
-    return () => {
-      mq.removeEventListener("change", handleMediaChange);
-      window.removeEventListener("storage", handleStorage);
-    };
+    if (opts?.syncServer) {
+      void fetch("/api/v1/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ theme: next }),
+      }).catch(() => {});
+    }
   }, []);
 
-  const setTheme = useCallback(
-    (next: Theme, opts?: { syncServer?: boolean }) => {
-      setThemeState(next);
-      try {
-        if (next === "system") {
-          window.localStorage.removeItem(THEME_STORAGE_KEY);
-        } else {
-          window.localStorage.setItem(THEME_STORAGE_KEY, next);
-        }
-      } catch {
-        // Ignore storage errors
-      }
-      applyThemeToDom(next, getSystemTheme(), readStoredAccent());
+  const setAccent = useCallback((next: AccentPalette, opts?: { syncServer?: boolean }) => {
+    try {
+      window.localStorage.setItem(ACCENT_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.accent = next;
+    }
+    emitStoreChange();
 
-      if (opts?.syncServer) {
-        void fetch("/api/v1/me", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ theme: next }),
-        }).catch(() => {});
-      }
-    },
-    []
-  );
-
-  const setAccent = useCallback(
-    (next: AccentPalette, opts?: { syncServer?: boolean }) => {
-      setAccentState(next);
-      try {
-        window.localStorage.setItem(ACCENT_STORAGE_KEY, next);
-      } catch {
-        // Ignore storage errors
-      }
-      if (typeof document !== "undefined") {
-        document.documentElement.dataset.accent = next;
-      }
-
-      if (opts?.syncServer) {
-        void fetch("/api/v1/me", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ accent: next }),
-        }).catch(() => {});
-      }
-    },
-    []
-  );
+    if (opts?.syncServer) {
+      void fetch("/api/v1/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accent: next }),
+      }).catch(() => {});
+    }
+  }, []);
 
   const toggleCompactTheme = useCallback(
     (opts?: { syncServer?: boolean }) => {

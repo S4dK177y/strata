@@ -15,6 +15,11 @@ export type TransactionType =
 
 export type DebtDirection = "lent" | "borrowed";
 export type SavingsAccrualType = "daily_balance" | "min_balance";
+export type SavingsAutoAccrualMode = "draft" | "confirmed";
+export type SafeToSpendCreditMode =
+  | "exclude_credit"
+  | "deduct_min_payment"
+  | "deduct_full_debt";
 export type GoalPriority = "high" | "medium" | "low";
 export type RecurringCadence = "weekly" | "monthly" | "quarterly" | "yearly";
 export type TransactionStatus = "confirmed" | "draft";
@@ -26,6 +31,11 @@ export interface Account {
   initialBalanceMinor: number;
   creditLimitMinor: number;
   isActive: boolean;
+  isDefault?: boolean;
+  sortOrder?: number;
+  creditPaymentDueDay?: number | null;
+  creditGraceEndDate?: string | null; // YYYY-MM-DD
+  creditMinPaymentMinor?: number | null;
   deletedAt?: string | null;
 }
 
@@ -51,6 +61,7 @@ export interface Transaction {
   recurringPaymentId?: string | null;
   comment: string;
   status: TransactionStatus;
+  externalHash?: string | null;
   deletedAt?: string | null;
 }
 
@@ -63,6 +74,11 @@ export interface SavingsRule {
   promoEndDate: string | null; // YYYY-MM-DD
   capitalization: boolean;
   minBalanceOverrideMinor: number | null;
+  autoAccrual?: boolean;
+  payoutDay?: number;
+  autoAccrualMode?: SavingsAutoAccrualMode;
+  payoutAccountId?: string | null;
+  lastAccruedPeriod?: string | null; // YYYY-MM
   deletedAt?: string | null;
 }
 
@@ -127,4 +143,5 @@ export interface WrappedSettings {
   subscriptionAvgMinor: number;
   workHoursPerMonth: number;
   promoWarningDays: number;
+  safeToSpendCreditMode?: SafeToSpendCreditMode;
 }

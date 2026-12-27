@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import type { GoalsPortfolioSummary } from "@strata/finance-core";
 import type { Account, Goal, GoalTransfer } from "@strata/api-contract";
 import { useQuickAdd } from "@/components/transactions/quick-add-provider";
+import { apiFetch } from "@/lib/client-fetch";
 import { AmountText } from "@/components/ui/amount-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,7 @@ export function GoalsSection({
   onRefresh,
 }: GoalsSectionProps) {
   const { locale, t } = useI18n();
-  const { openQuickAdd } = useQuickAdd();
+  const { openQuickAdd, notifyMutated } = useQuickAdd();
 
   const [showArchived, setShowArchived] = useState(false);
   const [deletingGoal, setDeletingGoal] = useState<Goal | null>(null);
@@ -155,7 +156,7 @@ export function GoalsSection({
 
   async function handleToggleArchive(goal: Goal) {
     try {
-      const res = await fetch(`/api/v1/goals/${goal.id}`, {
+      const res = await apiFetch(`/api/v1/goals/${goal.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_archived: !goal.is_archived }),
@@ -166,6 +167,7 @@ export function GoalsSection({
       }
       toast.success(goal.is_archived ? t.plans.goals.unarchivedToast : t.plans.goals.archivedToast);
       await onRefresh();
+      notifyMutated();
     } catch {
       toast.error(t.errors.generic);
     }
@@ -175,7 +177,7 @@ export function GoalsSection({
     if (!deletingGoal) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/v1/goals/${deletingGoal.id}`, {
+      const res = await apiFetch(`/api/v1/goals/${deletingGoal.id}`, {
         method: "DELETE",
       });
       if (!res.ok) {
@@ -185,6 +187,7 @@ export function GoalsSection({
       toast.success(t.plans.goals.deletedToast);
       setDeletingGoal(null);
       await onRefresh();
+      notifyMutated();
     } catch {
       toast.error(t.errors.generic);
     } finally {
@@ -196,7 +199,7 @@ export function GoalsSection({
     if (!deletingTransfer) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/v1/goal-transfers/${deletingTransfer.id}`, {
+      const res = await apiFetch(`/api/v1/goal-transfers/${deletingTransfer.id}`, {
         method: "DELETE",
       });
       if (!res.ok) {
@@ -206,6 +209,7 @@ export function GoalsSection({
       toast.success(t.plans.goals.transferDeletedToast);
       setDeletingTransfer(null);
       await onRefresh();
+      notifyMutated();
     } catch {
       toast.error(t.errors.generic);
     } finally {

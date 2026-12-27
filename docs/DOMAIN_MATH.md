@@ -24,13 +24,19 @@ All calculations live in `packages/finance-core` and operate on **integer minor 
 - **Savings Rate:** `Total Income <= 0 ? 0 : Net Balance / Total Income`.
 - **Credit Card Debt:** `max(0, -sum(balance of credit accounts))`.
 - **Net Worth:** `sum(all account balances) - totalBorrowedRemaining`.
-- **Safe-to-Spend:** `sum(debit balances) + sum(cash balances) - unpaidActiveRecurringMinor - creditCardDebt`.
+- **Safe-to-Spend (`creditMode`):**
+  - `exclude_credit` *(default)*: `sum(debit balances) + sum(cash balances) - unpaidActiveRecurringMinor`
+  - `deduct_min_payment`: `exclude_credit - sum(min(creditDebt_i, creditMinPaymentMinor_i))`
+  - `deduct_full_debt`: `exclude_credit - creditCardDebt`
+  - `Net Worth` always includes full credit card debt regardless of the selected `Safe-to-Spend` mode.
+- **Credit Card Coverage & Due Date (`computeCreditCardSummary`):** tracks `totalLimitMinor`, `totalAvailableMinor`, `totalDebtMinor`, `totalMinPaymentMinor`, `coverageStatus` (`no_debt` | `covered_liquid` | `covered_with_savings` | `shortfall`), `shortfallMinor`, and earliest clamped `nextDueDate` / `daysUntilDue` (`creditGraceEndDate` or monthly `creditPaymentDueDay` clamped to month length).
 
-## 3. Savings & Promo Radar
+## 3. Savings, Promo Radar & Auto-Accrual
 - **Effective Annual Rate:** `promoEndDate >= asOfDate && promoRate > 0 ? promoRate : baseRate`.
 - **Monthly Forecast:** `(accrualType === 'min_balance' && minBalanceOverrideMinor != null ? minBalanceOverrideMinor : max(0, balanceMinor)) * effectiveRate / 12`.
 - **Annual Forecast:** Splits year into `promoMonths = min(12, daysLeft / 30.4375)` and `baseMonths = 12 - promoMonths`, applying monthly compounding if `capitalization === true` or simple interest otherwise.
 - **Portfolio Summary:** `computeSavingsPortfolioSummary` aggregates tracked balances, weighted effective APY, monthly/annual interest totals, and sorts rules by Promo Radar urgency (`expired` → `expiring_soon` → `active` → `base`).
+- **Idempotent Historical Interest Accrual (`computeAccruedInterestForPeriod`):** walks end-of-day account balances day by day across `YYYY-MM` (using `366` days in leap years, `365` otherwise), respects `daily_balance` vs `min_balance` (or `minBalanceOverrideMinor`), ignores draft/deleted transactions and existing transactions matching `externalHash = "interest:${ruleId}:${periodKey}"` for strict idempotency, and clamps `payoutDay` to month length in `getDueSavingsAccrualPeriod`.
 
 ## 3.1 Recurring Payments (`recurring.ts`)
 - **Monthly Equivalent Reserve (`cadence`):** `monthly = amountMinor`, `weekly = round(amountMinor * 52 / 12)`, `quarterly = round(amountMinor / 3)`, `yearly = round(amountMinor / 12)`.
@@ -51,6 +57,7 @@ All calculations live in `packages/finance-core` and operate on **integer minor 
 
 ## 5. 2-Way Debt Ledger (FIFO)
 - Strictly separates `lent` (repaid by `debt_received_back`) and `borrowed` (repaid by `debt_paid_back`).
+- Automatically includes confirmed unlinked `debt_given` / `debt_borrowed` transactions (`!tx.debtId`) as implicit debt ledger rows (`isFromTransaction = true`, `sourceTransactionId = tx.id`) with exact-match deduplication against explicit debts (`direction` + `openedAt` + `amountMinor` + `counterparty`).
 - Matches directly by `tx.debtId`, with deterministic FIFO fallback (sorted by `occurredAt ASC`) by `counterparty` substring match in `tx.comment` for Android push / manual transactions without `debtId`.
 - Tracks `dueDate`, `daysUntilDue`, `isOverdue`, `repaymentTransactionIds`, and portfolio `overdueCount` / `dueSoonCount` when `asOfDate` is supplied.
 

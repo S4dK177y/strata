@@ -16,6 +16,11 @@ export default function CapitalLoading() {
       {/* Unified Portfolio Allocation Card */}
       <div className="strata-skeleton h-32 rounded-3xl border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)]" />
 
+      {/* Reorder / Archived Toolbar */}
+      <div className="flex justify-end">
+        <div className="strata-skeleton h-9 w-28 rounded-2xl bg-[var(--strata-bg-surface)]" />
+      </div>
+
       {/* Grouped Account Cards */}
       <div className="space-y-2.5">
         <div className="strata-skeleton h-3.5 w-36 rounded-md bg-[var(--strata-bg-surface)]" />

@@ -6,8 +6,10 @@ import { computeSavingsForecast } from "@strata/finance-core";
 import type {
   Account,
   SavingsAccrualType,
+  SavingsAutoAccrualMode,
   SavingsRule,
 } from "@strata/api-contract";
+import { apiFetch } from "@/lib/client-fetch";
 import { AmountText } from "@/components/ui/amount-text";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/dialog";
@@ -122,6 +124,19 @@ function SavingsRuleFormBody({
       ? minorToEditableInput(rule.min_balance_override_minor)
       : ""
   );
+  const [autoAccrual, setAutoAccrual] = useState(rule?.auto_accrual ?? false);
+  const [payoutDayInput, setPayoutDayInput] = useState(String(rule?.payout_day ?? 1));
+  const [autoAccrualMode, setAutoAccrualMode] = useState<SavingsAutoAccrualMode>(
+    rule?.auto_accrual_mode ?? "draft"
+  );
+  const [payoutAccountId, setPayoutAccountId] = useState<string>(
+    rule?.payout_account_id ?? "__same__"
+  );
+
+  const activeAccounts = useMemo(
+    () => accounts.filter((a) => !a.deleted_at && a.is_active),
+    [accounts]
+  );
 
   const selectedAccount = useMemo(
     () => accounts.find((a) => a.id === accountId) ?? null,
@@ -194,6 +209,21 @@ function SavingsRuleFormBody({
       return;
     }
 
+    const parsedPayoutDay = Math.trunc(Number(payoutDayInput));
+    if (autoAccrual && (!Number.isFinite(parsedPayoutDay) || parsedPayoutDay < 1 || parsedPayoutDay > 31)) {
+      toast.error(t.errors.invalidAmount);
+      return;
+    }
+
+    const safePayoutDay =
+      Number.isFinite(parsedPayoutDay) && parsedPayoutDay >= 1 && parsedPayoutDay <= 31
+        ? parsedPayoutDay
+        : 1;
+    const resolvedPayoutAccountId =
+      !capitalization && payoutAccountId && payoutAccountId !== "__same__"
+        ? payoutAccountId
+        : null;
+
     setSubmitting(true);
     try {
       const payload = isEditing
@@ -205,6 +235,10 @@ function SavingsRuleFormBody({
             capitalization,
             min_balance_override_minor:
               accrualType === "min_balance" ? parsedMinOverride : null,
+            auto_accrual: autoAccrual,
+            payout_day: safePayoutDay,
+            auto_accrual_mode: autoAccrualMode,
+            payout_account_id: resolvedPayoutAccountId,
           }
         : {
             account_id: accountId,
@@ -215,9 +249,13 @@ function SavingsRuleFormBody({
             capitalization,
             min_balance_override_minor:
               accrualType === "min_balance" ? parsedMinOverride : null,
+            auto_accrual: autoAccrual,
+            payout_day: safePayoutDay,
+            auto_accrual_mode: autoAccrualMode,
+            payout_account_id: resolvedPayoutAccountId,
           };
 
-      const res = await fetch(
+      const res = await apiFetch(
         isEditing && rule ? `/api/v1/savings-rules/${rule.id}` : "/api/v1/savings-rules",
         {
           method: isEditing ? "PATCH" : "POST",
@@ -367,6 +405,98 @@ function SavingsRuleFormBody({
           </p>
         </div>
         <Switch id="sr-cap" checked={capitalization} onCheckedChange={setCapitalization} />
+      </div>
+
+      <div className="space-y-3 rounded-2xl border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-elevated)]/65 px-3.5 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <Label htmlFor="sr-auto-accrual" className="text-xs font-semibold">
+              {t.plans.savings.form.autoAccrualLabel}
+            </Label>
+            <p className="text-[11px] text-[var(--strata-text-muted)]">
+              {t.plans.savings.form.autoAccrualHint}
+            </p>
+          </div>
+          <Switch
+            id="sr-auto-accrual"
+            checked={autoAccrual}
+            onCheckedChange={setAutoAccrual}
+          />
+        </div>
+
+        {autoAccrual ? (
+          <div className="space-y-3 border-t border-[var(--strata-border-subtle)] pt-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="sr-payout-day" className="text-[11px]">
+                  {t.plans.savings.form.payoutDayLabel}
+                </Label>
+                <Input
+                  id="sr-payout-day"
+                  type="number"
+                  min={1}
+                  max={31}
+                  inputMode="numeric"
+                  value={payoutDayInput}
+                  onChange={(e) => setPayoutDayInput(e.target.value)}
+                  className="strata-mono h-9 bg-[var(--strata-bg-surface)]"
+                />
+                <p className="text-[11px] text-[var(--strata-text-muted)]">
+                  {t.plans.savings.form.payoutDayHint}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t.plans.savings.form.autoAccrualModeLabel}
+                </Label>
+                <div className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)] p-0.5">
+                  {(["draft", "confirmed"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setAutoAccrualMode(m)}
+                      aria-pressed={autoAccrualMode === m}
+                      className={cn(
+                        "min-h-8 cursor-pointer rounded-lg px-2 text-[11px] font-semibold transition",
+                        autoAccrualMode === m
+                          ? "bg-[var(--strata-bg-elevated)] text-[var(--strata-text-primary)] shadow-xs"
+                          : "text-[var(--strata-text-muted)] hover:text-[var(--strata-text-primary)]"
+                      )}
+                    >
+                      {m === "draft"
+                        ? t.plans.savings.form.modeDraft
+                        : t.plans.savings.form.modeConfirmed}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {!capitalization ? (
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {t.plans.savings.form.payoutAccountLabel}
+                </Label>
+                <Select value={payoutAccountId} onValueChange={setPayoutAccountId}>
+                  <SelectTrigger className="bg-[var(--strata-bg-surface)]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__same__">
+                      {t.plans.savings.form.payoutAccountSame}
+                    </SelectItem>
+                    {activeAccounts.map((acc) => (
+                      <SelectItem key={acc.id} value={acc.id}>
+                        {acc.name} ({acc.currency})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {previewForecast && selectedAccount ? (

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import golden from "../test-vectors/golden-scenarios.json";
 import {
+  buildSavingsAccrualExternalHash,
+  computeAccruedInterestForPeriod,
   computeAllAccountBalances,
   computeCategoryBreakdown,
   computeCreditCardAvailable,
   computeCreditCardDebt,
+  computeCreditCardSummary,
   computeDebtsLedger,
   computeGoalEnvelope,
   computeGoalsPortfolioSummary,
@@ -17,7 +20,9 @@ import {
   computeYearlyWrapped,
   evaluateRecurringPayments,
   getDaysInMonth,
+  getDueSavingsAccrualPeriod,
   getMonthlyEquivalentMinor,
+  getPreviousPeriodKey,
   type Account,
   type Category,
   type Debt,
@@ -74,9 +79,16 @@ describe("Strata Golden Test Vectors", () => {
       balances,
       golden.unpaidActiveRecurringMinor,
     );
+    const safeToSpendFullDebt = computeSafeToSpend(
+      accounts,
+      balances,
+      golden.unpaidActiveRecurringMinor,
+      "deduct_full_debt",
+    );
 
     expect(netWorth).toBe(golden.expected.netWorthMinor);
     expect(safeToSpend).toBe(golden.expected.safeToSpendMinor);
+    expect(safeToSpendFullDebt).toBe(golden.expected.safeToSpendFullDebtMinor);
   });
 
   it("computes net period summary with compensation deduplication", () => {
@@ -446,5 +458,239 @@ describe("Strata Golden Test Vectors", () => {
     expect(wrapped.borrowedHallOfFame.mainSavior?.counterparty).toBe(
       golden.expected.wrapped.borrowedMainSavior,
     );
+  });
+
+  it("supports all 3 Safe-to-Spend credit modes and computes credit coverage & due dates", () => {
+    const testAccounts: Account[] = [
+      {
+        id: "deb",
+        name: "Debit",
+        type: "debit",
+        initialBalanceMinor: 500000,
+        creditLimitMinor: 0,
+        isActive: true,
+      },
+      {
+        id: "sav",
+        name: "Savings",
+        type: "savings",
+        initialBalanceMinor: 1000000,
+        creditLimitMinor: 0,
+        isActive: true,
+      },
+      {
+        id: "cred",
+        name: "Credit",
+        type: "credit",
+        initialBalanceMinor: -800000,
+        creditLimitMinor: 2000000,
+        isActive: true,
+        creditPaymentDueDay: 31,
+        creditMinPaymentMinor: 120000,
+      },
+    ];
+    const balances = computeAllAccountBalances(testAccounts, []);
+    expect(computeSafeToSpend(testAccounts, balances, 100000, "exclude_credit")).toBe(400000);
+    expect(computeSafeToSpend(testAccounts, balances, 100000, "deduct_min_payment")).toBe(280000);
+    expect(computeSafeToSpend(testAccounts, balances, 100000, "deduct_full_debt")).toBe(-400000);
+
+    // Covered by savings (debit 5k < debt 8k <= debit 5k + savings 10k)
+    const summarySavings = computeCreditCardSummary(testAccounts, balances, "2026-02-20");
+    expect(summarySavings.coverageStatus).toBe("covered_with_savings");
+    expect(summarySavings.totalDebtMinor).toBe(800000);
+    expect(summarySavings.totalAvailableMinor).toBe(1200000);
+    expect(summarySavings.totalMinPaymentMinor).toBe(120000);
+    expect(summarySavings.shortfallMinor).toBe(0);
+    // Feb 2026 clamps day 31 -> Feb 28
+    expect(summarySavings.nextDueDate).toBe("2026-02-28");
+    expect(summarySavings.daysUntilDue).toBe(8);
+
+    // Shortfall when savings removed
+    const shortfallAccounts = testAccounts.filter((a) => a.id !== "sav");
+    const shortfallSummary = computeCreditCardSummary(
+      shortfallAccounts,
+      computeAllAccountBalances(shortfallAccounts, []),
+      "2026-02-20",
+    );
+    expect(shortfallSummary.coverageStatus).toBe("shortfall");
+    expect(shortfallSummary.shortfallMinor).toBe(300000);
+
+    // No debt
+    const noDebtAccounts: Account[] = [
+      { ...testAccounts[2]!, initialBalanceMinor: 0, creditGraceEndDate: "2026-03-10" },
+    ];
+    const noDebtSummary = computeCreditCardSummary(
+      noDebtAccounts,
+      computeAllAccountBalances(noDebtAccounts, []),
+      "2026-02-20",
+    );
+    expect(noDebtSummary.coverageStatus).toBe("no_debt");
+    expect(noDebtSummary.nextDueDate).toBe("2026-03-10");
+  });
+
+  it("computes historical daily_balance & min_balance interest accrual idempotently", () => {
+    const savAcc: Account = {
+      id: "acc-hist",
+      name: "Savings",
+      type: "savings",
+      initialBalanceMinor: 10000000, // 100,000.00
+      creditLimitMinor: 0,
+      isActive: true,
+    };
+    const dailyRule: SavingsRule = {
+      id: "rule-hist",
+      accountId: "acc-hist",
+      accrualType: "daily_balance",
+      baseRate: 0.12,
+      promoRate: 0.18,
+      promoEndDate: "2026-04-15",
+      capitalization: true,
+      minBalanceOverrideMinor: null,
+      autoAccrual: true,
+      payoutDay: 31,
+      lastAccruedPeriod: null,
+    };
+
+    const txs: Transaction[] = [
+      {
+        id: "tx-dep-1",
+        occurredAt: "2026-04-16T10:00:00Z",
+        type: "transfer",
+        amountMinor: 5000000,
+        categoryId: null,
+        accountFromId: "acc-other",
+        accountToId: "acc-hist",
+        goalId: null,
+        comment: "Top-up",
+        status: "confirmed",
+      },
+      // Existing accrual tx with matching hash must be ignored on recompute
+      {
+        id: "tx-existing-accrual",
+        occurredAt: "2026-04-30T09:00:00Z",
+        type: "passive_income",
+        amountMinor: 9999999,
+        categoryId: null,
+        accountFromId: "acc-hist",
+        accountToId: null,
+        goalId: null,
+        comment: "Already accrued",
+        status: "confirmed",
+        externalHash: buildSavingsAccrualExternalHash("rule-hist", "2026-04"),
+      },
+    ];
+
+    const dailyRes = computeAccruedInterestForPeriod({
+      account: savAcc,
+      rule: dailyRule,
+      transactions: txs,
+      periodKey: "2026-04",
+    });
+    // 15 days * 100,000 * 0.18 / 365 + 15 days * 150,000 * 0.12 / 365
+    const expectedDaily = Math.round(
+      (15 * 10000000 * 0.18) / 365 + (15 * 15000000 * 0.12) / 365,
+    );
+    expect(dailyRes.interestMinor).toBe(expectedDaily);
+    expect(dailyRes.daysCount).toBe(30);
+    expect(dailyRes.minBalanceMinor).toBe(10000000);
+
+    // min_balance with mid-month dip
+    const minRule: SavingsRule = { ...dailyRule, accrualType: "min_balance" };
+    const dipRes = computeAccruedInterestForPeriod({
+      account: savAcc,
+      rule: minRule,
+      transactions: [
+        {
+          id: "tx-dip",
+          occurredAt: "2026-04-10T10:00:00Z",
+          type: "expense",
+          amountMinor: 4000000,
+          categoryId: null,
+          accountFromId: "acc-hist",
+          accountToId: null,
+          goalId: null,
+          comment: "Dip",
+          status: "confirmed",
+        },
+      ],
+      periodKey: "2026-04",
+    });
+    expect(dipRes.minBalanceMinor).toBe(6000000);
+    const expectedMin = Math.round(6000000 * ((15 * 0.18 + 15 * 0.12) / 365));
+    expect(dipRes.interestMinor).toBe(expectedMin);
+
+    // Leap year check (2024 has 366 days, Feb has 29)
+    const leapRes = computeAccruedInterestForPeriod({
+      account: savAcc,
+      rule: { ...dailyRule, promoRate: 0, promoEndDate: null },
+      transactions: [],
+      periodKey: "2024-02",
+    });
+    expect(leapRes.daysCount).toBe(29);
+    expect(leapRes.interestMinor).toBe(Math.round((29 * 10000000 * 0.12) / 366));
+
+    // Payout day clamping & idempotency guard
+    expect(getPreviousPeriodKey(2026, 1)).toBe("2025-12");
+    expect(getDueSavingsAccrualPeriod(dailyRule, "2026-02-27")).toBeNull();
+    expect(getDueSavingsAccrualPeriod(dailyRule, "2026-02-28")).toBe("2026-01");
+    expect(
+      getDueSavingsAccrualPeriod({ ...dailyRule, lastAccruedPeriod: "2026-01" }, "2026-02-28"),
+    ).toBeNull();
+  });
+
+  it("includes unlinked debt_given and debt_borrowed transactions in the debt ledger", () => {
+    const unlinkedTxs: Transaction[] = [
+      {
+        id: "tx-lent-1",
+        occurredAt: "2026-12-01T12:00:00Z",
+        type: "debt_given",
+        amountMinor: 500000,
+        categoryId: null,
+        accountFromId: "acc-sber",
+        accountToId: null,
+        goalId: null,
+        comment: "Игорь за билеты",
+        status: "confirmed",
+      },
+      {
+        id: "tx-lent-repay",
+        occurredAt: "2026-12-05T12:00:00Z",
+        type: "debt_received_back",
+        amountMinor: 200000,
+        categoryId: null,
+        accountFromId: "acc-sber",
+        accountToId: null,
+        goalId: null,
+        comment: "Игорь за билеты часть",
+        status: "confirmed",
+      },
+      {
+        id: "tx-lent-empty-comment",
+        occurredAt: "2026-12-06T12:00:00Z",
+        type: "debt_given",
+        amountMinor: 100000,
+        categoryId: null,
+        accountFromId: "acc-sber",
+        accountToId: null,
+        goalId: null,
+        comment: "",
+        status: "confirmed",
+      },
+    ];
+
+    const ledger = computeDebtsLedger([], unlinkedTxs, "2026-12-10");
+    expect(ledger.rows).toHaveLength(2);
+    expect(ledger.totalLentRemainingMinor).toBe(400000);
+    expect(ledger.openCount).toBe(2);
+
+    const igor = ledger.rows.find((r) => r.sourceTransactionId === "tx-lent-1")!;
+    expect(igor.isFromTransaction).toBe(true);
+    expect(igor.remainingMinor).toBe(300000);
+    expect(igor.repaymentTransactionIds).toEqual(["tx-lent-repay"]);
+
+    const unnamed = ledger.rows.find((r) => r.sourceTransactionId === "tx-lent-empty-comment")!;
+    expect(unnamed.isFromTransaction).toBe(true);
+    expect(unnamed.counterparty).toBe("");
+    expect(unnamed.remainingMinor).toBe(100000);
   });
 });

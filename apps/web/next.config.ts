@@ -43,7 +43,7 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@strata/finance-core", "@strata/api-contract", "@strata/design-tokens"],
   experimental: {
     staleTimes: {
-      dynamic: 30,
+      dynamic: 0,
       static: 180,
     },
   },

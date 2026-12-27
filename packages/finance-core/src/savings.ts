@@ -1,4 +1,5 @@
-import type { Account, SavingsRule } from "./types";
+import { isConfirmedActiveTx } from "./balances";
+import type { Account, SavingsRule, Transaction } from "./types";
 
 export type PromoRadarStatus = "base" | "active" | "expiring_soon" | "expired";
 
@@ -210,4 +211,162 @@ export function computeSavingsPortfolioSummary(
     expiredCount,
     alertCount: expiringSoonCount + expiredCount,
   };
+}
+
+export interface SavingsPeriodAccrualResult {
+  periodKey: string; // YYYY-MM
+  interestMinor: number;
+  averageBalanceMinor: number;
+  minBalanceMinor: number;
+  effectiveRateAvg: number;
+  daysCount: number;
+}
+
+function getDaysInPeriodMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function isLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+export function buildSavingsAccrualExternalHash(ruleId: string, periodKey: string): string {
+  return `interest:${ruleId}:${periodKey}`;
+}
+
+export function getPreviousPeriodKey(year: number, month: number): string {
+  const prevYear = month === 1 ? year - 1 : year;
+  const prevMonth = month === 1 ? 12 : month - 1;
+  return `${prevYear}-${String(prevMonth).padStart(2, "0")}`;
+}
+
+function getAccountDeltaForTx(accountId: string, tx: Transaction): number {
+  let delta = 0;
+  if (tx.accountFromId === accountId) {
+    switch (tx.type) {
+      case "income":
+      case "passive_income":
+      case "compensation":
+      case "transit_in":
+      case "debt_received_back":
+      case "debt_borrowed":
+        delta += tx.amountMinor;
+        break;
+      case "expense":
+      case "transfer":
+      case "transit_out":
+      case "debt_given":
+      case "debt_paid_back":
+        delta -= tx.amountMinor;
+        break;
+    }
+  }
+  if (tx.type === "transfer" && tx.accountToId === accountId) {
+    delta += tx.amountMinor;
+  }
+  return delta;
+}
+
+export function computeAccruedInterestForPeriod(input: {
+  account: Account;
+  rule: SavingsRule;
+  transactions: Transaction[];
+  periodKey: string; // YYYY-MM
+}): SavingsPeriodAccrualResult {
+  const { account, rule, transactions, periodKey } = input;
+  const [yStr, mStr] = periodKey.split("-");
+  const year = Number(yStr ?? 1970);
+  const month = Number(mStr ?? 1);
+  const daysCount = getDaysInPeriodMonth(year, month);
+  const daysInYear = isLeapYear(year) ? 366 : 365;
+  const periodStart = `${year}-${String(month).padStart(2, "0")}-01`;
+  const periodEnd = `${year}-${String(month).padStart(2, "0")}-${String(daysCount).padStart(2, "0")}`;
+  const accrualHash = buildSavingsAccrualExternalHash(rule.id, periodKey);
+
+  let balance = account.initialBalanceMinor;
+  const deltasByDay = new Map<string, number>();
+
+  for (const tx of transactions) {
+    if (!isConfirmedActiveTx(tx)) continue;
+    if (tx.externalHash === accrualHash) continue;
+
+    const delta = getAccountDeltaForTx(account.id, tx);
+    if (delta === 0) continue;
+
+    const dateKey = tx.occurredAt.slice(0, 10);
+    if (dateKey < periodStart) {
+      balance += delta;
+    } else if (dateKey <= periodEnd) {
+      deltasByDay.set(dateKey, (deltasByDay.get(dateKey) ?? 0) + delta);
+    }
+  }
+
+  let sumPositiveBalance = 0;
+  let minPositiveBalance = Number.POSITIVE_INFINITY;
+  let sumDailyRate = 0;
+  let dailyInterestFloat = 0;
+
+  for (let day = 1; day <= daysCount; day += 1) {
+    const dayKey = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    balance += deltasByDay.get(dayKey) ?? 0;
+
+    const posBal = Math.max(0, balance);
+    sumPositiveBalance += posBal;
+    if (posBal < minPositiveBalance) minPositiveBalance = posBal;
+
+    const rate = getEffectiveRate(rule, dayKey);
+    const dailyRate = rate / daysInYear;
+    sumDailyRate += dailyRate;
+    dailyInterestFloat += posBal * dailyRate;
+  }
+
+  if (!Number.isFinite(minPositiveBalance)) {
+    minPositiveBalance = 0;
+  }
+
+  let interestMinor: number;
+  if (rule.accrualType === "min_balance") {
+    const principalMinor =
+      rule.minBalanceOverrideMinor !== null
+        ? Math.max(0, rule.minBalanceOverrideMinor)
+        : Math.max(0, minPositiveBalance);
+    interestMinor = Math.round(principalMinor * sumDailyRate);
+  } else {
+    interestMinor = Math.round(dailyInterestFloat);
+  }
+
+  return {
+    periodKey,
+    interestMinor,
+    averageBalanceMinor: Math.round(sumPositiveBalance / daysCount),
+    minBalanceMinor: minPositiveBalance,
+    effectiveRateAvg: sumDailyRate * (daysInYear / daysCount),
+    daysCount,
+  };
+}
+
+export function getDueSavingsAccrualPeriod(
+  rule: SavingsRule,
+  asOfDate: string,
+): string | null {
+  if (!rule.autoAccrual || rule.deletedAt) return null;
+
+  const [yStr, mStr, dStr] = asOfDate.slice(0, 10).split("-");
+  const year = Number(yStr ?? 1970);
+  const month = Number(mStr ?? 1);
+  const day = Number(dStr ?? 1);
+
+  const rawPayoutDay = rule.payoutDay ?? 1;
+  const clampedPayoutDay = Math.max(
+    1,
+    Math.min(Math.trunc(rawPayoutDay), getDaysInPeriodMonth(year, month)),
+  );
+  if (day < clampedPayoutDay) return null;
+
+  const prevPeriod = getPreviousPeriodKey(year, month);
+  if (rule.lastAccruedPeriod && prevPeriod <= rule.lastAccruedPeriod) {
+    return null;
+  }
+
+  return prevPeriod;
 }

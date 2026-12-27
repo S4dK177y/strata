@@ -235,13 +235,20 @@
       "confirmButton": "Delete account",
       "deleting": "Deleting account...",
       "deletedToast": "Account deleted."
+    },
+    "safeToSpendCreditLabel": "Credit cards in Safe-to-Spend",
+    "safeToSpendCreditHint": "Net Worth always includes your full credit card debt.",
+    "safeToSpendCreditModes": {
+      "exclude_credit": "Exclude debt (debit & cash)",
+      "deduct_min_payment": "Deduct minimum payment only",
+      "deduct_full_debt": "Deduct full credit card debt"
     }
   },
   "dashboard": {
     "greeting": "Financial overview",
     "netWorth": "Net Worth",
     "safeToSpend": "Safe to Spend",
-    "safeToSpendNote": "Based on liquid accounts & credit obligations",
+    "safeToSpendNote": "Debit & cash accounts minus upcoming recurring bills",
     "safeToSpendBillsNote": "Incl. bills",
     "promoAlertStrip": "Promo Radar: {count} rates need attention",
     "recurringAlertStrip": "Bills: {count} due soon or overdue",
@@ -303,7 +310,17 @@
         "accounts": "Your accounts",
         "recent_operations": "Recent operations"
       }
-    }
+    },
+    "safeToSpendMinPaymentNote": "CC min. payment",
+    "safeToSpendFullDebtNote": "CC debt",
+    "creditDueLabel": "Due {date}",
+    "creditDueToday": "Due today",
+    "creditDueSoon": "Due in {days}d",
+    "creditOverdue": "Overdue {days}d",
+    "creditCoveredLiquid": "Covered",
+    "creditCoveredSavings": "In savings",
+    "creditShortfall": "Shortfall",
+    "primaryCardBadge": "Primary"
   },
   "transactions": {
     "title": "Operations",
@@ -403,7 +420,14 @@
       "emptyTitle": "No matching operations",
       "emptyBody": "Adjust your filters or add a new operation.",
       "unknownAccount": "Removed account"
-    }
+    },
+    "addToDebtsLabel": "Add to debts list",
+    "addToDebtsHint": "Automatically appears on the Debts tab",
+    "debtCounterpartyLentLabel": "Lent to",
+    "debtCounterpartyBorrowedLabel": "Borrowed from",
+    "debtCounterpartyPlaceholder": "Name or note (e.g. Max)",
+    "debtCounterpartyRequired": "Enter who the money was lent to or borrowed from",
+    "debtDueDateLabel": "Due date (optional)"
   },
   "capital": {
     "title": "Capital",
@@ -472,7 +496,24 @@
     "changeIcon": "Change icon",
     "iconPickerTitle": "Category icon",
     "iconUpdatedToast": "Category icon updated.",
-    "savingsRateBadgeHint": "Open savings rules & Promo Radar"
+    "savingsRateBadgeHint": "Open savings rules & Promo Radar",
+    "reorderButton": "Reorder",
+    "reorderDone": "Done",
+    "reorderHint": "Move accounts using arrows or drag-and-drop. The order syncs to Overview too.",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "orderSavedToast": "Account order saved",
+    "setPrimary": "Set as primary",
+    "unsetPrimary": "Remove primary",
+    "primaryBadge": "Primary",
+    "primarySwitchLabel": "Primary card",
+    "primarySwitchHint": "Selected automatically in new operations",
+    "primaryUpdatedToast": "Primary card updated",
+    "creditSettingsTitle": "Credit card details",
+    "creditDueDayLabel": "Payment due day (1–31)",
+    "creditDueDayPlaceholder": "e.g. 25",
+    "creditGraceEndLabel": "Grace period end date",
+    "creditMinPaymentLabel": "Minimum payment"
   },
   "plans": {
     "title": "Plans",
@@ -545,8 +586,26 @@
         "saveRule": "Save rule",
         "createRule": "Create rule",
         "promoDateRequired": "Specify a promo end date when promo rate is above 0%.",
-        "invalidRate": "Enter an interest rate between 0 and 100%."
-      }
+        "invalidRate": "Enter an interest rate between 0 and 100%.",
+        "autoAccrualLabel": "Automatic interest accrual",
+        "autoAccrualHint": "Idempotent monthly calculation based on balance history",
+        "payoutDayLabel": "Payout day (1–31)",
+        "payoutDayHint": "31 uses the last day of the month (28/29 in Feb)",
+        "autoAccrualModeLabel": "Posting mode",
+        "modeDraft": "Draft (review)",
+        "modeConfirmed": "Confirm immediately",
+        "payoutAccountLabel": "Payout account",
+        "payoutAccountSame": "Same account"
+      },
+      "autoAccrualBadge": "Auto · day {day}",
+      "autoAccrualDraftShort": "draft",
+      "autoAccrualConfirmedShort": "auto",
+      "lastAccruedLabel": "Accrued for {period}",
+      "runAccrualNow": "Accrue last month",
+      "checkAutoAccruals": "Check accruals",
+      "autoAccrualPostedToast": "Interest accrued ({count})",
+      "accrualCreatedToast": "Accruals posted: {count}",
+      "accrualUpToDateToast": "No new accruals due — up to date"
     },
     "recurring": {
       "unpaidLabel": "Due this month",
@@ -773,7 +832,11 @@
         "createDebt": "Create debt",
         "counterpartyRequired": "Enter a counterparty name.",
         "manualExceedsAmount": "Manual repaid amount cannot exceed total debt amount."
-      }
+      },
+      "fromTransactionBadge": "From operation",
+      "unnamedCounterparty": "Unnamed",
+      "promoteToDebt": "Save as debt",
+      "promotedToast": "Operation linked as a debt"
     }
   },
   "tour": {
@@ -786,7 +849,8 @@
     "steps": {
       "hero-balance": {
         "title": "Net Worth & balances",
-        "description": "See your net worth, safe-to-spend balance (after unpaid recurring bills), period net, credit limits, and Promo Radar alerts."
+        "description": "See your net worth, safe-to-spend balance (after unpaid recurring bills), period net, credit limits, and Promo Radar alerts.",
+        "body": "Net Worth includes all accounts and debts, while Safe-to-Spend shows liquid cash on hand minus upcoming bills and your chosen credit-card rule."
       },
       "privacy-toggle": {
         "title": "Privacy Blur mode",

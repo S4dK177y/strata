@@ -1932,4 +1932,96 @@ describe("Strata Hono OpenAPI 3.1 API & Sync", () => {
     expect(spec.paths["/api/v1/debts"]).toBeDefined();
     expect(spec.paths["/api/v1/debts/{id}"]).toBeDefined();
   });
+
+  it("supports PR 8.5 Cache-Control no-store, account reorder, primary exclusivity, and OpenAPI routes", async () => {
+    const { app } = createTestHarness();
+
+    const healthRes = await app.request("http://localhost/api/v1/health");
+    expect(healthRes.headers.get("cache-control")).toContain("no-store");
+
+    const acc1Res = await app.request("http://localhost/api/v1/accounts", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer token-invited",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: "Card A",
+        type: "debit",
+        currency: "RUB",
+        initial_balance_minor: 500000,
+        is_default: true,
+      }),
+    });
+    expect(acc1Res.status).toBe(201);
+    const acc1 = ((await acc1Res.json()) as { account: { id: string; is_default: boolean } }).account;
+    expect(acc1.is_default).toBe(true);
+
+    const acc2Res = await app.request("http://localhost/api/v1/accounts", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer token-invited",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: "Card B",
+        type: "credit",
+        currency: "RUB",
+        initial_balance_minor: -100000,
+        credit_limit_minor: 2000000,
+        credit_payment_due_day: 25,
+        credit_min_payment_minor: 50000,
+        is_default: true,
+      }),
+    });
+    expect(acc2Res.status).toBe(201);
+    const acc2 = ((await acc2Res.json()) as {
+      account: { id: string; is_default: boolean; credit_payment_due_day: number | null };
+    }).account;
+    expect(acc2.is_default).toBe(true);
+    expect(acc2.credit_payment_due_day).toBe(25);
+
+    // Reorder accounts
+    const reorderRes = await app.request("http://localhost/api/v1/accounts/reorder", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer token-invited",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ordered_ids: [acc2.id, acc1.id] }),
+    });
+    expect(reorderRes.status).toBe(200);
+    expect(reorderRes.headers.get("cache-control")).toContain("no-store");
+
+    // Reorder rejects unknown account ID
+    const badReorder = await app.request("http://localhost/api/v1/accounts/reorder", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer token-invited",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ordered_ids: ["99999999-9999-4999-8999-999999999999"] }),
+    });
+    expect(badReorder.status).toBe(400);
+
+    // Accrue rejects current/future month with 400 INVALID_PERIOD
+    const now = new Date();
+    const curPeriod = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+    const badAccrue = await app.request("http://localhost/api/v1/savings-rules/accrue", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer token-invited",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ period_key: curPeriod }),
+    });
+    expect(badAccrue.status).toBe(400);
+    expect(((await badAccrue.json()) as { error: string }).error).toBe("INVALID_PERIOD");
+
+    // OpenAPI 3.1 exposes PR 8.5 routes
+    const specRes = await app.request("http://localhost/api/v1/openapi.json");
+    const spec = (await specRes.json()) as { paths: Record<string, unknown> };
+    expect(spec.paths["/api/v1/accounts/reorder"]).toBeDefined();
+    expect(spec.paths["/api/v1/savings-rules/accrue"]).toBeDefined();
+  });
 });

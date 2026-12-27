@@ -8,13 +8,15 @@ import {
   Percent,
   PiggyBank,
   Plus,
+  RefreshCw,
   Trash2,
   TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { PromoRadarStatus, SavingsPortfolioSummary } from "@strata/finance-core";
-import type { Account, Category, SavingsRule } from "@strata/api-contract";
+import type { Account, Category, SavingsRule, Transaction } from "@strata/api-contract";
 import { useQuickAdd } from "@/components/transactions/quick-add-provider";
+import { apiFetch } from "@/lib/client-fetch";
 import { AmountText } from "@/components/ui/amount-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -74,11 +76,12 @@ export function SavingsRadarSection({
   onRefresh,
 }: SavingsRadarSectionProps) {
   const { locale, t } = useI18n();
-  const { openQuickAdd } = useQuickAdd();
+  const { openQuickAdd, notifyMutated } = useQuickAdd();
 
   const [deletingRule, setDeletingRule] = useState<SavingsRule | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [savingWindow, setSavingWindow] = useState(false);
+  const [accruing, setAccruing] = useState(false);
 
   const defaultInterestCategoryId = useMemo(() => {
     const passiveCats = categories.filter(
@@ -144,7 +147,7 @@ export function SavingsRadarSection({
     onWarningDaysChange(days);
     setSavingWindow(true);
     try {
-      const res = await fetch("/api/v1/me", {
+      const res = await apiFetch("/api/v1/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ wrapped_settings: { promoWarningDays: days } }),
@@ -163,11 +166,40 @@ export function SavingsRadarSection({
     }
   }
 
+  async function handleRunAccrual(ruleId?: string) {
+    if (accruing) return;
+    setAccruing(true);
+    try {
+      const res = await apiFetch("/api/v1/savings-rules/accrue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(ruleId ? { rule_id: ruleId } : {}),
+      });
+      if (!res.ok) {
+        toast.error(t.errors.generic);
+        return;
+      }
+      const json = (await res.json()) as { created?: Transaction[] };
+      const count = json.created?.length ?? 0;
+      if (count > 0) {
+        toast.success(t.plans.savings.accrualCreatedToast.replace("{count}", String(count)));
+      } else {
+        toast.info(t.plans.savings.accrualUpToDateToast);
+      }
+      await onRefresh();
+      notifyMutated();
+    } catch {
+      toast.error(t.errors.generic);
+    } finally {
+      setAccruing(false);
+    }
+  }
+
   async function handleDeleteRule() {
     if (!deletingRule) return;
     setDeletingBusy(true);
     try {
-      const res = await fetch(`/api/v1/savings-rules/${deletingRule.id}`, {
+      const res = await apiFetch(`/api/v1/savings-rules/${deletingRule.id}`, {
         method: "DELETE",
       });
       if (!res.ok) {
@@ -177,6 +209,7 @@ export function SavingsRadarSection({
       toast.success(t.plans.savings.deletedToast);
       setDeletingRule(null);
       await onRefresh();
+      notifyMutated();
     } catch {
       toast.error(t.errors.generic);
     } finally {
@@ -202,30 +235,49 @@ export function SavingsRadarSection({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-[var(--strata-text-muted)]">
-              {t.plans.savings.warningWindow}:
-            </span>
-            <div className="inline-flex rounded-full border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-elevated)] p-0.5">
-              {WARNING_DAY_OPTIONS.map((days) => {
-                const active = promoWarningDays === days;
-                return (
-                  <button
-                    key={days}
-                    type="button"
-                    disabled={savingWindow}
-                    onClick={() => void handleWarningWindowChange(days)}
-                    className={cn(
-                      "min-h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-semibold transition",
-                      active
-                        ? "bg-[var(--strata-bg-surface)] text-[var(--strata-text-primary)] shadow-xs"
-                        : "text-[var(--strata-text-muted)] hover:text-[var(--strata-text-primary)]"
-                    )}
-                  >
-                    {t.plans.savings.warningDays.replace("{days}", String(days))}
-                  </button>
-                );
-              })}
+          <div className="flex flex-wrap items-center gap-2">
+            {summary.items.length > 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={accruing}
+                onClick={() => void handleRunAccrual()}
+              >
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", accruing && "animate-spin")}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>{t.plans.savings.checkAutoAccruals}</span>
+              </Button>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-[var(--strata-text-muted)]">
+                {t.plans.savings.warningWindow}:
+              </span>
+              <div className="inline-flex rounded-full border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-elevated)] p-0.5">
+                {WARNING_DAY_OPTIONS.map((days) => {
+                  const active = promoWarningDays === days;
+                  return (
+                    <button
+                      key={days}
+                      type="button"
+                      disabled={savingWindow}
+                      onClick={() => void handleWarningWindowChange(days)}
+                      className={cn(
+                        "min-h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-semibold transition",
+                        active
+                          ? "bg-[var(--strata-bg-surface)] text-[var(--strata-text-primary)] shadow-xs"
+                          : "text-[var(--strata-text-muted)] hover:text-[var(--strata-text-primary)]"
+                      )}
+                    >
+                      {t.plans.savings.warningDays.replace("{days}", String(days))}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -399,6 +451,17 @@ export function SavingsRadarSection({
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem
+                            disabled={accruing}
+                            onSelect={() => void handleRunAccrual(apiRule.id)}
+                          >
+                            <RefreshCw
+                              className="h-3.5 w-3.5 text-[var(--strata-text-secondary)]"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>{t.plans.savings.runAccrualNow}</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
                             onSelect={() =>
                               openQuickAdd({
                                 type: "passive_income",
@@ -483,6 +546,26 @@ export function SavingsRadarSection({
                         minor={rule.minBalanceOverrideMinor}
                         currency={baseCurrency}
                       />
+                    </span>
+                  ) : null}
+                  {rule.autoAccrual ? (
+                    <span className="rounded-lg bg-[var(--strata-bg-elevated)] px-2 py-0.5 font-medium text-[var(--strata-accent-brand)]">
+                      {t.plans.savings.autoAccrualBadge.replace(
+                        "{day}",
+                        String(rule.payoutDay ?? 1)
+                      )}{" "}
+                      ·{" "}
+                      {rule.autoAccrualMode === "confirmed"
+                        ? t.plans.savings.autoAccrualConfirmedShort
+                        : t.plans.savings.autoAccrualDraftShort}
+                    </span>
+                  ) : null}
+                  {rule.lastAccruedPeriod ? (
+                    <span className="strata-mono rounded-lg bg-[var(--strata-bg-elevated)] px-2 py-0.5">
+                      {t.plans.savings.lastAccruedLabel.replace(
+                        "{period}",
+                        rule.lastAccruedPeriod
+                      )}
                     </span>
                   ) : null}
                 </div>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AccentPaletteSchema,
   AccountCreateRequestSchema,
+  AccountReorderRequestSchema,
   ActiveSessionSchema,
   AdminTelemetryResponseSchema,
   CategoryCreateRequestSchema,
@@ -22,6 +23,7 @@ import {
   RecurringPaymentCreateRequestSchema,
   RecurringPaymentMarkRequestSchema,
   RedeemInviteRequestSchema,
+  SavingsAccrualRunRequestSchema,
   SavingsRuleCreateRequestSchema,
   SavingsRuleUpdateRequestSchema,
   SessionListResponseSchema,
@@ -638,5 +640,68 @@ describe("@strata/api-contract", () => {
         debt_id: UUID_2,
       }).success
     ).toBe(true);
+  });
+
+  it("validates PR 8.5 account reorder, primary/credit fields, Safe-to-Spend mode, and savings auto-accrual", () => {
+    expect(AccountReorderRequestSchema.safeParse({ ordered_ids: [] }).success).toBe(false);
+    expect(
+      AccountReorderRequestSchema.safeParse({ ordered_ids: [UUID_1, UUID_2] }).success
+    ).toBe(true);
+
+    expect(
+      AccountCreateRequestSchema.safeParse({
+        name: "Credit Card",
+        type: "credit",
+        credit_limit_minor: 5000000,
+        credit_payment_due_day: 25,
+        credit_grace_end_date: "2027-01-15",
+        credit_min_payment_minor: 250000,
+        is_default: true,
+      }).success
+    ).toBe(true);
+
+    expect(
+      AccountCreateRequestSchema.safeParse({
+        name: "Bad Due Day",
+        type: "credit",
+        credit_payment_due_day: 32,
+      }).success
+    ).toBe(false);
+
+    expect(
+      ProfileUpdateRequestSchema.safeParse({
+        wrapped_settings: { safeToSpendCreditMode: "deduct_min_payment" },
+      }).success
+    ).toBe(true);
+
+    expect(
+      ProfileUpdateRequestSchema.safeParse({
+        wrapped_settings: { safeToSpendCreditMode: "invalid_mode" },
+      }).success
+    ).toBe(false);
+
+    expect(
+      SavingsRuleCreateRequestSchema.safeParse({
+        account_id: UUID_1,
+        base_rate: 0.12,
+        auto_accrual: true,
+        payout_day: 31,
+        auto_accrual_mode: "confirmed",
+        payout_account_id: UUID_2,
+      }).success
+    ).toBe(true);
+
+    expect(
+      SavingsAccrualRunRequestSchema.safeParse({
+        rule_id: UUID_1,
+        period_key: "2026-11",
+      }).success
+    ).toBe(true);
+
+    expect(
+      SavingsAccrualRunRequestSchema.safeParse({
+        period_key: "2026-13",
+      }).success
+    ).toBe(false);
   });
 });

@@ -32,6 +32,16 @@ export const SavingsAccrualTypeSchema = z
   .openapi("SavingsAccrualType");
 export type SavingsAccrualType = z.infer<typeof SavingsAccrualTypeSchema>;
 
+export const SavingsAutoAccrualModeSchema = z
+  .enum(["draft", "confirmed"])
+  .openapi("SavingsAutoAccrualMode");
+export type SavingsAutoAccrualMode = z.infer<typeof SavingsAutoAccrualModeSchema>;
+
+export const SafeToSpendCreditModeSchema = z
+  .enum(["exclude_credit", "deduct_min_payment", "deduct_full_debt"])
+  .openapi("SafeToSpendCreditMode");
+export type SafeToSpendCreditMode = z.infer<typeof SafeToSpendCreditModeSchema>;
+
 export const GoalPrioritySchema = z.enum(["high", "medium", "low"]).openapi("GoalPriority");
 export type GoalPriority = z.infer<typeof GoalPrioritySchema>;
 
@@ -103,7 +113,7 @@ export const IsoDateSchema = z
 
 export const PeriodKeySchema = z
   .string()
-  .regex(/^\d{4}-\d{2}$/, "Expected YYYY-MM period key")
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Expected YYYY-MM period key (month 01-12)")
   .openapi({ example: "2026-11" });
 
 export const MinorUnitsSchema = z
@@ -140,6 +150,7 @@ export const WrappedSettingsSchema = z
     subscriptionAvgMinor: PositiveMinorUnitsSchema.default(39900),
     workHoursPerMonth: z.int().positive().default(160),
     promoWarningDays: z.int().nonnegative().default(14),
+    safeToSpendCreditMode: SafeToSpendCreditModeSchema.default("exclude_credit"),
   })
   .openapi("WrappedSettings");
 export type WrappedSettings = z.infer<typeof WrappedSettingsSchema>;

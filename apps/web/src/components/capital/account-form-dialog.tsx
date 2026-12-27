@@ -3,6 +3,7 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import type { Account, AccountType } from "@strata/api-contract";
+import { apiFetch } from "@/lib/client-fetch";
 import { SUPPORTED_CURRENCIES } from "@/components/onboarding/starter-templates";
 import { AmountText } from "@/components/ui/amount-text";
 import { Button } from "@/components/ui/button";
@@ -71,9 +72,21 @@ function AccountFormBody({
   const [creditLimitInput, setCreditLimitInput] = useState(
     account ? minorToEditableInput(account.credit_limit_minor) : "0"
   );
+  const [creditDueDayInput, setCreditDueDayInput] = useState(
+    account?.credit_payment_due_day ? String(account.credit_payment_due_day) : ""
+  );
+  const [creditGraceEndDate, setCreditGraceEndDate] = useState(
+    account?.credit_grace_end_date ?? ""
+  );
+  const [creditMinPaymentInput, setCreditMinPaymentInput] = useState(
+    account?.credit_min_payment_minor != null && account.credit_min_payment_minor > 0
+      ? minorToEditableInput(account.credit_min_payment_minor)
+      : ""
+  );
   const [bankName, setBankName] = useState(account?.bank_name ?? "");
   const [last4Digits, setLast4Digits] = useState(account?.last4_digits ?? "");
   const [isActive, setIsActive] = useState(account?.is_active ?? true);
+  const [isDefault, setIsDefault] = useState(account?.is_default ?? false);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const balanceRef = useRef<HTMLInputElement>(null);
@@ -87,6 +100,10 @@ function AccountFormBody({
   const parsedLimitMinor = useMemo(
     () => parseAmountInputToMinor(creditLimitInput),
     [creditLimitInput]
+  );
+  const parsedMinPaymentMinor = useMemo(
+    () => (creditMinPaymentInput.trim() ? parseAmountInputToMinor(creditMinPaymentInput) : 0),
+    [creditMinPaymentInput]
   );
 
   const nameInvalid = nameTouched && name.trim().length === 0;
@@ -109,6 +126,19 @@ function AccountFormBody({
       toast.error(t.errors.invalidAmount);
       return;
     }
+    if (type === "credit" && creditMinPaymentInput.trim() && (parsedMinPaymentMinor === null || parsedMinPaymentMinor < 0)) {
+      toast.error(t.errors.invalidAmount);
+      return;
+    }
+    let parsedDueDay: number | null = null;
+    if (type === "credit" && creditDueDayInput.trim()) {
+      const n = Number(creditDueDayInput.trim());
+      if (!Number.isInteger(n) || n < 1 || n > 31) {
+        toast.error(t.errors.invalidAmount);
+        return;
+      }
+      parsedDueDay = n;
+    }
     const cleanLast4 = last4Digits.trim();
     if (cleanLast4.length > 0 && !/^\d{4}$/.test(cleanLast4)) {
       toast.error(t.errors.invalidLast4);
@@ -123,12 +153,17 @@ function AccountFormBody({
         currency,
         initial_balance_minor: parsedBalanceMinor,
         credit_limit_minor: type === "credit" ? (parsedLimitMinor ?? 0) : 0,
+        credit_payment_due_day: type === "credit" ? parsedDueDay : null,
+        credit_grace_end_date: type === "credit" && creditGraceEndDate ? creditGraceEndDate : null,
+        credit_min_payment_minor:
+          type === "credit" && creditMinPaymentInput.trim() ? parsedMinPaymentMinor : null,
         bank_name: bankName.trim() || null,
         last4_digits: cleanLast4 || null,
         is_active: isActive,
+        is_default: isActive ? isDefault : false,
       };
 
-      const res = await fetch(
+      const res = await apiFetch(
         isEditing && account ? `/api/v1/accounts/${account.id}` : "/api/v1/accounts",
         {
           method: isEditing ? "PATCH" : "POST",
@@ -251,17 +286,60 @@ function AccountFormBody({
       </div>
 
       {type === "credit" ? (
-        <div className="space-y-1.5">
-          <Label htmlFor="acc-form-limit">
-            {t.capital.creditLimitLabel} ({currency})
-          </Label>
-          <Input
-            id="acc-form-limit"
-            inputMode="decimal"
-            value={creditLimitInput}
-            onChange={(e) => setCreditLimitInput(e.target.value)}
-            className="strata-mono"
-          />
+        <div className="space-y-3 rounded-2xl border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-elevated)]/60 p-3.5">
+          <div className="text-xs font-semibold text-[var(--strata-text-secondary)]">
+            {t.capital.creditSettingsTitle}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="acc-form-limit">
+              {t.capital.creditLimitLabel} ({currency})
+            </Label>
+            <Input
+              id="acc-form-limit"
+              inputMode="decimal"
+              value={creditLimitInput}
+              onChange={(e) => setCreditLimitInput(e.target.value)}
+              className="strata-mono"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="acc-form-due-day">{t.capital.creditDueDayLabel}</Label>
+              <Input
+                id="acc-form-due-day"
+                type="number"
+                min={1}
+                max={31}
+                inputMode="numeric"
+                value={creditDueDayInput}
+                onChange={(e) => setCreditDueDayInput(e.target.value)}
+                placeholder={t.capital.creditDueDayPlaceholder}
+                className="strata-mono"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="acc-form-min-payment">
+                {t.capital.creditMinPaymentLabel} ({currency})
+              </Label>
+              <Input
+                id="acc-form-min-payment"
+                inputMode="decimal"
+                value={creditMinPaymentInput}
+                onChange={(e) => setCreditMinPaymentInput(e.target.value)}
+                placeholder="0"
+                className="strata-mono"
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="acc-form-grace-end">{t.capital.creditGraceEndLabel}</Label>
+            <Input
+              id="acc-form-grace-end"
+              type="date"
+              value={creditGraceEndDate}
+              onChange={(e) => setCreditGraceEndDate(e.target.value)}
+            />
+          </div>
         </div>
       ) : null}
 
@@ -293,6 +371,23 @@ function AccountFormBody({
 
       <div className="flex items-center justify-between gap-4 rounded-2xl bg-[var(--strata-bg-elevated)] p-3.5">
         <div className="space-y-0.5">
+          <Label htmlFor="acc-form-default" className="text-sm font-semibold">
+            {t.capital.primarySwitchLabel}
+          </Label>
+          <p className="text-xs text-[var(--strata-text-muted)]">
+            {t.capital.primarySwitchHint}
+          </p>
+        </div>
+        <Switch
+          id="acc-form-default"
+          checked={isActive && isDefault}
+          disabled={!isActive}
+          onCheckedChange={setIsDefault}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-4 rounded-2xl bg-[var(--strata-bg-elevated)] p-3.5">
+        <div className="space-y-0.5">
           <Label htmlFor="acc-form-active" className="text-sm font-semibold">
             {t.capital.activeSwitchLabel}
           </Label>
@@ -300,7 +395,14 @@ function AccountFormBody({
             {t.capital.activeSwitchHint}
           </p>
         </div>
-        <Switch id="acc-form-active" checked={isActive} onCheckedChange={setIsActive} />
+        <Switch
+          id="acc-form-active"
+          checked={isActive}
+          onCheckedChange={(checked) => {
+            setIsActive(checked);
+            if (!checked) setIsDefault(false);
+          }}
+        />
       </div>
 
       <div className="flex justify-end gap-2 pt-1">

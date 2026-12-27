@@ -283,6 +283,7 @@
       "accountFromId": "acc-sber",
       "accountToId": null,
       "goalId": null,
+      "debtId": "debt-1",
       "comment": "Макс",
       "status": "confirmed"
     },
@@ -371,7 +372,8 @@
     "creditCardDebtMinor": 360000,
     "creditCardAvailableMinor": 7640000,
     "netWorthMinor": 11146800,
-    "safeToSpendMinor": 9225000,
+    "safeToSpendMinor": 9585000,
+    "safeToSpendFullDebtMinor": 9225000,
     "period": {
       "activeIncomeMinor": 7446800,
       "passiveIncomeMinor": 2820000,

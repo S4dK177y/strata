@@ -15,6 +15,7 @@ import {
   RateDecimalSchema,
   RecurringCadenceSchema,
   SavingsAccrualTypeSchema,
+  SavingsAutoAccrualModeSchema,
   SyncFieldsSchema,
   ThemeSchema,
   TransactionSourceSchema,
@@ -76,6 +77,10 @@ export const AccountSchema = SyncFieldsSchema.extend({
     .regex(/^\d{4}$/)
     .nullable(),
   is_active: z.boolean(),
+  is_default: z.boolean().default(false),
+  credit_payment_due_day: z.int().min(1).max(31).nullable().default(null),
+  credit_grace_end_date: IsoDateSchema.nullable().default(null),
+  credit_min_payment_minor: NonNegativeMinorUnitsSchema.nullable().default(null),
   sort_order: z.int(),
 }).openapi("Account");
 export type Account = z.infer<typeof AccountSchema>;
@@ -89,6 +94,11 @@ export const SavingsRuleSchema = SyncFieldsSchema.extend({
   promo_end_date: IsoDateSchema.nullable(),
   capitalization: z.boolean(),
   min_balance_override_minor: NonNegativeMinorUnitsSchema.nullable(),
+  auto_accrual: z.boolean().default(false),
+  payout_day: z.int().min(1).max(31).default(1),
+  auto_accrual_mode: SavingsAutoAccrualModeSchema.default("draft"),
+  payout_account_id: z.uuid().nullable().default(null),
+  last_accrued_period: PeriodKeySchema.nullable().default(null),
 }).openapi("SavingsRule");
 export type SavingsRule = z.infer<typeof SavingsRuleSchema>;
 

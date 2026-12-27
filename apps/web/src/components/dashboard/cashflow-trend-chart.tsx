@@ -122,7 +122,7 @@ function ChartTooltipContent({
             />
           </div>
           <div className="flex items-center justify-between gap-4 border-t border-[var(--strata-border-subtle)] pt-1">
-            <span className="flex items-center gap-1.5 text-[var(--strata-text-secondary)]">
+            <span className="flex items-center gap-1.5 font-medium text-[var(--strata-text-primary)]">
               <span
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: "var(--strata-accent-brand)" }}
@@ -309,6 +309,7 @@ export function CashflowTrendChart({
                       tickFormatter={(v) => formatCompactMinor(Number(v), locale, privacyBlur)}
                     />
                     <Tooltip
+                      wrapperStyle={{ zIndex: 50, pointerEvents: "none" }}
                       cursor={{ fill: "var(--strata-bg-elevated)", opacity: 0.6 }}
                       content={(props) => (
                         <ChartTooltipContent
@@ -372,6 +373,7 @@ export function CashflowTrendChart({
                       tickFormatter={(v) => formatCompactMinor(Number(v), locale, privacyBlur)}
                     />
                     <Tooltip
+                      wrapperStyle={{ zIndex: 50, pointerEvents: "none" }}
                       content={(props) => (
                         <ChartTooltipContent
                           active={props.active}

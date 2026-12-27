@@ -235,13 +235,20 @@
       "confirmButton": "Удалить аккаунт",
       "deleting": "Удаляем аккаунт...",
       "deletedToast": "Аккаунт удалён."
+    },
+    "safeToSpendCreditLabel": "Кредитки в «Свободно к трате»",
+    "safeToSpendCreditHint": "Чистый капитал всегда учитывает весь долг по кредитным картам.",
+    "safeToSpendCreditModes": {
+      "exclude_credit": "Не вычитать долг (дебет и нал.)",
+      "deduct_min_payment": "Вычитать только минимальный платёж",
+      "deduct_full_debt": "Вычитать весь долг по кредиткам"
     }
   },
   "dashboard": {
     "greeting": "Финансовый обзор",
     "netWorth": "Чистый капитал",
     "safeToSpend": "Свободно к трате",
-    "safeToSpendNote": "С учётом активных ликвидных счетов и обязательств",
+    "safeToSpendNote": "Дебетовые и наличные счета за вычетом регулярных платежей",
     "safeToSpendBillsNote": "Учтены платежи",
     "promoAlertStrip": "Промо-радар: {count} ставок требуют внимания",
     "recurringAlertStrip": "Платежи: {count} скоро или просрочены",
@@ -303,7 +310,17 @@
         "accounts": "Ваши счета",
         "recent_operations": "Последние операции"
       }
-    }
+    },
+    "safeToSpendMinPaymentNote": "Мин. платёж КК",
+    "safeToSpendFullDebtNote": "Долг по КК",
+    "creditDueLabel": "Платёж до {date}",
+    "creditDueToday": "Платёж сегодня",
+    "creditDueSoon": "Платёж через {days} дн.",
+    "creditOverdue": "Просрочка {days} дн.",
+    "creditCoveredLiquid": "Покрыто",
+    "creditCoveredSavings": "В сбережениях",
+    "creditShortfall": "Не хватает",
+    "primaryCardBadge": "Основная"
   },
   "transactions": {
     "title": "Операции",
@@ -403,7 +420,14 @@
       "emptyTitle": "Операций не найдено",
       "emptyBody": "Измените параметры фильтра или добавьте первую операцию.",
       "unknownAccount": "Удалённый счёт"
-    }
+    },
+    "addToDebtsLabel": "Добавить в список долгов",
+    "addToDebtsHint": "Автоматически появится во вкладке «Долги»",
+    "debtCounterpartyLentLabel": "Кому заняли",
+    "debtCounterpartyBorrowedLabel": "У кого заняли",
+    "debtCounterpartyPlaceholder": "Имя или заметка (напр. Макс)",
+    "debtCounterpartyRequired": "Укажите, кому или у кого заняты деньги",
+    "debtDueDateLabel": "Срок возврата (необязательно)"
   },
   "capital": {
     "title": "Капитал",
@@ -472,7 +496,24 @@
     "changeIcon": "Сменить иконку",
     "iconPickerTitle": "Иконка категории",
     "iconUpdatedToast": "Иконка категории обновлена.",
-    "savingsRateBadgeHint": "Открыть правила доходности и Промо-радар"
+    "savingsRateBadgeHint": "Открыть правила доходности и Промо-радар",
+    "reorderButton": "Порядок",
+    "reorderDone": "Готово",
+    "reorderHint": "Меняйте порядок счетов стрелками или перетаскиванием. Он сохраняется и на Главной.",
+    "moveUp": "Выше",
+    "moveDown": "Ниже",
+    "orderSavedToast": "Порядок счетов сохранён",
+    "setPrimary": "Сделать основной",
+    "unsetPrimary": "Снять отметку основной",
+    "primaryBadge": "Основная",
+    "primarySwitchLabel": "Основная карта",
+    "primarySwitchHint": "Автоматически выбирается в новых операциях",
+    "primaryUpdatedToast": "Основная карта обновлена",
+    "creditSettingsTitle": "Параметры кредитной карты",
+    "creditDueDayLabel": "День платежа (1–31)",
+    "creditDueDayPlaceholder": "Напр. 25",
+    "creditGraceEndLabel": "Конец беспроцентного периода",
+    "creditMinPaymentLabel": "Минимальный платёж"
   },
   "plans": {
     "title": "Планы",
@@ -545,8 +586,26 @@
         "saveRule": "Сохранить правило",
         "createRule": "Создать правило",
         "promoDateRequired": "Укажите дату окончания промо-ставки.",
-        "invalidRate": "Ставка должна быть от 0 до 100%."
-      }
+        "invalidRate": "Ставка должна быть от 0 до 100%.",
+        "autoAccrualLabel": "Автоначисление процентов",
+        "autoAccrualHint": "Идемпотентный расчёт по истории баланса раз в месяц",
+        "payoutDayLabel": "День выплаты (1–31)",
+        "payoutDayHint": "31 — последний день месяца (в феврале 28/29)",
+        "autoAccrualModeLabel": "Режим зачисления",
+        "modeDraft": "Черновик (сверка)",
+        "modeConfirmed": "Сразу подтверждать",
+        "payoutAccountLabel": "Счёт для выплаты",
+        "payoutAccountSame": "Тот же счёт"
+      },
+      "autoAccrualBadge": "Авто · {day}-го",
+      "autoAccrualDraftShort": "черн.",
+      "autoAccrualConfirmedShort": "подтв.",
+      "lastAccruedLabel": "Начислено за {period}",
+      "runAccrualNow": "Начислить за прошлый месяц",
+      "checkAutoAccruals": "Проверить начисления",
+      "autoAccrualPostedToast": "Начислены проценты ({count})",
+      "accrualCreatedToast": "Добавлено начислений: {count}",
+      "accrualUpToDateToast": "Новых начислений нет — всё актуально"
     },
     "recurring": {
       "unpaidLabel": "К оплате",
@@ -773,7 +832,11 @@
         "createDebt": "Создать долг",
         "counterpartyRequired": "Укажите имя контрагента.",
         "manualExceedsAmount": "Погашенная вручную сумма не может превышать сумму долга."
-      }
+      },
+      "fromTransactionBadge": "Из операции",
+      "unnamedCounterparty": "Без имени",
+      "promoteToDebt": "Оформить как долг",
+      "promotedToast": "Операция оформлена как долг"
     }
   },
   "tour": {
@@ -786,7 +849,8 @@
     "steps": {
       "hero-balance": {
         "title": "Чистый капитал и баланс",
-        "description": "Здесь собраны ваш чистый капитал, свободный остаток к трате (с учётом неоплаченных регулярных платежей), итог периода и уведомления Промо-радара."
+        "description": "Здесь собраны ваш чистый капитал, свободный остаток к трате (с учётом неоплаченных регулярных платежей), итог периода и уведомления Промо-радара.",
+        "body": "Чистый капитал учитывает все счета и долги, а «Свободно к трате» показывает живые деньги на руках с учётом регулярных платежей и выбранного режима кредиток."
       },
       "privacy-toggle": {
         "title": "Режим приватности",

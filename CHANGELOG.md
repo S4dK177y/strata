@@ -4,6 +4,21 @@
 
 ## [Unreleased]
 
+## [0.8.5] — PR 8.5: Real-World QA Audit, Bug-Fix & UX Polish
+### Added
+- **Порядок счетов и основная карта:** additive-миграция `20261227000001_pr85_accounts_savings_credit.sql` (`accounts.is_default` с частичным уникальным индексом `uq_accounts_user_default_active`, `credit_payment_due_day`, `credit_grace_end_date`, `credit_min_payment_minor`), эндпоинт `POST /api/v1/accounts/reorder`, режим сортировки (стрелки + drag-and-drop) и выбор основной карты на `/capital`, бейдж/звезда на `/` и автовыбор основной карты в `QuickAddDialog`, `DebtFormDialog` и `RecurringPaymentFormDialog`.
+- **Автоначисление процентов по вкладам и накопительным счетам:** поля `auto_accrual`, `payout_day`, `auto_accrual_mode` (`draft` | `confirmed`), `payout_account_id`, `last_accrued_period` в `savings_rules`, расчёт по реальной дневной истории баланса (`daily_balance` / `min_balance`, високосные годы, клэмпинг дня выплаты) в `@strata/finance-core`, идемпотентный `POST /api/v1/savings-rules/accrue` с защитой от дублей через `external_hash` и ретро-спам гвардом, фоновая проверка раз в день и ручная кнопка «Проверить начисления».
+- **3-режимный `Safe-to-Spend` и кредитные карты:** выбор стратегии в `/settings` (`exclude_credit` по умолчанию / `deduct_min_payment` / `deduct_full_debt`, при этом `Net Worth` всегда учитывает полный долг по КК) + `computeCreditCardSummary` в Hero-блоке кредитки (покрытие ликвидными/сбережениями/нехватка и ближайшая дата платежа/грейса).
+- **Долги из Quick Add и старые несвязанные операции:** переключатель «Добавить в список долгов» для `debt_given` / `debt_borrowed` в `QuickAddDialog` (с автоматическим откатом долга при ошибке создания транзакции), автоподхват ранее внесённых несвязанных долговых операций в `computeDebtsLedger` с бейджем «Из операции» и кнопкой «Оформить как долг».
+- **Автотесты и QA:** расширены Golden-тесты (`17/17`), контрактные (`12/12`), API-тесты (`23/23`) и добавлен E2E-набор `apps/web/e2e/pr85-qa-audit.spec.ts` (`360px`/`412px`/`768px`/`1280px`, RLS-изоляция, 5 акцентов, Privacy Blur, zero console/page/network errors) + проведён живой exploratory QA-прогон browser-сабагентом.
+
+### Fixed
+- **Устаревшее состояние UI после добавления операций:** выставлен `staleTimes.dynamic = 0`, добавлен `Cache-Control: no-store` на все `/api/v1/*`, создан `apiFetch` + эффект-фри хук `useSyncedState`, единый `notifyMutated()` и `/plans` добавлен в `TransitionLink`. Исправлен критический баг в `CapitalClient.refreshData()`, запрашивавшем только текущий месяц и ломавшем многомесячные балансы счетов до перезагрузки страницы.
+- **P2 (QA):** `PeriodKeySchema` теперь отклоняет невалидные месяцы (`00` / `13`); исправлено перекрытие тултипа графика `Динамика по месяцам` нижним доком (`zIndex: 50`) и контраст метки `Сальдо`; устранена ошибка гидратации React `#418` на `/login` и `/settings` переводом `ThemeProvider` на `useSyncExternalStore` (детерминированный SSR-снапшот + отсутствие FOUC).
+- **P3 (QA):** исправлено русское склонение в полосе Промо-радара (`1 ставка требует внимания`), убран дублирующийся комментарий на карточках долгов при `comment === counterparty`, добавлена синхронизация `?tab=` в URL на `/plans`, сокращена подпись `exclude_credit` для `360px`/`412px` без обрезания и закреплён футер `QuickAddDialog` (`sticky bottom-0`).
+
+---
+
 ## [0.8.0] — PR 8: Virtual Goal Envelopes (NPER) & 2-Way FIFO Debts
 ### Added
 - **Finance Core (`@strata/finance-core`):**

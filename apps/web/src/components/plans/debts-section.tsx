@@ -15,9 +15,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { DebtsLedgerSummary } from "@strata/finance-core";
+import type { DebtsLedgerSummary, DebtLedgerRow } from "@strata/finance-core";
 import type { Debt, DebtDirection, Transaction } from "@strata/api-contract";
 import { useQuickAdd } from "@/components/transactions/quick-add-provider";
+import { apiFetch } from "@/lib/client-fetch";
 import { AmountText } from "@/components/ui/amount-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,7 +54,7 @@ export function DebtsSection({
   onRefresh,
 }: DebtsSectionProps) {
   const { locale, t } = useI18n();
-  const { openQuickAdd } = useQuickAdd();
+  const { openQuickAdd, notifyMutated } = useQuickAdd();
 
   const [filter, setFilter] = useState<DirectionFilter>("all");
   const [showClosed, setShowClosed] = useState(false);
@@ -91,11 +92,52 @@ export function DebtsSection({
     }).format(parsed);
   }
 
+  async function handlePromoteTxToDebt(row: DebtLedgerRow) {
+    if (!row.sourceTransactionId) return;
+    setBusyId(row.debtId);
+    try {
+      const res = await apiFetch("/api/v1/debts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          direction: row.direction,
+          counterparty: row.counterparty || t.plans.debts.unnamedCounterparty,
+          amount_minor: row.amountMinor,
+          manual_repaid_minor: 0,
+          opened_at: row.openedAt.slice(0, 10),
+          due_date: null,
+          comment: row.comment,
+        }),
+      });
+      if (!res.ok) {
+        toast.error(t.errors.generic);
+        return;
+      }
+      const created = (await res.json()) as { debt: Debt };
+      const linkRes = await apiFetch(`/api/v1/transactions/${row.sourceTransactionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ debt_id: created.debt.id }),
+      });
+      if (!linkRes.ok) {
+        toast.error(t.errors.generic);
+        return;
+      }
+      toast.success(t.plans.debts.promotedToast);
+      await onRefresh();
+      notifyMutated();
+    } catch {
+      toast.error(t.errors.generic);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleCloseManually(debt: Debt, repaidFromTransactionsMinor: number) {
     setBusyId(debt.id);
     try {
       const neededManual = Math.max(0, debt.amount_minor - repaidFromTransactionsMinor);
-      const res = await fetch(`/api/v1/debts/${debt.id}`, {
+      const res = await apiFetch(`/api/v1/debts/${debt.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ manual_repaid_minor: neededManual }),
@@ -106,6 +148,7 @@ export function DebtsSection({
       }
       toast.success(t.plans.debts.closedToast);
       await onRefresh();
+      notifyMutated();
     } catch {
       toast.error(t.errors.generic);
     } finally {
@@ -116,7 +159,7 @@ export function DebtsSection({
   async function handleReopen(debt: Debt) {
     setBusyId(debt.id);
     try {
-      const res = await fetch(`/api/v1/debts/${debt.id}`, {
+      const res = await apiFetch(`/api/v1/debts/${debt.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ manual_repaid_minor: 0 }),
@@ -127,6 +170,7 @@ export function DebtsSection({
       }
       toast.success(t.plans.debts.reopenedToast);
       await onRefresh();
+      notifyMutated();
     } catch {
       toast.error(t.errors.generic);
     } finally {
@@ -138,7 +182,7 @@ export function DebtsSection({
     if (!deletingDebt) return;
     setDeletingBusy(true);
     try {
-      const res = await fetch(`/api/v1/debts/${deletingDebt.id}`, {
+      const res = await apiFetch(`/api/v1/debts/${deletingDebt.id}`, {
         method: "DELETE",
       });
       if (!res.ok) {
@@ -148,6 +192,7 @@ export function DebtsSection({
       toast.success(t.plans.debts.deletedToast);
       setDeletingDebt(null);
       await onRefresh();
+      notifyMutated();
     } catch {
       toast.error(t.errors.generic);
     } finally {
@@ -337,13 +382,16 @@ export function DebtsSection({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate text-sm font-bold text-[var(--strata-text-primary)] sm:text-[15px]">
-                              {row.counterparty}
+                              {row.counterparty || t.plans.debts.unnamedCounterparty}
                             </span>
                             <Badge tone="default">
                               {isLent
                                 ? t.plans.debts.directionLent
                                 : t.plans.debts.directionBorrowed}
                             </Badge>
+                            {row.isFromTransaction ? (
+                              <Badge tone="warn">{t.plans.debts.fromTransactionBadge}</Badge>
+                            ) : null}
                             {row.isOverdue && row.daysUntilDue !== null ? (
                               <Badge tone="danger">
                                 {t.plans.debts.overdueDays.replace(
@@ -437,7 +485,8 @@ export function DebtsSection({
                       ) : null}
                     </div>
 
-                    {row.comment ? (
+                    {row.comment &&
+                    row.comment.trim().toLowerCase() !== row.counterparty.trim().toLowerCase() ? (
                       <p className="text-xs text-[var(--strata-text-secondary)]">{row.comment}</p>
                     ) : null}
 
@@ -491,9 +540,11 @@ export function DebtsSection({
                           <AmountText minor={row.manualRepaidMinor} currency={baseCurrency} />
                         </span>
                       ) : null}
-                      <span className="rounded-lg bg-[var(--strata-bg-elevated)] px-2 py-0.5">
-                        {t.plans.debts.fifoHint.replace("{name}", row.counterparty)}
-                      </span>
+                      {row.counterparty ? (
+                        <span className="rounded-lg bg-[var(--strata-bg-elevated)] px-2 py-0.5">
+                          {t.plans.debts.fifoHint.replace("{name}", row.counterparty)}
+                        </span>
+                      ) : null}
                     </div>
 
                     {/* Action Row */}
@@ -530,6 +581,33 @@ export function DebtsSection({
                               debtId: apiDebt.id,
                               debtCounterparty: apiDebt.counterparty,
                               comment: apiDebt.counterparty,
+                            })
+                          }
+                        >
+                          <Handshake className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{t.plans.debts.recordRepayment}</span>
+                        </Button>
+                      </div>
+                    ) : row.isFromTransaction ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--strata-border-subtle)] pt-2.5">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={busyId === row.debtId}
+                          onClick={() => void handlePromoteTxToDebt(row)}
+                        >
+                          <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{t.plans.debts.promoteToDebt}</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            openQuickAdd({
+                              type: isLent ? "debt_received_back" : "debt_paid_back",
+                              amountMinor: row.remainingMinor,
+                              comment: row.counterparty,
                             })
                           }
                         >
@@ -582,7 +660,7 @@ export function DebtsSection({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate text-sm font-semibold text-[var(--strata-text-primary)]">
-                              {row.counterparty}
+                              {row.counterparty || t.plans.debts.unnamedCounterparty}
                             </span>
                             <Badge tone="ok">{t.plans.debts.closedBadge}</Badge>
                             <Badge tone="default">

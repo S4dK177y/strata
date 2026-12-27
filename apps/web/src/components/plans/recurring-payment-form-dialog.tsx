@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { apiFetch } from "@/lib/client-fetch";
 import { useI18n } from "@/lib/i18n/client";
 import { minorToEditableInput } from "@/lib/utils";
 
@@ -85,7 +86,10 @@ function RecurringPaymentFormBody({
     payment ? String(payment.day_of_month) : "15"
   );
   const [accountId, setAccountId] = useState(
-    payment?.account_id ?? activeAccounts[0]?.id ?? NONE_VALUE
+    payment?.account_id ??
+      activeAccounts.find((a) => a.is_default)?.id ??
+      activeAccounts[0]?.id ??
+      NONE_VALUE
   );
   const [categoryId, setCategoryId] = useState(payment?.category_id ?? NONE_VALUE);
   const [matchKeyword, setMatchKeyword] = useState(payment?.match_keyword ?? "");
@@ -133,7 +137,7 @@ function RecurringPaymentFormBody({
         is_active: isActive,
       };
 
-      const res = await fetch(
+      const res = await apiFetch(
         isEditing && payment
           ? `/api/v1/recurring-payments/${payment.id}`
           : "/api/v1/recurring-payments",

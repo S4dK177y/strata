@@ -398,7 +398,7 @@ export function createAdminRouter(deps: ApiDependencies) {
     if (body.admin_preview !== undefined) patch.admin_preview = body.admin_preview;
     if (body.starts_at !== undefined) patch.starts_at = body.starts_at;
     if (body.ends_at !== undefined) patch.ends_at = body.ends_at;
-    if (body.config !== undefined) patch.config = body.config as Json;
+    if (body.config !== undefined) patch.config = body.config as NonNullable<Json>;
 
     const { data, error } = await auth.supabase
       .from("feature_flags")

@@ -5,9 +5,15 @@ import Link from "next/link";
 import {
   Archive,
   ArchiveRestore,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Check,
+  GripVertical,
   MoreHorizontal,
   Pencil,
   Plus,
+  Star,
   Trash2,
   Wallet,
 } from "lucide-react";
@@ -42,6 +48,7 @@ import {
   getCategoryIcon,
   inferCategoryIconKey,
 } from "@/lib/category-icons";
+import { apiFetch, fetchAllConfirmedTransactions } from "@/lib/client-fetch";
 import {
   toCoreAccount,
   toCoreCategory,
@@ -49,6 +56,7 @@ import {
   toCoreTransaction,
 } from "@/lib/finance-mappers";
 import { useI18n } from "@/lib/i18n/client";
+import { useSyncedState } from "@/lib/use-synced-state";
 import { cn } from "@/lib/utils";
 import { AccountFormDialog } from "./account-form-dialog";
 import { CategoryFormDialog } from "./category-form-dialog";
@@ -135,14 +143,17 @@ export function CapitalClient({
   currentMonth,
 }: CapitalClientProps) {
   const { locale, t } = useI18n();
-  const { openQuickAdd, registerOnMutated, setReferenceData } = useQuickAdd();
+  const { openQuickAdd, notifyMutated, registerOnMutated, setReferenceData } = useQuickAdd();
 
   const [activeTab, setActiveTab] = useState<"accounts" | "categories">(initialTab);
-  const [accounts, setAccounts] = useState<Account[]>(initialAccounts);
-  const [categories, setCategories] = useState<Category[]>(initialCategories);
-  const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
-  const [savingsRules, setSavingsRules] = useState<SavingsRule[]>(initialSavingsRules);
+  const [accounts, setAccounts] = useSyncedState<Account[]>(initialAccounts);
+  const [categories, setCategories] = useSyncedState<Category[]>(initialCategories);
+  const [transactions, setTransactions] = useSyncedState<Transaction[]>(initialTransactions);
+  const [savingsRules, setSavingsRules] = useSyncedState<SavingsRule[]>(initialSavingsRules);
   const [showArchived, setShowArchived] = useState(false);
+  const [reorderMode, setReorderMode] = useState(false);
+  const [draggingAccId, setDraggingAccId] = useState<string | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
 
   // Dialog states
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
@@ -180,12 +191,11 @@ export function CapitalClient({
 
   const refreshData = useCallback(async () => {
     try {
-      const monthFrom = new Date(currentYear, currentMonth - 1, 1, 0, 0, 0, 0).toISOString();
-      const [accRes, catRes, txRes, rulesRes] = await Promise.all([
-        fetch("/api/v1/accounts"),
-        fetch("/api/v1/categories"),
-        fetch(`/api/v1/transactions?from=${encodeURIComponent(monthFrom)}&limit=200`),
-        fetch("/api/v1/savings-rules"),
+      const [accRes, catRes, allConfirmedTxs, rulesRes] = await Promise.all([
+        apiFetch("/api/v1/accounts"),
+        apiFetch("/api/v1/categories"),
+        fetchAllConfirmedTransactions(),
+        apiFetch("/api/v1/savings-rules"),
       ]);
 
       let nextAccounts: Account[] | undefined;
@@ -201,9 +211,8 @@ export function CapitalClient({
         nextCategories = json.categories;
         setCategories(json.categories);
       }
-      if (txRes.ok) {
-        const json = (await txRes.json()) as { transactions: Transaction[] };
-        setTransactions(json.transactions);
+      if (allConfirmedTxs !== null) {
+        setTransactions(allConfirmedTxs);
       }
       if (rulesRes.ok) {
         const json = (await rulesRes.json()) as { savings_rules: SavingsRule[] };
@@ -219,7 +228,7 @@ export function CapitalClient({
     } catch {
       // ignore transient refresh failure
     }
-  }, [currentYear, currentMonth, setReferenceData]);
+  }, [setReferenceData]);
 
   useEffect(() => {
     return registerOnMutated(() => {
@@ -388,9 +397,78 @@ export function CapitalClient({
     };
   }, [expenseCategories, categoryBreakdownMap]);
 
+  async function handleTogglePrimary(acc: Account) {
+    if (!acc.is_active) return;
+    const nextDefault = !acc.is_default;
+    try {
+      const res = await apiFetch(`/api/v1/accounts/${acc.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_default: nextDefault }),
+      });
+      if (!res.ok) {
+        toast.error(t.errors.generic);
+        return;
+      }
+      toast.success(t.capital.primaryUpdatedToast);
+      notifyMutated();
+      await refreshData();
+    } catch {
+      toast.error(t.errors.generic);
+    }
+  }
+
+  async function persistAccountOrder(nextAccounts: Account[]) {
+    setSavingOrder(true);
+    try {
+      const res = await apiFetch("/api/v1/accounts/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ordered_ids: nextAccounts.map((a) => a.id) }),
+      });
+      if (!res.ok) {
+        toast.error(t.errors.generic);
+        await refreshData();
+        return;
+      }
+      const json = (await res.json()) as { accounts: Account[] };
+      setAccounts(json.accounts);
+      setReferenceData({ accounts: json.accounts });
+      toast.success(t.capital.orderSavedToast);
+      notifyMutated();
+    } catch {
+      toast.error(t.errors.generic);
+      await refreshData();
+    } finally {
+      setSavingOrder(false);
+    }
+  }
+
+  function moveAccountInGroup(groupItems: Account[], index: number, delta: -1 | 1) {
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= groupItems.length) return;
+    const sourceId = groupItems[index]?.id;
+    const targetId = groupItems[targetIdx]?.id;
+    if (!sourceId || !targetId) return;
+    reorderAccountIds(sourceId, targetId);
+  }
+
+  function reorderAccountIds(sourceId: string, targetId: string) {
+    if (sourceId === targetId) return;
+    const fromIdx = accounts.findIndex((a) => a.id === sourceId);
+    const toIdx = accounts.findIndex((a) => a.id === targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const next = [...accounts];
+    const [moved] = next.splice(fromIdx, 1);
+    if (!moved) return;
+    next.splice(toIdx, 0, moved);
+    setAccounts(next);
+    void persistAccountOrder(next);
+  }
+
   async function handleToggleArchive(acc: Account) {
     try {
-      const res = await fetch(`/api/v1/accounts/${acc.id}`, {
+      const res = await apiFetch(`/api/v1/accounts/${acc.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_active: !acc.is_active }),
@@ -402,6 +480,7 @@ export function CapitalClient({
       toast.success(
         acc.is_active ? t.capital.accountArchivedToast : t.capital.accountRestoredToast
       );
+      notifyMutated();
       await refreshData();
     } catch {
       toast.error(t.errors.generic);
@@ -412,7 +491,7 @@ export function CapitalClient({
     if (!deletingAccount) return;
     setDeletingAccountBusy(true);
     try {
-      const res = await fetch(`/api/v1/accounts/${deletingAccount.id}`, {
+      const res = await apiFetch(`/api/v1/accounts/${deletingAccount.id}`, {
         method: "DELETE",
       });
       if (!res.ok) {
@@ -421,6 +500,7 @@ export function CapitalClient({
       }
       toast.success(t.capital.accountDeletedToast);
       setDeletingAccount(null);
+      notifyMutated();
       await refreshData();
     } catch {
       toast.error(t.errors.generic);
@@ -432,7 +512,7 @@ export function CapitalClient({
   async function handleQuickIconChange(cat: Category, nextIconKey: string) {
     setSavingIcon(true);
     try {
-      const res = await fetch(`/api/v1/categories/${cat.id}`, {
+      const res = await apiFetch(`/api/v1/categories/${cat.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ icon: nextIconKey }),
@@ -443,6 +523,7 @@ export function CapitalClient({
       }
       toast.success(t.capital.iconUpdatedToast);
       setIconPickerCategory(null);
+      notifyMutated();
       await refreshData();
     } catch {
       toast.error(t.errors.generic);
@@ -455,7 +536,7 @@ export function CapitalClient({
     if (!deletingCategory) return;
     setDeletingCategoryBusy(true);
     try {
-      const res = await fetch(`/api/v1/categories/${deletingCategory.id}`, {
+      const res = await apiFetch(`/api/v1/categories/${deletingCategory.id}`, {
         method: "DELETE",
       });
       if (!res.ok) {
@@ -464,6 +545,7 @@ export function CapitalClient({
       }
       toast.success(t.capital.categoryDeletedToast);
       setDeletingCategory(null);
+      notifyMutated();
       await refreshData();
     } catch {
       toast.error(t.errors.generic);
@@ -623,16 +705,43 @@ export function CapitalClient({
             </div>
           </Card>
 
-          {archivedCount > 0 ? (
-            <div className="flex items-center justify-end gap-2.5">
-              <Label htmlFor="cap-show-archived" className="text-xs text-[var(--strata-text-muted)]">
-                {t.capital.showArchived} ({archivedCount})
-              </Label>
-              <Switch
-                id="cap-show-archived"
-                checked={showArchived}
-                onCheckedChange={setShowArchived}
-              />
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
+            {visibleAccounts.length > 1 ? (
+              <Button
+                type="button"
+                variant={reorderMode ? "primary" : "secondary"}
+                size="sm"
+                aria-pressed={reorderMode}
+                disabled={savingOrder}
+                onClick={() => setReorderMode((v) => !v)}
+              >
+                {reorderMode ? (
+                  <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <ArrowUpDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                )}
+                <span>{reorderMode ? t.capital.reorderDone : t.capital.reorderButton}</span>
+              </Button>
+            ) : null}
+
+            {archivedCount > 0 ? (
+              <div className="flex items-center gap-2.5">
+                <Label htmlFor="cap-show-archived" className="text-xs text-[var(--strata-text-muted)]">
+                  {t.capital.showArchived} ({archivedCount})
+                </Label>
+                <Switch
+                  id="cap-show-archived"
+                  checked={showArchived}
+                  onCheckedChange={setShowArchived}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          {reorderMode ? (
+            <div className="rounded-2xl border border-[var(--strata-border-glow)] bg-[var(--strata-bg-elevated)]/80 px-3.5 py-2.5 text-xs text-[var(--strata-text-secondary)]">
+              {t.capital.reorderHint}
+              {savingOrder ? ` (${t.common.saving})` : ""}
             </div>
           ) : null}
 
@@ -660,7 +769,7 @@ export function CapitalClient({
                       group.items.length > 1 && "md:grid-cols-2"
                     )}
                   >
-                    {group.items.map((acc) => {
+                    {group.items.map((acc, idx) => {
                       const Icon = ACCOUNT_TYPE_ICONS[acc.type] ?? Wallet;
                       const coreAcc = toCoreAccount(acc);
                       const balanceMinor = balances[acc.id] ?? acc.initial_balance_minor;
@@ -677,10 +786,34 @@ export function CapitalClient({
                       return (
                         <Card
                           key={acc.id}
-                          className={cn("space-y-3 p-4", !acc.is_active && "opacity-65")}
+                          draggable={reorderMode}
+                          onDragStart={() => reorderMode && setDraggingAccId(acc.id)}
+                          onDragOver={(e) => {
+                            if (reorderMode) e.preventDefault();
+                          }}
+                          onDrop={(e) => {
+                            if (!reorderMode) return;
+                            e.preventDefault();
+                            if (draggingAccId) reorderAccountIds(draggingAccId, acc.id);
+                            setDraggingAccId(null);
+                          }}
+                          onDragEnd={() => setDraggingAccId(null)}
+                          className={cn(
+                            "space-y-3 p-4 transition",
+                            !acc.is_active && "opacity-65",
+                            reorderMode && "border-dashed border-[var(--strata-border-strong)]",
+                            draggingAccId === acc.id && "border-[var(--strata-accent-brand)] opacity-60"
+                          )}
                         >
                           <div className="flex items-center justify-between gap-2.5">
                             <div className="flex min-w-0 flex-1 items-center gap-3">
+                              {reorderMode ? (
+                                <GripVertical
+                                  className="h-4 w-4 shrink-0 cursor-grab text-[var(--strata-text-muted)]"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                              ) : null}
                               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[var(--strata-bg-elevated)] text-[var(--strata-text-secondary)]">
                                 <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                               </div>
@@ -693,6 +826,12 @@ export function CapitalClient({
                                   >
                                     {acc.name}
                                   </Link>
+                                  {acc.is_default ? (
+                                    <Badge tone="ok" className="gap-1">
+                                      <Star className="h-2.5 w-2.5 fill-current" strokeWidth={2} aria-hidden="true" />
+                                      <span>{t.capital.primaryBadge}</span>
+                                    </Badge>
+                                  ) : null}
                                   {!acc.is_active ? (
                                     <Badge>{t.dashboard.archivedBadge}</Badge>
                                   ) : null}
@@ -734,86 +873,136 @@ export function CapitalClient({
                                 <AmountText minor={balanceMinor} currency={acc.currency} />
                               </div>
 
-                              {acc.is_active ? (
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  size="icon"
-                                  aria-label={t.capital.quickOperation}
-                                  title={t.capital.quickOperation}
-                                  onClick={() => openQuickAdd({ accountFromId: acc.id })}
-                                  className="hidden h-9 w-9 rounded-xl sm:inline-flex"
-                                >
-                                  <Plus className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
-                                </Button>
-                              ) : null}
-
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
+                              {reorderMode ? (
+                                <div className="flex shrink-0 items-center gap-1">
                                   <Button
                                     type="button"
-                                    variant="ghost"
+                                    variant="secondary"
                                     size="icon"
-                                    aria-label={t.capital.actionsLabel}
+                                    disabled={idx === 0 || savingOrder}
+                                    aria-label={t.capital.moveUp}
+                                    onClick={() => moveAccountInGroup(group.items, idx, -1)}
                                     className="h-9 w-9 rounded-xl"
                                   >
-                                    <MoreHorizontal
-                                      className="h-4 w-4"
-                                      strokeWidth={1.75}
-                                      aria-hidden="true"
-                                    />
+                                    <ArrowUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                                   </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                  {acc.is_active ? (
-                                    <DropdownMenuItem
-                                      onSelect={() => openQuickAdd({ accountFromId: acc.id })}
-                                      className="sm:hidden"
-                                    >
-                                      <Plus
-                                        className="h-3.5 w-3.5 text-[var(--strata-text-secondary)]"
-                                        strokeWidth={1.75}
-                                        aria-hidden="true"
-                                      />
-                                      <span>{t.capital.quickOperation}</span>
-                                    </DropdownMenuItem>
-                                  ) : null}
-                                  <DropdownMenuItem onSelect={() => openAccountForm(acc)}>
-                                    <Pencil
-                                      className="h-3.5 w-3.5 text-[var(--strata-text-secondary)]"
-                                      strokeWidth={1.75}
-                                      aria-hidden="true"
-                                    />
-                                    <span>{t.common.edit}</span>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => void handleToggleArchive(acc)}>
-                                    {acc.is_active ? (
-                                      <Archive
-                                        className="h-3.5 w-3.5 text-[var(--strata-text-secondary)]"
-                                        strokeWidth={1.75}
-                                        aria-hidden="true"
-                                      />
-                                    ) : (
-                                      <ArchiveRestore
-                                        className="h-3.5 w-3.5 text-[var(--strata-text-secondary)]"
-                                        strokeWidth={1.75}
-                                        aria-hidden="true"
-                                      />
-                                    )}
-                                    <span>
-                                      {acc.is_active ? t.common.archive : t.common.restore}
-                                    </span>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    onSelect={() => setDeletingAccount(acc)}
-                                    className="text-[var(--strata-money-expense)] focus:text-[var(--strata-money-expense)]"
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="icon"
+                                    disabled={idx === group.items.length - 1 || savingOrder}
+                                    aria-label={t.capital.moveDown}
+                                    onClick={() => moveAccountInGroup(group.items, idx, 1)}
+                                    className="h-9 w-9 rounded-xl"
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                                    <span>{t.common.delete}</span>
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                                    <ArrowDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <>
+                                  {acc.is_active ? (
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      size="icon"
+                                      aria-label={t.capital.quickOperation}
+                                      title={t.capital.quickOperation}
+                                      onClick={() => openQuickAdd({ accountFromId: acc.id })}
+                                      className="hidden h-9 w-9 rounded-xl sm:inline-flex"
+                                    >
+                                      <Plus className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+                                    </Button>
+                                  ) : null}
+
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={t.capital.actionsLabel}
+                                        className="h-9 w-9 rounded-xl"
+                                      >
+                                        <MoreHorizontal
+                                          className="h-4 w-4"
+                                          strokeWidth={1.75}
+                                          aria-hidden="true"
+                                        />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                      {acc.is_active ? (
+                                        <DropdownMenuItem
+                                          onSelect={() => openQuickAdd({ accountFromId: acc.id })}
+                                          className="sm:hidden"
+                                        >
+                                          <Plus
+                                            className="h-3.5 w-3.5 text-[var(--strata-text-secondary)]"
+                                            strokeWidth={1.75}
+                                            aria-hidden="true"
+                                          />
+                                          <span>{t.capital.quickOperation}</span>
+                                        </DropdownMenuItem>
+                                      ) : null}
+                                      {acc.is_active ? (
+                                        <DropdownMenuItem
+                                          onSelect={() => void handleTogglePrimary(acc)}
+                                        >
+                                          <Star
+                                            className={cn(
+                                              "h-3.5 w-3.5",
+                                              acc.is_default
+                                                ? "fill-current text-[var(--strata-accent-brand)]"
+                                                : "text-[var(--strata-text-secondary)]"
+                                            )}
+                                            strokeWidth={1.75}
+                                            aria-hidden="true"
+                                          />
+                                          <span>
+                                            {acc.is_default
+                                              ? t.capital.unsetPrimary
+                                              : t.capital.setPrimary}
+                                          </span>
+                                        </DropdownMenuItem>
+                                      ) : null}
+                                      <DropdownMenuItem onSelect={() => openAccountForm(acc)}>
+                                        <Pencil
+                                          className="h-3.5 w-3.5 text-[var(--strata-text-secondary)]"
+                                          strokeWidth={1.75}
+                                          aria-hidden="true"
+                                        />
+                                        <span>{t.common.edit}</span>
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem onSelect={() => void handleToggleArchive(acc)}>
+                                        {acc.is_active ? (
+                                          <Archive
+                                            className="h-3.5 w-3.5 text-[var(--strata-text-secondary)]"
+                                            strokeWidth={1.75}
+                                            aria-hidden="true"
+                                          />
+                                        ) : (
+                                          <ArchiveRestore
+                                            className="h-3.5 w-3.5 text-[var(--strata-text-secondary)]"
+                                            strokeWidth={1.75}
+                                            aria-hidden="true"
+                                          />
+                                        )}
+                                        <span>
+                                          {acc.is_active ? t.common.archive : t.common.restore}
+                                        </span>
+                                      </DropdownMenuItem>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem
+                                        onSelect={() => setDeletingAccount(acc)}
+                                        className="text-[var(--strata-money-expense)] focus:text-[var(--strata-money-expense)]"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                        <span>{t.common.delete}</span>
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </>
+                              )}
                             </div>
                           </div>
 
@@ -1081,7 +1270,10 @@ export function CapitalClient({
         onOpenChange={setAccountDialogOpen}
         baseCurrency={baseCurrency}
         account={editingAccount}
-        onSuccess={() => void refreshData()}
+        onSuccess={() => {
+          notifyMutated();
+          void refreshData();
+        }}
       />
 
       <CategoryFormDialog
@@ -1091,7 +1283,10 @@ export function CapitalClient({
         baseCurrency={baseCurrency}
         category={editingCategory}
         defaultKind={defaultCategoryKind}
-        onSuccess={() => void refreshData()}
+        onSuccess={() => {
+          notifyMutated();
+          void refreshData();
+        }}
       />
 
       <ConfirmDialog

@@ -11,13 +11,18 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import type { Account, Category, Debt, Goal } from "@strata/api-contract";
+import { toast } from "sonner";
+import type { Account, Category, Debt, Goal, Transaction } from "@strata/api-contract";
+import { apiFetch } from "@/lib/client-fetch";
+import { useI18n } from "@/lib/i18n/client";
+import { useSyncedState } from "@/lib/use-synced-state";
 import { QuickAddDialog, type QuickAddPreset } from "./quick-add-dialog";
 
 interface QuickAddContextValue {
   isOpen: boolean;
   openQuickAdd: (preset?: QuickAddPreset) => void;
   closeQuickAdd: () => void;
+  notifyMutated: () => void;
   registerOnMutated: (listener: () => void) => () => void;
   setReferenceData: (data: {
     accounts?: Account[];
@@ -55,14 +60,16 @@ export function QuickAddProvider({
   children,
 }: QuickAddProviderProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [openSeq, setOpenSeq] = useState(0);
   const [preset, setPreset] = useState<QuickAddPreset | null>(null);
-  const [overrideAccounts, setOverrideAccounts] = useState<Account[] | null>(null);
-  const [overrideCategories, setOverrideCategories] = useState<Category[] | null>(null);
-  const [overrideGoals, setOverrideGoals] = useState<Goal[] | null>(null);
-  const [overrideDebts, setOverrideDebts] = useState<Debt[] | null>(null);
+  const [overrideAccounts, setOverrideAccounts] = useSyncedState<Account[] | null>(null);
+  const [overrideCategories, setOverrideCategories] = useSyncedState<Category[] | null>(null);
+  const [overrideGoals, setOverrideGoals] = useSyncedState<Goal[] | null>(null);
+  const [overrideDebts, setOverrideDebts] = useSyncedState<Debt[] | null>(null);
   const listenersRef = useRef(new Set<() => void>());
+  const autoAccrualCheckedRef = useRef(false);
 
   const accounts = overrideAccounts ?? initialAccounts ?? [];
   const categories = overrideCategories ?? initialCategories ?? [];
@@ -77,10 +84,10 @@ export function QuickAddProvider({
   const fetchReferenceData = useCallback(async () => {
     try {
       const [accRes, catRes, goalsRes, debtsRes] = await Promise.all([
-        fetch("/api/v1/accounts"),
-        fetch("/api/v1/categories"),
-        fetch("/api/v1/goals"),
-        fetch("/api/v1/debts"),
+        apiFetch("/api/v1/accounts"),
+        apiFetch("/api/v1/categories"),
+        apiFetch("/api/v1/goals"),
+        apiFetch("/api/v1/debts"),
       ]);
       if (accRes.ok) {
         const accJson = (await accRes.json()) as { accounts: Account[] };
@@ -141,12 +148,50 @@ export function QuickAddProvider({
     []
   );
 
-  const handleSuccess = useCallback(() => {
+  const notifyMutated = useCallback(() => {
+    void fetchReferenceData();
     for (const listener of listenersRef.current) {
       listener();
     }
     router.refresh();
-  }, [router]);
+  }, [fetchReferenceData, router]);
+
+  // Silent idempotent auto-accrual check once per calendar day per browser session
+  useEffect(() => {
+    if (autoAccrualCheckedRef.current) return;
+    autoAccrualCheckedRef.current = true;
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+      now.getDate()
+    ).padStart(2, "0")}`;
+    const storageKey = `strata:auto-accrual:${todayKey}`;
+    try {
+      if (window.sessionStorage.getItem(storageKey) === "1") return;
+      window.sessionStorage.setItem(storageKey, "1");
+    } catch {
+      // proceed even if sessionStorage is unavailable
+    }
+
+    void apiFetch("/api/v1/savings-rules/accrue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ as_of_date: todayKey }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = (await res.json()) as { created?: Transaction[] };
+        const count = json.created?.length ?? 0;
+        if (count > 0) {
+          toast.success(
+            t.plans.savings.autoAccrualPostedToast.replace("{count}", String(count))
+          );
+          notifyMutated();
+        }
+      })
+      .catch(() => {
+        // Non-fatal background check
+      });
+  }, [notifyMutated, t.plans.savings.autoAccrualPostedToast]);
 
   // Global keyboard shortcut: 'N' opens Quick Add when not typing or inside a modal
   useEffect(() => {
@@ -181,10 +226,11 @@ export function QuickAddProvider({
       isOpen: open,
       openQuickAdd,
       closeQuickAdd,
+      notifyMutated,
       registerOnMutated,
       setReferenceData,
     }),
-    [open, openQuickAdd, closeQuickAdd, registerOnMutated, setReferenceData]
+    [open, openQuickAdd, closeQuickAdd, notifyMutated, registerOnMutated, setReferenceData]
   );
 
   return (
@@ -200,7 +246,7 @@ export function QuickAddProvider({
         goals={goals}
         debts={debts}
         preset={preset}
-        onSuccess={handleSuccess}
+        onSuccess={notifyMutated}
       />
     </QuickAddContext.Provider>
   );

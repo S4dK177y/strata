@@ -23,6 +23,7 @@ import type {
 import { useQuickAdd } from "@/components/transactions/quick-add-provider";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { apiFetch, fetchAllConfirmedTransactions } from "@/lib/client-fetch";
 import {
   toCoreAccount,
   toCoreDebt,
@@ -34,6 +35,7 @@ import {
   toCoreTransaction,
 } from "@/lib/finance-mappers";
 import { useI18n } from "@/lib/i18n/client";
+import { useSyncedState } from "@/lib/use-synced-state";
 import { DebtFormDialog } from "./debt-form-dialog";
 import { DebtsSection } from "./debts-section";
 import { GoalFormDialog } from "./goal-form-dialog";
@@ -64,29 +66,6 @@ interface PlansClientProps {
   asOfDate: string;
 }
 
-async function fetchAllConfirmedTransactions(): Promise<Transaction[] | null> {
-  const all: Transaction[] = [];
-  const limit = 200;
-
-  for (let page = 0; page < 10; page += 1) {
-    const offset = page * limit;
-    const res = await fetch(
-      `/api/v1/transactions?status=confirmed&limit=${limit}&offset=${offset}`
-    );
-    if (!res.ok) {
-      return page === 0 ? null : all;
-    }
-    const json = (await res.json()) as {
-      transactions: Transaction[];
-      has_more: boolean;
-    };
-    all.push(...json.transactions);
-    if (!json.has_more) break;
-  }
-
-  return all;
-}
-
 export function PlansClient({
   baseCurrency,
   initialTab,
@@ -105,20 +84,20 @@ export function PlansClient({
   asOfDate,
 }: PlansClientProps) {
   const { t } = useI18n();
-  const { registerOnMutated, setReferenceData } = useQuickAdd();
+  const { notifyMutated, registerOnMutated, setReferenceData } = useQuickAdd();
 
   const [activeTab, setActiveTab] = useState<PlansTab>(initialTab);
-  const [accounts, setAccounts] = useState<Account[]>(initialAccounts);
-  const [categories, setCategories] = useState<Category[]>(initialCategories);
-  const [savingsRules, setSavingsRules] = useState<SavingsRule[]>(initialSavingsRules);
-  const [recurringPayments, setRecurringPayments] = useState<RecurringPayment[]>(
+  const [accounts, setAccounts] = useSyncedState<Account[]>(initialAccounts);
+  const [categories, setCategories] = useSyncedState<Category[]>(initialCategories);
+  const [savingsRules, setSavingsRules] = useSyncedState<SavingsRule[]>(initialSavingsRules);
+  const [recurringPayments, setRecurringPayments] = useSyncedState<RecurringPayment[]>(
     initialRecurringPayments
   );
-  const [marks, setMarks] = useState<RecurringPaymentMark[]>(initialMarks);
-  const [goals, setGoals] = useState<Goal[]>(initialGoals);
-  const [goalTransfers, setGoalTransfers] = useState<GoalTransfer[]>(initialGoalTransfers);
-  const [debts, setDebts] = useState<Debt[]>(initialDebts);
-  const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
+  const [marks, setMarks] = useSyncedState<RecurringPaymentMark[]>(initialMarks);
+  const [goals, setGoals] = useSyncedState<Goal[]>(initialGoals);
+  const [goalTransfers, setGoalTransfers] = useSyncedState<GoalTransfer[]>(initialGoalTransfers);
+  const [debts, setDebts] = useSyncedState<Debt[]>(initialDebts);
+  const [transactions, setTransactions] = useSyncedState<Transaction[]>(initialTransactions);
   const [promoWarningDays, setPromoWarningDays] = useState<number>(initialPromoWarningDays);
 
   // Dialog states
@@ -176,7 +155,7 @@ export function PlansClient({
 
   const refreshSavingsRules = useCallback(async () => {
     try {
-      const res = await fetch("/api/v1/savings-rules");
+      const res = await apiFetch("/api/v1/savings-rules");
       if (res.ok) {
         const json = (await res.json()) as { savings_rules: SavingsRule[] };
         setSavingsRules(json.savings_rules);
@@ -188,7 +167,7 @@ export function PlansClient({
 
   const refreshRecurring = useCallback(async () => {
     try {
-      const res = await fetch("/api/v1/recurring-payments");
+      const res = await apiFetch("/api/v1/recurring-payments");
       if (res.ok) {
         const json = (await res.json()) as {
           recurring_payments: RecurringPayment[];
@@ -204,7 +183,7 @@ export function PlansClient({
 
   const refreshGoals = useCallback(async () => {
     try {
-      const res = await fetch("/api/v1/goals");
+      const res = await apiFetch("/api/v1/goals");
       if (res.ok) {
         const json = (await res.json()) as {
           goals: Goal[];
@@ -222,7 +201,7 @@ export function PlansClient({
   const refreshDebts = useCallback(async () => {
     try {
       const [debtsRes, allTxs] = await Promise.all([
-        fetch("/api/v1/debts"),
+        apiFetch("/api/v1/debts"),
         fetchAllConfirmedTransactions(),
       ]);
       if (debtsRes.ok) {
@@ -240,12 +219,13 @@ export function PlansClient({
 
   const refreshAfterTx = useCallback(async () => {
     try {
-      const [accRes, catRes, recRes, goalsRes, debtsRes, allTxs] = await Promise.all([
-        fetch("/api/v1/accounts"),
-        fetch("/api/v1/categories"),
-        fetch("/api/v1/recurring-payments"),
-        fetch("/api/v1/goals"),
-        fetch("/api/v1/debts"),
+      const [accRes, catRes, rulesRes, recRes, goalsRes, debtsRes, allTxs] = await Promise.all([
+        apiFetch("/api/v1/accounts"),
+        apiFetch("/api/v1/categories"),
+        apiFetch("/api/v1/savings-rules"),
+        apiFetch("/api/v1/recurring-payments"),
+        apiFetch("/api/v1/goals"),
+        apiFetch("/api/v1/debts"),
         fetchAllConfirmedTransactions(),
       ]);
 
@@ -263,6 +243,10 @@ export function PlansClient({
         const json = (await catRes.json()) as { categories: Category[] };
         nextCategories = json.categories;
         setCategories(json.categories);
+      }
+      if (rulesRes.ok) {
+        const json = (await rulesRes.json()) as { savings_rules: SavingsRule[] };
+        setSavingsRules(json.savings_rules);
       }
       if (recRes.ok) {
         const json = (await recRes.json()) as {
@@ -448,10 +432,15 @@ export function PlansClient({
       <Tabs
         value={activeTab}
         onValueChange={(val) => {
-          if (val === "recurring" || val === "goals" || val === "debts") {
-            setActiveTab(val);
-          } else {
-            setActiveTab("savings");
+          const nextTab: PlansTab =
+            val === "recurring" || val === "goals" || val === "debts"
+              ? val
+              : "savings";
+          setActiveTab(nextTab);
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            url.searchParams.set("tab", nextTab);
+            window.history.replaceState(null, "", url.toString());
           }
         }}
       >
@@ -568,7 +557,10 @@ export function PlansClient({
         presetAccountId={presetRuleAccountId}
         promoWarningDays={promoWarningDays}
         asOfDate={asOfDate}
-        onSuccess={() => void refreshSavingsRules()}
+        onSuccess={() => {
+          notifyMutated();
+          void refreshSavingsRules();
+        }}
       />
 
       <RecurringPaymentFormDialog
@@ -579,7 +571,10 @@ export function PlansClient({
         accounts={accounts}
         categories={categories}
         payment={editingPayment}
-        onSuccess={() => void refreshRecurring()}
+        onSuccess={() => {
+          notifyMutated();
+          void refreshRecurring();
+        }}
       />
 
       <GoalFormDialog
@@ -593,7 +588,10 @@ export function PlansClient({
         goalTransfers={goalTransfers}
         goal={editingGoal}
         asOfDate={asOfDate}
-        onSuccess={() => void refreshGoals()}
+        onSuccess={() => {
+          notifyMutated();
+          void refreshGoals();
+        }}
       />
 
       <GoalTransferDialog
@@ -604,7 +602,10 @@ export function PlansClient({
         accounts={accounts}
         activeItems={goalsSummary.activeItems}
         presetFromGoalId={presetTransferFromId}
-        onSuccess={() => void refreshGoals()}
+        onSuccess={() => {
+          notifyMutated();
+          void refreshGoals();
+        }}
       />
 
       <DebtFormDialog
@@ -615,7 +616,10 @@ export function PlansClient({
         accounts={accounts}
         debt={editingDebt}
         asOfDate={asOfDate}
-        onSuccess={() => void refreshDebts()}
+        onSuccess={() => {
+          notifyMutated();
+          void refreshDebts();
+        }}
       />
     </div>
   );

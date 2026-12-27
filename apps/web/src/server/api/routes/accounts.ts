@@ -1,6 +1,8 @@
 import { createRoute } from "@hono/zod-openapi";
 import {
   AccountCreateRequestSchema,
+  AccountReorderRequestSchema,
+  AccountReorderResponseSchema,
   AccountResponseSchema,
   AccountsListQuerySchema,
   AccountsListResponseSchema,
@@ -29,6 +31,10 @@ function serializeAccountRow(row: AccountRow): Account {
     bank_name: row.bank_name,
     last4_digits: row.last4_digits,
     is_active: row.is_active,
+    is_default: row.is_default,
+    credit_payment_due_day: row.credit_payment_due_day,
+    credit_grace_end_date: row.credit_grace_end_date,
+    credit_min_payment_minor: row.credit_min_payment_minor,
     sort_order: row.sort_order,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -142,6 +148,42 @@ const updateAccountRoute = createRoute({
   },
 });
 
+const reorderAccountsRoute = createRoute({
+  method: "post",
+  path: "/accounts/reorder",
+  tags: ["Accounts"],
+  summary: "Batch-update display order (sort_order) for user's accounts",
+  security: AUTH_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: AccountReorderRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: "Reordered accounts list",
+      content: { "application/json": { schema: AccountReorderResponseSchema } },
+    },
+    400: {
+      description: "Validation or reference error",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    401: {
+      description: "Authentication required",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    403: {
+      description: "Invite required",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    500: {
+      description: "Failed to reorder accounts",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+  },
+});
+
 const deleteAccountRoute = createRoute({
   method: "delete",
   path: "/accounts/{id}",
@@ -209,6 +251,65 @@ export function createAccountsRouter(deps: ApiDependencies) {
     return c.json({ accounts: (data ?? []).map(serializeAccountRow) }, 200);
   });
 
+  router.openapi(reorderAccountsRoute, async (c) => {
+    const auth = c.get("auth");
+    if (!auth) {
+      return c.json({ error: "UNAUTHORIZED", message: "Authentication required" }, 401);
+    }
+
+    const { ordered_ids } = c.req.valid("json");
+    const uniqueIds = Array.from(new Set(ordered_ids));
+
+    const { data: ownedRows, error: ownedErr } = await auth.supabase
+      .from("accounts")
+      .select("id")
+      .eq("user_id", auth.userId)
+      .is("deleted_at", null);
+
+    if (ownedErr) {
+      return c.json({ error: "ACCOUNTS_LOAD_FAILED", message: ownedErr.message }, 500);
+    }
+
+    const ownedSet = new Set((ownedRows ?? []).map((r) => r.id));
+    for (const accId of uniqueIds) {
+      if (!ownedSet.has(accId)) {
+        return c.json(
+          { error: "INVALID_REFERENCE", message: `Account ${accId} was not found` },
+          400
+        );
+      }
+    }
+
+    const updates = uniqueIds.map((accId, index) =>
+      auth.supabase
+        .from("accounts")
+        .update({ sort_order: index })
+        .eq("id", accId)
+        .eq("user_id", auth.userId)
+        .is("deleted_at", null)
+    );
+
+    const results = await Promise.all(updates);
+    const failed = results.find((res) => res.error);
+    if (failed?.error) {
+      return c.json({ error: "ACCOUNT_REORDER_FAILED", message: failed.error.message }, 500);
+    }
+
+    const { data: refreshed, error: refreshErr } = await auth.supabase
+      .from("accounts")
+      .select("*")
+      .eq("user_id", auth.userId)
+      .is("deleted_at", null)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+
+    if (refreshErr) {
+      return c.json({ error: "ACCOUNTS_LOAD_FAILED", message: refreshErr.message }, 500);
+    }
+
+    return c.json({ accounts: (refreshed ?? []).map(serializeAccountRow) }, 200);
+  });
+
   router.openapi(createAccountRoute, async (c) => {
     const auth = c.get("auth");
     if (!auth) {
@@ -231,16 +332,35 @@ export function createAccountsRouter(deps: ApiDependencies) {
       sortOrder = maxOrder + 1;
     }
 
+    const shouldBeDefault = Boolean(body.is_default && body.is_active);
+    if (shouldBeDefault) {
+      const { error: clearErr } = await auth.supabase
+        .from("accounts")
+        .update({ is_default: false })
+        .eq("user_id", auth.userId)
+        .eq("is_default", true)
+        .is("deleted_at", null);
+
+      if (clearErr) {
+        return c.json({ error: "ACCOUNT_CREATE_FAILED", message: clearErr.message }, 500);
+      }
+    }
+
+    const isCredit = body.type === "credit";
     const insertRow: Database["public"]["Tables"]["accounts"]["Insert"] = {
       user_id: auth.userId,
       name: body.name,
       type: body.type,
       currency: body.currency,
       initial_balance_minor: body.initial_balance_minor,
-      credit_limit_minor: body.credit_limit_minor,
+      credit_limit_minor: isCredit ? body.credit_limit_minor : 0,
+      credit_payment_due_day: isCredit ? (body.credit_payment_due_day ?? null) : null,
+      credit_grace_end_date: isCredit ? (body.credit_grace_end_date ?? null) : null,
+      credit_min_payment_minor: isCredit ? (body.credit_min_payment_minor ?? null) : null,
       bank_name: body.bank_name ? body.bank_name : null,
       last4_digits: body.last4_digits ? body.last4_digits : null,
       is_active: body.is_active,
+      is_default: shouldBeDefault,
       sort_order: sortOrder,
     };
 
@@ -269,6 +389,20 @@ export function createAccountsRouter(deps: ApiDependencies) {
     const { id } = c.req.valid("param");
     const body = c.req.valid("json");
 
+    if (body.is_default === true && body.is_active !== false) {
+      const { error: clearErr } = await auth.supabase
+        .from("accounts")
+        .update({ is_default: false })
+        .eq("user_id", auth.userId)
+        .eq("is_default", true)
+        .neq("id", id)
+        .is("deleted_at", null);
+
+      if (clearErr) {
+        return c.json({ error: "ACCOUNT_UPDATE_FAILED", message: clearErr.message }, 500);
+      }
+    }
+
     const patch: Database["public"]["Tables"]["accounts"]["Update"] = {};
     if (body.name !== undefined) patch.name = body.name;
     if (body.type !== undefined) patch.type = body.type;
@@ -279,11 +413,33 @@ export function createAccountsRouter(deps: ApiDependencies) {
     if (body.credit_limit_minor !== undefined) {
       patch.credit_limit_minor = body.credit_limit_minor;
     }
+    if (body.type !== undefined && body.type !== "credit") {
+      patch.credit_limit_minor = 0;
+      patch.credit_payment_due_day = null;
+      patch.credit_grace_end_date = null;
+      patch.credit_min_payment_minor = null;
+    } else {
+      if (body.credit_payment_due_day !== undefined) {
+        patch.credit_payment_due_day = body.credit_payment_due_day;
+      }
+      if (body.credit_grace_end_date !== undefined) {
+        patch.credit_grace_end_date = body.credit_grace_end_date;
+      }
+      if (body.credit_min_payment_minor !== undefined) {
+        patch.credit_min_payment_minor = body.credit_min_payment_minor;
+      }
+    }
     if (body.bank_name !== undefined) patch.bank_name = body.bank_name ? body.bank_name : null;
     if (body.last4_digits !== undefined) {
       patch.last4_digits = body.last4_digits ? body.last4_digits : null;
     }
-    if (body.is_active !== undefined) patch.is_active = body.is_active;
+    if (body.is_active !== undefined) {
+      patch.is_active = body.is_active;
+      if (!body.is_active) patch.is_default = false;
+    }
+    if (body.is_default !== undefined && body.is_active !== false) {
+      patch.is_default = body.is_default;
+    }
     if (body.sort_order !== undefined) patch.sort_order = body.sort_order;
 
     const { data, error } = await auth.supabase
@@ -317,7 +473,7 @@ export function createAccountsRouter(deps: ApiDependencies) {
 
     const { data, error } = await auth.supabase
       .from("accounts")
-      .update({ deleted_at: deletedAt, is_active: false })
+      .update({ deleted_at: deletedAt, is_active: false, is_default: false })
       .eq("id", id)
       .eq("user_id", auth.userId)
       .is("deleted_at", null)

@@ -20,8 +20,11 @@
 - **Stage 2 (Smart Planning & Wealth Engine):**
   - **PR 7 — Savings Rules, Promo Radar & Recurring Payments** ✅ **Completed & Verified**.
   - **PR 8 — Virtual Goal Envelopes (NPER) & 2-Way FIFO Debts** ✅ **Completed & Verified**.
+- **Stage 2.5 (QA Stabilization & Polish):**
+  - **PR 8.5 — Real-World QA Audit, Bug-Fix & UX Polish** *(account ordering & primary card, idempotent savings auto-accrual, 3-mode credit-card Safe-to-Spend + coverage & due date, Quick Add debt creation + legacy unlinked debt visibility/promotion, systemic stale-state fix with `staleTimes.dynamic = 0` + `Cache-Control: no-store` + `useSyncedState`, P2/P3 browser QA fixes, expanded Vitest & Playwright regression suites)* ✅ **Completed & Verified**.
 - **Stage 3 (Stories, Yearly Wrapped & Native Android):**
-  - **PR 9 — Stories Engine, Yearly Wrapped & Native Android Client** *(Next Up)*.
+  - **PR 9 — Stories Engine & Yearly Wrapped** *(Next Up — admin media/slides editor, user Stories feed, seasonal Yearly Wrapped with Privacy Blur & share cards)*.
+  - **PR 10 — Native Android Client Foundation & Push Drafts** *(Kotlin + Jetpack Compose using `StrataTokens.kt` & `@strata/api-contract`, Delta Sync, `android_push` drafts, emulator + Pixel 11 Pro verification once USB/Wi-Fi debugging is enabled)*.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -99,10 +102,28 @@
   - Wired `goals` & `debts` into `(app)/layout.tsx`, `QuickAddProvider`/`QuickAddDialog` (direction-filtered debts, `goalId`/`debtId`/`accountToId` presets), `/` Overview overdue-debt Hero strip, and RU/EN i18n + Spotlight Tour copy.
   - Redesigned `README.md` with badges and updated roadmap, initialized `CHANGELOG.md` (Keep a Changelog), expanded `AGENTS.md` Rule 7 to keep `README.md` and `CHANGELOG.md` updated on every feature/PR, and verified end-to-end via Playwright E2E (7/7 passing across `360px`, `768px`, and `1280px`).
 
+- **PR 8.5 (Real-World QA Audit, Bug-Fix & UX Polish):**
+  - Applied strictly additive migration `20261227000001_pr85_accounts_savings_credit.sql` to live Supabase (`tsqnmgtbmofemqzdjrih`) with zero existing rows touched (`accounts.is_default` + partial unique index `uq_accounts_user_default_active`, `credit_payment_due_day`, `credit_grace_end_date`, `credit_min_payment_minor`, and `savings_rules.{auto_accrual, payout_day, auto_accrual_mode, payout_account_id, last_accrued_period}` + covering FK index). Regenerated `database.types.ts`.
+  - Extended `@strata/finance-core` (`17/17` passing): 3-mode `computeSafeToSpend` (`exclude_credit` default / `deduct_min_payment` / `deduct_full_debt`), `computeCreditCardSummary` (liquid/savings coverage & clamped due date), `computeAccruedInterestForPeriod` (`daily_balance` / `min_balance`, leap years, hash idempotency), `getDueSavingsAccrualPeriod`, and implicit unlinked `debt_given`/`debt_borrowed` rows in `computeDebtsLedger` with exact-match dedup.
+  - Extended `@strata/api-contract` (`12/12` passing, tightened `PeriodKeySchema` to reject invalid months `00`/`13`) and Hono API (`23/23` web tests passing): `Cache-Control: no-store` on `/api/v1/*`, `POST /api/v1/accounts/reorder`, exclusive `is_default` (auto-unset on archive/delete), credit metadata, and paginated idempotent `POST /api/v1/savings-rules/accrue` (dedup via `external_hash`, retro-spam guard, `400 INVALID_PERIOD`).
+  - Fixed systemic stale UI state (`next.config.ts` `staleTimes.dynamic: 0`, `apiFetch` with `cache: "no-store"`, effect-free `useSyncedState`, unified `notifyMutated()`, `/plans` in `TransitionLink`, and fixed `CapitalClient.refreshData()` multi-month balance wipe bug).
+  - Updated UI across `CapitalClient`/`AccountFormDialog` (reorder mode + primary card + credit settings), `OverviewClient` (3-mode Safe-to-Spend + credit coverage/due strip + primary star + proper RU pluralization), `SettingsClient` (credit mode selector), `QuickAddDialog` (primary default + inline debt creation with soft-delete rollback + sticky footer), `SavingsRuleFormDialog`/`SavingsRadarSection` (auto-accrual controls + check/run actions), and `DebtsSection` (`From operation` badge + `Promote to debt` action + deduped comment).
+  - Ran live exploratory QA via `browser` subagent (`1280×800` & Pixel-class `412×915`) on an isolated ephemeral account (deleted immediately after), triaged & fixed P2/P3 defects (React `#418` hydration mismatch on `/login` and `/settings` fixed via `useSyncExternalStore` in `ThemeProvider`, chart tooltip `zIndex: 50` & `Сальдо` contrast, RU pluralization, `/plans?tab=` URL sync, mobile `exclude_credit` truncation, duplicate debt comment, sticky Quick Add footer), and added `apps/web/e2e/pr85-qa-audit.spec.ts` (4 viewports, RLS isolation, 5 accents, Privacy Blur, zero console/page/network errors).
+
+## QA & Testing Stage Requirements
+- **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**
+  - **Test types:** exploratory testing, smoke & full regression checklists, boundary/edge-case testing (zero/max amounts, long RU/EN strings, short months, rapid double-clicks, empty states, filter/pagination combos), negative & error-handling scenarios (invalid forms, revoked/unauthed sessions, `4xx`/`5xx`, RLS isolation).
+  - **Visual, layout & runtime checks:** Mobile (`360px` & Pixel-class `412px`), Tablet (`768px`), Desktop (`1280px`); Light + Dark themes; RU + EN locales; all 5 accent palettes; Privacy Blur ON/OFF; route skeletons; zero `console.error`, uncaught exceptions, or unexpected failed network requests.
+  - **Bug-hunt & fix loop:** actively look for bugs and rough edges, classify them by severity (`P0`–`P3`) with exact repro steps, fix them, and cover fixes with Vitest + Playwright regression tests.
+  - **Subagents:** launch dedicated QA subagents (browser / research / self QA roles) in parallel when needed to thoroughly inspect modules, math invariants, API contracts, and responsive UI.
+  - **Device & environment:** user's physical phone is **Google Pixel 11 Pro (16/512)**; USB/Wi-Fi debugging is currently **off**, so execute all testing in the browser (Playwright Chromium + browser subagent with desktop and mobile viewport emulation) until debugging is enabled for PR 10 native Android on-device runs.
+  - **Production Data Safety (non-negotiable):** live Supabase stores real, actively maintained user data. Never run destructive migrations/resets/deletes against existing rows; all DB migrations must be strictly additive and backward-compatible, and all QA/E2E tests must run strictly on isolated ephemeral test accounts (cleaning up only their own `user_id`).
+
 ## Infrastructure
 - **GitHub:** `https://github.com/S4dK177y/strata`
 - **Supabase:** project `strata` (`ref`: `tsqnmgtbmofemqzdjrih`, region `eu-north-1`, Free tier)
 - **Vercel:** connected to `S4dK177y/strata` (`apps/web`)
 
 ## Next Up
-- **PR 9:** Stories Engine (admin media editor + user feed), Yearly Wrapped, and native Android client foundation (`@strata/api-contract` + `StrataTokens.kt`).
+- **PR 9 — Stories Engine & Yearly Wrapped:** admin media/slides editor, user Stories feed, and seasonal Yearly Wrapped with Privacy Blur & share cards.
+- **PR 10 — Native Android Client Foundation & Push Drafts:** Kotlin + Jetpack Compose client using `StrataTokens.kt` & `@strata/api-contract`, Delta Sync, `android_push` drafts, emulator + Pixel 11 Pro verification once USB/Wi-Fi debugging is enabled.

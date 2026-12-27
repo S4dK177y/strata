@@ -257,6 +257,8 @@ export function createSyncRouter(deps: ApiDependencies) {
       savings_rules: savingsRules.rows.map((row) => ({
         ...row,
         accrual_type: row.accrual_type as SyncChangesBundle["savings_rules"][number]["accrual_type"],
+        auto_accrual_mode:
+          row.auto_accrual_mode as SyncChangesBundle["savings_rules"][number]["auto_accrual_mode"],
         base_rate: Number(row.base_rate),
         promo_rate: Number(row.promo_rate),
       })),

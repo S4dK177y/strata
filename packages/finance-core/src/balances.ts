@@ -1,4 +1,4 @@
-import type { Account, Category, Debt, Transaction } from "./types";
+import type { Account, Category, Debt, SafeToSpendCreditMode, Transaction } from "./types";
 
 export function isConfirmedActiveTx(tx: Transaction): boolean {
   return !tx.deletedAt && tx.status === "confirmed";
@@ -87,10 +87,163 @@ export function computeNetWorth(
   return sumAccounts - totalBorrowedRemainingMinor;
 }
 
+export type CreditCoverageStatus =
+  | "no_debt"
+  | "covered_liquid"
+  | "covered_with_savings"
+  | "shortfall";
+
+export interface CreditCardSummary {
+  hasCreditCards: boolean;
+  totalLimitMinor: number;
+  totalAvailableMinor: number;
+  totalDebtMinor: number;
+  totalMinPaymentMinor: number;
+  liquidMinor: number;
+  savingsMinor: number;
+  totalOwnBufferMinor: number;
+  shortfallMinor: number;
+  coverageStatus: CreditCoverageStatus;
+  nextDueDate: string | null; // YYYY-MM-DD
+  daysUntilDue: number | null;
+}
+
+function daysInCalendarMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function parseIsoDayParts(dateStr: string): { year: number; month: number; day: number } {
+  const clean = dateStr.slice(0, 10);
+  const parts = clean.split("-").map(Number);
+  return {
+    year: parts[0] ?? 1970,
+    month: parts[1] ?? 1,
+    day: parts[2] ?? 1,
+  };
+}
+
+function diffUtcCalendarDays(targetDate: string, asOfDate: string): number {
+  const t = parseIsoDayParts(targetDate);
+  const a = parseIsoDayParts(asOfDate);
+  const msPerDay = 86_400_000;
+  return Math.round(
+    (Date.UTC(t.year, t.month - 1, t.day) - Date.UTC(a.year, a.month - 1, a.day)) / msPerDay,
+  );
+}
+
+function formatDateYmd(year: number, month: number, day: number): string {
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export function computeCreditCardSummary(
+  accounts: Account[],
+  balances: Record<string, number>,
+  asOfDate: string,
+): CreditCardSummary {
+  const activeAccounts = accounts.filter((a) => !a.deletedAt && a.isActive);
+  const creditAccounts = activeAccounts.filter((a) => a.type === "credit");
+
+  let liquidMinor = 0;
+  let savingsMinor = 0;
+  for (const acc of activeAccounts) {
+    const bal = balances[acc.id] ?? acc.initialBalanceMinor;
+    if (acc.type === "debit" || acc.type === "cash") liquidMinor += bal;
+    else if (acc.type === "savings" || acc.type === "deposit") savingsMinor += bal;
+  }
+
+  let totalLimitMinor = 0;
+  let totalAvailableMinor = 0;
+  let totalDebtMinor = 0;
+  let totalMinPaymentMinor = 0;
+
+  const cardsWithDebt: Array<{ acc: Account; debtMinor: number }> = [];
+  for (const acc of creditAccounts) {
+    const bal = balances[acc.id] ?? acc.initialBalanceMinor;
+    const debt = Math.max(0, -bal);
+    totalLimitMinor += Math.max(0, acc.creditLimitMinor);
+    totalAvailableMinor += computeCreditCardAvailable(acc, bal);
+    totalDebtMinor += debt;
+    if (debt > 0) {
+      totalMinPaymentMinor += Math.min(debt, Math.max(0, acc.creditMinPaymentMinor ?? 0));
+      cardsWithDebt.push({ acc, debtMinor: debt });
+    }
+  }
+
+  const positiveLiquid = Math.max(0, liquidMinor);
+  const positiveSavings = Math.max(0, savingsMinor);
+  const totalOwnBufferMinor = positiveLiquid + positiveSavings;
+  const shortfallMinor = Math.max(0, totalDebtMinor - totalOwnBufferMinor);
+
+  let coverageStatus: CreditCoverageStatus;
+  if (totalDebtMinor <= 0) {
+    coverageStatus = "no_debt";
+  } else if (positiveLiquid >= totalDebtMinor) {
+    coverageStatus = "covered_liquid";
+  } else if (totalOwnBufferMinor >= totalDebtMinor) {
+    coverageStatus = "covered_with_savings";
+  } else {
+    coverageStatus = "shortfall";
+  }
+
+  const dueCandidates = cardsWithDebt.length > 0
+    ? cardsWithDebt.map((c) => ({ acc: c.acc, hasDebt: true }))
+    : creditAccounts.map((acc) => ({ acc, hasDebt: false }));
+
+  const asOf = parseIsoDayParts(asOfDate);
+  let nextDueDate: string | null = null;
+  let daysUntilDue: number | null = null;
+
+  for (const candidate of dueCandidates) {
+    const { acc, hasDebt } = candidate;
+    let cardDue: string | null = null;
+
+    if (acc.creditGraceEndDate) {
+      const graceDiff = diffUtcCalendarDays(acc.creditGraceEndDate, asOfDate);
+      if (graceDiff >= 0 || (hasDebt && graceDiff >= -30)) {
+        cardDue = acc.creditGraceEndDate.slice(0, 10);
+      }
+    }
+
+    if (!cardDue && acc.creditPaymentDueDay != null) {
+      const dueDay = Math.max(1, Math.min(31, Math.trunc(acc.creditPaymentDueDay)));
+      const currentMonthClamped = Math.min(dueDay, daysInCalendarMonth(asOf.year, asOf.month));
+      if (currentMonthClamped >= asOf.day) {
+        cardDue = formatDateYmd(asOf.year, asOf.month, currentMonthClamped);
+      } else {
+        const nextMonth = asOf.month === 12 ? 1 : asOf.month + 1;
+        const nextYear = asOf.month === 12 ? asOf.year + 1 : asOf.year;
+        const nextMonthClamped = Math.min(dueDay, daysInCalendarMonth(nextYear, nextMonth));
+        cardDue = formatDateYmd(nextYear, nextMonth, nextMonthClamped);
+      }
+    }
+
+    if (cardDue && (!nextDueDate || cardDue < nextDueDate)) {
+      nextDueDate = cardDue;
+      daysUntilDue = diffUtcCalendarDays(cardDue, asOfDate);
+    }
+  }
+
+  return {
+    hasCreditCards: creditAccounts.length > 0,
+    totalLimitMinor,
+    totalAvailableMinor,
+    totalDebtMinor,
+    totalMinPaymentMinor,
+    liquidMinor,
+    savingsMinor,
+    totalOwnBufferMinor,
+    shortfallMinor,
+    coverageStatus,
+    nextDueDate,
+    daysUntilDue,
+  };
+}
+
 export function computeSafeToSpend(
   accounts: Account[],
   balances: Record<string, number>,
   unpaidActiveRecurringMinor: number,
+  creditMode: SafeToSpendCreditMode = "exclude_credit",
 ): number {
   let liquidSum = 0;
   for (const acc of accounts) {
@@ -99,8 +252,25 @@ export function computeSafeToSpend(
       liquidSum += balances[acc.id] ?? 0;
     }
   }
-  const creditDebt = computeCreditCardDebt(accounts, balances);
-  return liquidSum - unpaidActiveRecurringMinor - creditDebt;
+
+  if (creditMode === "deduct_full_debt") {
+    const creditDebt = computeCreditCardDebt(accounts, balances);
+    return liquidSum - unpaidActiveRecurringMinor - creditDebt;
+  }
+
+  if (creditMode === "deduct_min_payment") {
+    let minPaymentTotal = 0;
+    for (const acc of accounts) {
+      if (acc.deletedAt || acc.type !== "credit") continue;
+      const debt = Math.max(0, -(balances[acc.id] ?? 0));
+      if (debt > 0) {
+        minPaymentTotal += Math.min(debt, Math.max(0, acc.creditMinPaymentMinor ?? 0));
+      }
+    }
+    return liquidSum - unpaidActiveRecurringMinor - minPaymentTotal;
+  }
+
+  return liquidSum - unpaidActiveRecurringMinor;
 }
 
 export interface PeriodSummary {

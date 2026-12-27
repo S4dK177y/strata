@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { apiFetch } from "@/lib/client-fetch";
 import { useI18n } from "@/lib/i18n/client";
 import { cn, minorToEditableInput, parseAmountInputToMinor } from "@/lib/utils";
 
@@ -71,7 +72,9 @@ function DebtFormBody({
   );
   const [comment, setComment] = useState(debt?.comment ?? "");
   const [createLinkedTx, setCreateLinkedTx] = useState(false);
-  const [linkedAccountId, setLinkedAccountId] = useState(activeAccounts[0]?.id ?? "");
+  const [linkedAccountId, setLinkedAccountId] = useState(
+    activeAccounts.find((a) => a.is_default)?.id ?? activeAccounts[0]?.id ?? ""
+  );
 
   const counterpartyRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
@@ -124,7 +127,7 @@ function DebtFormBody({
         comment: comment.trim(),
       };
 
-      const res = await fetch(
+      const res = await apiFetch(
         isEditing && debt ? `/api/v1/debts/${debt.id}` : "/api/v1/debts",
         {
           method: isEditing ? "PATCH" : "POST",
@@ -141,7 +144,7 @@ function DebtFormBody({
       const createdJson = (await res.json()) as { debt: Debt };
 
       if (!isEditing && createLinkedTx && linkedAccountId) {
-        const txRes = await fetch("/api/v1/transactions", {
+        const txRes = await apiFetch("/api/v1/transactions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

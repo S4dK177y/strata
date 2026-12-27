@@ -47,6 +47,7 @@ import {
   PRIMARY_TRANSACTION_TYPES,
   TRANSACTION_TYPE_META,
 } from "@/lib/category-icons";
+import { apiFetch } from "@/lib/client-fetch";
 import { useI18n } from "@/lib/i18n/client";
 import {
   cn,
@@ -159,11 +160,16 @@ function QuickAddFormBody({
   );
   const activeDebts = useMemo(() => debts.filter((d) => !d.deleted_at), [debts]);
 
+  const defaultAccountId = useMemo(
+    () => activeAccounts.find((a) => a.is_default)?.id ?? activeAccounts[0]?.id ?? "",
+    [activeAccounts]
+  );
+
   const initialType: TransactionType = editingTx?.type ?? preset?.type ?? "expense";
   const initialFrom =
     editingTx !== null
       ? editingTx.account_from_id ?? ""
-      : preset?.accountFromId ?? activeAccounts[0]?.id ?? "";
+      : preset?.accountFromId ?? defaultAccountId;
   const initialTo =
     editingTx !== null
       ? editingTx.account_to_id ?? ""
@@ -198,6 +204,9 @@ function QuickAddFormBody({
   const [debtId, setDebtId] = useState<string>(
     editingTx ? editingTx.debt_id ?? "" : preset?.debtId ?? ""
   );
+  const [addToDebts, setAddToDebts] = useState(true);
+  const [debtCounterparty, setDebtCounterparty] = useState(preset?.debtCounterparty ?? "");
+  const [debtDueDate, setDebtDueDate] = useState("");
   const recurringPaymentId = editingTx?.recurring_payment_id ?? preset?.recurringPaymentId ?? null;
   const [occurredAtInput, setOccurredAtInput] = useState(() =>
     editingTx
@@ -371,8 +380,44 @@ function QuickAddFormBody({
       }
     }
 
+    const shouldAutoCreateDebt =
+      !isEditing &&
+      (txType === "debt_given" || txType === "debt_borrowed") &&
+      !debtId &&
+      addToDebts;
+
+    const resolvedCounterparty = debtCounterparty.trim() || comment.trim();
+    if (shouldAutoCreateDebt && !resolvedCounterparty) {
+      toast.error(t.transactions.debtCounterpartyRequired);
+      return;
+    }
+
     setSubmitting(true);
+    let createdDebtId: string | null = null;
     try {
+      if (shouldAutoCreateDebt) {
+        const debtRes = await apiFetch("/api/v1/debts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            direction: txType === "debt_given" ? "lent" : "borrowed",
+            counterparty: resolvedCounterparty,
+            amount_minor: parsedMinor,
+            manual_repaid_minor: 0,
+            opened_at: occurredAtInput.slice(0, 10),
+            due_date: debtDueDate ? debtDueDate : null,
+            comment: comment.trim(),
+          }),
+        });
+        if (!debtRes.ok) {
+          const err = (await debtRes.json().catch(() => null)) as { message?: string } | null;
+          toast.error(err?.message ?? t.errors.generic);
+          return;
+        }
+        const debtJson = (await debtRes.json()) as { debt: Debt };
+        createdDebtId = debtJson.debt.id;
+      }
+
       const payload = {
         occurred_at: localDateTimeInputToIso(occurredAtInput),
         type: txType,
@@ -381,14 +426,14 @@ function QuickAddFormBody({
         account_from_id: resolvedFrom,
         account_to_id: resolvedTo,
         goal_id: goalId || null,
-        debt_id: debtId || null,
+        debt_id: createdDebtId ?? (debtId || null),
         recurring_payment_id: recurringPaymentId,
-        comment: comment.trim(),
+        comment: comment.trim() || (shouldAutoCreateDebt ? resolvedCounterparty : ""),
         status: nextStatus,
         ...(isEditing ? {} : { source: "web" as const }),
       };
 
-      const res = await fetch(
+      const res = await apiFetch(
         isEditing && editingTx
           ? `/api/v1/transactions/${editingTx.id}`
           : "/api/v1/transactions",
@@ -400,6 +445,9 @@ function QuickAddFormBody({
       );
 
       if (!res.ok) {
+        if (createdDebtId) {
+          void apiFetch(`/api/v1/debts/${createdDebtId}`, { method: "DELETE" });
+        }
         const err = (await res.json().catch(() => null)) as { message?: string } | null;
         toast.error(err?.message ?? t.errors.generic);
         return;
@@ -418,6 +466,9 @@ function QuickAddFormBody({
       onClose();
       onSuccess();
     } catch {
+      if (createdDebtId) {
+        void apiFetch(`/api/v1/debts/${createdDebtId}`, { method: "DELETE" });
+      }
       toast.error(t.errors.generic);
     } finally {
       setSubmitting(false);
@@ -995,10 +1046,62 @@ function QuickAddFormBody({
               </div>
             </div>
           ) : null}
+
+          {!isEditing && (txType === "debt_given" || txType === "debt_borrowed") && !debtId ? (
+            <div className="space-y-3 px-3.5 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <Label htmlFor="qa-add-debt" className="text-xs font-semibold text-[var(--strata-text-primary)]">
+                    {t.transactions.addToDebtsLabel}
+                  </Label>
+                  <p className="text-[11px] text-[var(--strata-text-muted)]">
+                    {t.transactions.addToDebtsHint}
+                  </p>
+                </div>
+                <Switch
+                  id="qa-add-debt"
+                  checked={addToDebts}
+                  onCheckedChange={setAddToDebts}
+                />
+              </div>
+
+              {addToDebts ? (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="qa-debt-counterparty" className="text-[11px]">
+                      {txType === "debt_given"
+                        ? t.transactions.debtCounterpartyLentLabel
+                        : t.transactions.debtCounterpartyBorrowedLabel}
+                    </Label>
+                    <Input
+                      id="qa-debt-counterparty"
+                      value={debtCounterparty}
+                      maxLength={120}
+                      onChange={(e) => setDebtCounterparty(e.target.value)}
+                      placeholder={t.transactions.debtCounterpartyPlaceholder}
+                      className="h-9 bg-[var(--strata-bg-surface)]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="qa-debt-due" className="text-[11px]">
+                      {t.transactions.debtDueDateLabel}
+                    </Label>
+                    <Input
+                      id="qa-debt-due"
+                      type="date"
+                      value={debtDueDate}
+                      onChange={(e) => setDebtDueDate(e.target.value)}
+                      className="h-9 bg-[var(--strata-bg-surface)]"
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         {/* Receipt Footer Bar */}
-        <div className="flex flex-col gap-3 pt-0.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="sticky bottom-0 -mx-1 flex flex-col gap-3 border-t border-[var(--strata-border-subtle)]/70 bg-[var(--strata-bg-surface)] px-1 pb-0.5 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-3 sm:justify-start">
             <div
               className="flex items-center gap-2.5"
@@ -1073,7 +1176,7 @@ export function QuickAddDialog({
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      const res = await fetch(`/api/v1/transactions/${deleteTarget.id}`, {
+      const res = await apiFetch(`/api/v1/transactions/${deleteTarget.id}`, {
         method: "DELETE",
       });
       if (!res.ok) {

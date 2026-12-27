@@ -5,7 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Compass, Palette, Shield, User } from "lucide-react";
 import { toast } from "sonner";
-import type { AalLevel, AccentPalette, Profile, Theme } from "@strata/api-contract";
+import type {
+  AalLevel,
+  AccentPalette,
+  Profile,
+  SafeToSpendCreditMode,
+  Theme,
+} from "@strata/api-contract";
+import { apiFetch } from "@/lib/client-fetch";
 import { SUPPORTED_CURRENCIES } from "@/components/onboarding/starter-templates";
 import { usePrivacy } from "@/components/providers/privacy-provider";
 import { ActiveSessionsCard } from "@/components/settings/active-sessions-card";
@@ -51,6 +58,9 @@ export function SettingsClient({
   const [themeValue, setThemeValue] = useState<Theme>(profile.theme);
   const [accentValue, setAccentValue] = useState<AccentPalette>(profile.accent);
   const [privacyDefault, setPrivacyDefault] = useState(profile.privacy_blur_default);
+  const [creditMode, setCreditMode] = useState<SafeToSpendCreditMode>(
+    profile.wrapped_settings?.safeToSpendCreditMode ?? "exclude_credit"
+  );
   const [mfaEnabled, setMfaEnabled] = useState(initialMfaEnabled);
   const [changeEmailOpen, setChangeEmailOpen] = useState(false);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
@@ -67,7 +77,7 @@ export function SettingsClient({
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await fetch("/api/v1/me", {
+      const res = await apiFetch("/api/v1/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -77,6 +87,7 @@ export function SettingsClient({
           theme: themeValue,
           accent: accentValue,
           privacy_blur_default: privacyDefault,
+          wrapped_settings: { safeToSpendCreditMode: creditMode },
         }),
       });
 
@@ -225,6 +236,44 @@ export function SettingsClient({
               value={accentValue}
               onChange={setAccentValue}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label>{t.settings.safeToSpendCreditLabel}</Label>
+            <Select
+              value={creditMode}
+              onValueChange={(val) => {
+                const next = val as SafeToSpendCreditMode;
+                setCreditMode(next);
+                void apiFetch("/api/v1/me", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    wrapped_settings: { safeToSpendCreditMode: next },
+                  }),
+                }).then((res) => {
+                  if (res.ok) router.refresh();
+                });
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="exclude_credit">
+                  {t.settings.safeToSpendCreditModes.exclude_credit}
+                </SelectItem>
+                <SelectItem value="deduct_min_payment">
+                  {t.settings.safeToSpendCreditModes.deduct_min_payment}
+                </SelectItem>
+                <SelectItem value="deduct_full_debt">
+                  {t.settings.safeToSpendCreditModes.deduct_full_debt}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-[var(--strata-text-muted)]">
+              {t.settings.safeToSpendCreditHint}
+            </p>
           </div>
 
           <div className="flex items-center justify-between gap-4 rounded-2xl bg-[var(--strata-bg-elevated)] p-4">

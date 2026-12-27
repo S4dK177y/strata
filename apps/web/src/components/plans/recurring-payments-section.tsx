@@ -28,6 +28,7 @@ import type {
   Transaction,
 } from "@strata/api-contract";
 import { useQuickAdd } from "@/components/transactions/quick-add-provider";
+import { apiFetch } from "@/lib/client-fetch";
 import { AmountText } from "@/components/ui/amount-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -92,7 +93,7 @@ export function RecurringPaymentsSection({
   onRefresh,
 }: RecurringPaymentsSectionProps) {
   const { locale, t } = useI18n();
-  const { openQuickAdd } = useQuickAdd();
+  const { openQuickAdd, notifyMutated } = useQuickAdd();
 
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
@@ -155,7 +156,7 @@ export function RecurringPaymentsSection({
   async function handleMarkPaid(paymentId: string) {
     setBusyMarkId(paymentId);
     try {
-      const res = await fetch(`/api/v1/recurring-payments/${paymentId}/marks`, {
+      const res = await apiFetch(`/api/v1/recurring-payments/${paymentId}/marks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ period_key: summary.periodKey }),
@@ -166,6 +167,7 @@ export function RecurringPaymentsSection({
       }
       toast.success(t.plans.recurring.markedToast);
       await onRefresh();
+      notifyMutated();
     } catch {
       toast.error(t.errors.generic);
     } finally {
@@ -176,7 +178,7 @@ export function RecurringPaymentsSection({
   async function handleUnmarkPaid(paymentId: string) {
     setBusyMarkId(paymentId);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `/api/v1/recurring-payments/${paymentId}/marks/${summary.periodKey}`,
         { method: "DELETE" }
       );
@@ -186,6 +188,7 @@ export function RecurringPaymentsSection({
       }
       toast.success(t.plans.recurring.unmarkedToast);
       await onRefresh();
+      notifyMutated();
     } catch {
       toast.error(t.errors.generic);
     } finally {
@@ -195,7 +198,7 @@ export function RecurringPaymentsSection({
 
   async function handleToggleActive(payment: RecurringPayment) {
     try {
-      const res = await fetch(`/api/v1/recurring-payments/${payment.id}`, {
+      const res = await apiFetch(`/api/v1/recurring-payments/${payment.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_active: !payment.is_active }),
@@ -210,6 +213,7 @@ export function RecurringPaymentsSection({
           : t.plans.recurring.resumedToast
       );
       await onRefresh();
+      notifyMutated();
     } catch {
       toast.error(t.errors.generic);
     }
@@ -219,7 +223,7 @@ export function RecurringPaymentsSection({
     if (!deletingPayment) return;
     setDeletingBusy(true);
     try {
-      const res = await fetch(`/api/v1/recurring-payments/${deletingPayment.id}`, {
+      const res = await apiFetch(`/api/v1/recurring-payments/${deletingPayment.id}`, {
         method: "DELETE",
       });
       if (!res.ok) {
@@ -229,6 +233,7 @@ export function RecurringPaymentsSection({
       toast.success(t.plans.recurring.deletedToast);
       setDeletingPayment(null);
       await onRefresh();
+      notifyMutated();
     } catch {
       toast.error(t.errors.generic);
     } finally {

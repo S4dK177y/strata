@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowDown,
@@ -20,6 +19,7 @@ import {
   Plus,
   Repeat,
   RotateCcw,
+  Star,
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -40,6 +40,7 @@ import {
   computeAllAccountBalances,
   computeCategoryBreakdown,
   computeCreditCardAvailable,
+  computeCreditCardSummary,
   computeDebtsLedger,
   computeMonthlySeries,
   computeNetWorth,
@@ -61,6 +62,7 @@ import {
   getCategoryIcon,
   TRANSACTION_TYPE_META,
 } from "@/lib/category-icons";
+import { apiFetch, fetchAllTransactions } from "@/lib/client-fetch";
 import {
   toCoreAccount,
   toCoreCategory,
@@ -71,6 +73,7 @@ import {
   toCoreTransaction,
 } from "@/lib/finance-mappers";
 import { useI18n } from "@/lib/i18n/client";
+import { useSyncedState } from "@/lib/use-synced-state";
 import { cn } from "@/lib/utils";
 
 interface OverviewClientProps {
@@ -113,21 +116,32 @@ function normalizeDashboardLayout(raw: string[] | null | undefined): DashboardSe
 
 export function OverviewClient({
   profile,
-  accounts,
-  categories,
-  transactions,
-  debts,
-  savingsRules,
-  recurringPayments,
-  recurringMarks,
+  accounts: initialAccounts,
+  categories: initialCategories,
+  transactions: initialTransactions,
+  debts: initialDebts,
+  savingsRules: initialSavingsRules,
+  recurringPayments: initialRecurringPayments,
+  recurringMarks: initialRecurringMarks,
   currentYear,
   currentMonth,
   asOfDate,
 }: OverviewClientProps) {
-  const router = useRouter();
   const { locale, t } = useI18n();
   const { privacyBlur, togglePrivacyBlur } = usePrivacy();
   const { openQuickAdd, registerOnMutated } = useQuickAdd();
+
+  const [accounts, setAccounts] = useSyncedState<Account[]>(initialAccounts);
+  const [categories, setCategories] = useSyncedState<Category[]>(initialCategories);
+  const [transactions, setTransactions] = useSyncedState<Transaction[]>(initialTransactions);
+  const [debts, setDebts] = useSyncedState<Debt[]>(initialDebts);
+  const [savingsRules, setSavingsRules] = useSyncedState<SavingsRule[]>(initialSavingsRules);
+  const [recurringPayments, setRecurringPayments] = useSyncedState<RecurringPayment[]>(
+    initialRecurringPayments
+  );
+  const [recurringMarks, setRecurringMarks] = useSyncedState<RecurringPaymentMark[]>(
+    initialRecurringMarks
+  );
 
   const [periodMode, setPeriodMode] = useState<"month" | "year">("month");
   const [selectedYear, setSelectedYear] = useState(currentYear);
@@ -140,11 +154,54 @@ export function OverviewClient({
   const [draggingId, setDraggingId] = useState<DashboardSectionId | null>(null);
   const [savingLayout, setSavingLayout] = useState(false);
 
+  const refreshOverview = useCallback(async () => {
+    try {
+      const [accRes, catRes, debtsRes, rulesRes, recRes, allTxs] = await Promise.all([
+        apiFetch("/api/v1/accounts"),
+        apiFetch("/api/v1/categories"),
+        apiFetch("/api/v1/debts"),
+        apiFetch("/api/v1/savings-rules"),
+        apiFetch("/api/v1/recurring-payments"),
+        fetchAllTransactions(),
+      ]);
+
+      if (accRes.ok) {
+        const json = (await accRes.json()) as { accounts: Account[] };
+        setAccounts(json.accounts);
+      }
+      if (catRes.ok) {
+        const json = (await catRes.json()) as { categories: Category[] };
+        setCategories(json.categories);
+      }
+      if (debtsRes.ok) {
+        const json = (await debtsRes.json()) as { debts: Debt[] };
+        setDebts(json.debts);
+      }
+      if (rulesRes.ok) {
+        const json = (await rulesRes.json()) as { savings_rules: SavingsRule[] };
+        setSavingsRules(json.savings_rules);
+      }
+      if (recRes.ok) {
+        const json = (await recRes.json()) as {
+          recurring_payments: RecurringPayment[];
+          marks: RecurringPaymentMark[];
+        };
+        setRecurringPayments(json.recurring_payments);
+        setRecurringMarks(json.marks);
+      }
+      if (allTxs !== null) {
+        setTransactions(allTxs);
+      }
+    } catch {
+      // ignore transient refresh failure
+    }
+  }, []);
+
   useEffect(() => {
     return registerOnMutated(() => {
-      router.refresh();
+      void refreshOverview();
     });
-  }, [registerOnMutated, router]);
+  }, [registerOnMutated, refreshOverview]);
 
   const activeAccounts = useMemo(
     () => accounts.filter((a) => a.is_active && !a.deleted_at),
@@ -190,11 +247,14 @@ export function OverviewClient({
       asOfDate,
       promoWarningDays
     );
+    const creditMode = profile.wrapped_settings?.safeToSpendCreditMode ?? "exclude_credit";
     const safeToSpend = computeSafeToSpend(
       coreAccounts,
       balances,
-      recurringSummary.unpaidActiveRecurringMinor
+      recurringSummary.unpaidActiveRecurringMinor,
+      creditMode
     );
+    const creditSummary = computeCreditCardSummary(coreAccounts, balances, asOfDate);
     const monthFilter = periodMode === "month" ? selectedMonth : null;
     const periodSummary = computePeriodSummary(coreTxs, selectedYear, monthFilter);
     const categoryBreakdown = computeCategoryBreakdown(
@@ -205,28 +265,12 @@ export function OverviewClient({
     );
     const monthlySeries = computeMonthlySeries(coreAccounts, coreTxs, coreDebts, selectedYear);
 
-    const creditAccounts = accounts.filter(
-      (a) => a.type === "credit" && a.is_active && !a.deleted_at
-    );
-    const creditLimitMinor = creditAccounts.reduce(
-      (sum, a) => sum + Math.max(0, a.credit_limit_minor),
-      0
-    );
-    const creditAvailableMinor = creditAccounts.reduce(
-      (sum, a) =>
-        sum + computeCreditCardAvailable(toCoreAccount(a), balances[a.id] ?? a.initial_balance_minor),
-      0
-    );
-    const creditDebtMinor = creditAccounts.reduce(
-      (sum, a) => sum + Math.max(0, -(balances[a.id] ?? a.initial_balance_minor)),
-      0
-    );
-    const hasCreditCards = creditAccounts.length > 0;
-
     return {
       balances,
       netWorth,
       safeToSpend,
+      creditMode,
+      creditSummary,
       unpaidRecurringMinor: recurringSummary.unpaidActiveRecurringMinor,
       recurringAlertCount: recurringSummary.overdueCount + recurringSummary.dueSoonCount,
       recurringOverdueCount: recurringSummary.overdueCount,
@@ -236,10 +280,10 @@ export function OverviewClient({
       periodSummary,
       categoryBreakdown,
       monthlySeries,
-      hasCreditCards,
-      creditLimitMinor,
-      creditAvailableMinor,
-      creditDebtMinor,
+      hasCreditCards: creditSummary.hasCreditCards,
+      creditLimitMinor: creditSummary.totalLimitMinor,
+      creditAvailableMinor: creditSummary.totalAvailableMinor,
+      creditDebtMinor: creditSummary.totalDebtMinor,
     };
   }, [
     accounts,
@@ -249,6 +293,7 @@ export function OverviewClient({
     savingsRules,
     recurringPayments,
     recurringMarks,
+    profile.wrapped_settings?.safeToSpendCreditMode,
     promoWarningDays,
     currentYear,
     currentMonth,
@@ -292,7 +337,7 @@ export function OverviewClient({
   async function persistLayout(nextOrder: DashboardSectionId[]) {
     setSavingLayout(true);
     try {
-      const res = await fetch("/api/v1/me", {
+      const res = await apiFetch("/api/v1/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dashboard_layout: nextOrder }),
@@ -493,8 +538,17 @@ export function OverviewClient({
                           <AccountIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                         </div>
                         <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-[var(--strata-text-primary)]">
-                            {acc.name}
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-semibold text-[var(--strata-text-primary)]">
+                              {acc.name}
+                            </span>
+                            {acc.is_default ? (
+                              <Star
+                                className="h-3.5 w-3.5 shrink-0 fill-current text-[var(--strata-accent-brand)]"
+                                strokeWidth={1.75}
+                                aria-label={t.dashboard.primaryCardBadge}
+                              />
+                            ) : null}
                           </div>
                           <div className="text-xs text-[var(--strata-text-muted)]">
                             {t.onboarding.accountTypes[acc.type]}
@@ -661,6 +715,25 @@ export function OverviewClient({
                   />
                 </Link>
               ) : null}
+              {metrics.creditMode === "deduct_min_payment" &&
+              metrics.creditSummary.totalMinPaymentMinor > 0 ? (
+                <div className="mt-0.5 truncate text-[11px] font-medium text-[var(--strata-text-muted)]">
+                  {t.dashboard.safeToSpendMinPaymentNote}: −
+                  <AmountText
+                    minor={metrics.creditSummary.totalMinPaymentMinor}
+                    currency={profile.base_currency}
+                  />
+                </div>
+              ) : null}
+              {metrics.creditMode === "deduct_full_debt" && metrics.creditDebtMinor > 0 ? (
+                <div className="mt-0.5 truncate text-[11px] font-medium text-[var(--strata-money-expense)]">
+                  {t.dashboard.safeToSpendFullDebtNote}: −
+                  <AmountText
+                    minor={metrics.creditDebtMinor}
+                    currency={profile.base_currency}
+                  />
+                </div>
+              ) : null}
             </div>
 
             <div className="rounded-2xl border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)]/55 px-3.5 py-3 lg:px-5 lg:py-4">
@@ -763,6 +836,63 @@ export function OverviewClient({
                 />
               </div>
             ) : null}
+            {metrics.creditDebtMinor > 0 || metrics.creditSummary.nextDueDate ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--strata-border-subtle)]/70 px-3.5 py-2 text-[11px]">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  {metrics.creditSummary.coverageStatus === "covered_liquid" ? (
+                    <Badge tone="ok">{t.dashboard.creditCoveredLiquid}</Badge>
+                  ) : metrics.creditSummary.coverageStatus === "covered_with_savings" ? (
+                    <Badge tone="warn">{t.dashboard.creditCoveredSavings}</Badge>
+                  ) : metrics.creditSummary.coverageStatus === "shortfall" ? (
+                    <Badge tone="danger">
+                      {t.dashboard.creditShortfall}:{" "}
+                      <AmountText
+                        minor={metrics.creditSummary.shortfallMinor}
+                        currency={profile.base_currency}
+                      />
+                    </Badge>
+                  ) : null}
+                </div>
+                {metrics.creditSummary.nextDueDate ? (
+                  <span
+                    className={cn(
+                      "strata-mono shrink-0 font-medium",
+                      metrics.creditSummary.daysUntilDue !== null &&
+                        metrics.creditSummary.daysUntilDue < 0
+                        ? "text-[var(--strata-radar-expired)]"
+                        : metrics.creditSummary.daysUntilDue !== null &&
+                            metrics.creditSummary.daysUntilDue <= 5
+                          ? "text-[var(--strata-radar-warn)]"
+                          : "text-[var(--strata-text-muted)]"
+                    )}
+                  >
+                    {metrics.creditSummary.daysUntilDue !== null &&
+                    metrics.creditSummary.daysUntilDue < 0
+                      ? t.dashboard.creditOverdue.replace(
+                          "{days}",
+                          String(Math.abs(metrics.creditSummary.daysUntilDue))
+                        )
+                      : metrics.creditSummary.daysUntilDue === 0
+                        ? t.dashboard.creditDueToday
+                        : metrics.creditSummary.daysUntilDue !== null &&
+                            metrics.creditSummary.daysUntilDue <= 7
+                          ? t.dashboard.creditDueSoon.replace(
+                              "{days}",
+                              String(metrics.creditSummary.daysUntilDue)
+                            )
+                          : t.dashboard.creditDueLabel.replace(
+                              "{date}",
+                              new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "en-US", {
+                                day: "numeric",
+                                month: "short",
+                              }).format(
+                                new Date(`${metrics.creditSummary.nextDueDate}T00:00:00`)
+                              )
+                            )}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
           </Link>
         ) : null}
 
@@ -788,10 +918,23 @@ export function OverviewClient({
                     aria-hidden="true"
                   />
                   <span className="truncate font-medium">
-                    {t.dashboard.promoAlertStrip.replace(
-                      "{count}",
-                      String(metrics.promoAlertCount)
-                    )}
+                    {(() => {
+                      const n = metrics.promoAlertCount;
+                      if (locale === "ru") {
+                        const mod10 = n % 10;
+                        const mod100 = n % 100;
+                        const phrase =
+                          mod10 === 1 && mod100 !== 11
+                            ? "ставка требует внимания"
+                            : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+                              ? "ставки требуют внимания"
+                              : "ставок требуют внимания";
+                        return `Промо-радар: ${n} ${phrase}`;
+                      }
+                      return n === 1
+                        ? "Promo Radar: 1 rate needs attention"
+                        : t.dashboard.promoAlertStrip.replace("{count}", String(n));
+                    })()}
                   </span>
                 </span>
                 <ChevronRight
