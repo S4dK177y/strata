@@ -34,6 +34,7 @@ import {
   type RecurringPayment,
   type RecurringPaymentMark,
   type SavingsRule,
+  type StoryFeedItem,
   type Transaction,
 } from "@strata/api-contract";
 import {
@@ -51,6 +52,7 @@ import {
 } from "@strata/finance-core";
 import { CashflowTrendChart } from "@/components/dashboard/cashflow-trend-chart";
 import { CategoryBreakdownCard } from "@/components/dashboard/category-breakdown-card";
+import { StoriesStrip, type WrappedEntryBanner } from "@/components/stories/stories-strip";
 import { usePrivacy } from "@/components/providers/privacy-provider";
 import { useQuickAdd } from "@/components/transactions/quick-add-provider";
 import { AmountText } from "@/components/ui/amount-text";
@@ -85,6 +87,8 @@ interface OverviewClientProps {
   savingsRules: SavingsRule[];
   recurringPayments: RecurringPayment[];
   recurringMarks: RecurringPaymentMark[];
+  initialStories?: StoryFeedItem[];
+  wrappedEntry?: WrappedEntryBanner;
   currentYear: number;
   currentMonth: number;
   asOfDate: string;
@@ -123,6 +127,8 @@ export function OverviewClient({
   savingsRules: initialSavingsRules,
   recurringPayments: initialRecurringPayments,
   recurringMarks: initialRecurringMarks,
+  initialStories = [],
+  wrappedEntry = { active: false, year: 2026, isAdminPreview: false },
   currentYear,
   currentMonth,
   asOfDate,
@@ -141,6 +147,20 @@ export function OverviewClient({
   );
   const [recurringMarks, setRecurringMarks] = useSyncedState<RecurringPaymentMark[]>(
     initialRecurringMarks
+  );
+  const [stories, setStories] = useSyncedState<StoryFeedItem[]>(initialStories);
+
+  const handleStoryViewed = useCallback(
+    (storyId: string) => {
+      setStories((prev) =>
+        prev.map((s) =>
+          s.id === storyId
+            ? { ...s, is_viewed: true, viewed_at: s.viewed_at ?? new Date().toISOString() }
+            : s
+        )
+      );
+    },
+    [setStories]
   );
 
   const [periodMode, setPeriodMode] = useState<"month" | "year">("month");
@@ -658,6 +678,13 @@ export function OverviewClient({
 
   return (
     <div className="space-y-6">
+      {/* Compact Stories & Wrapped Strip */}
+      <StoriesStrip
+        stories={stories}
+        wrappedEntry={wrappedEntry}
+        onStoryViewed={handleStoryViewed}
+      />
+
       {/* Pinned Open Aurora Balance Header (Variant C) */}
       <section
         data-tour="hero-balance"

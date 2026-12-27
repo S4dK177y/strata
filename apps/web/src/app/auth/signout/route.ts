@@ -12,8 +12,16 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || request.headers.get("host");
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const proto = forwardedProto || request.nextUrl.protocol.replace(":", "") || "http";
+  const redirectTarget = host
+    ? new URL("/login", `${proto}://${host}`)
+    : new URL("/login", request.url);
+
   revalidatePath("/", "layout");
-  return NextResponse.redirect(new URL("/login", request.url), {
-    status: 302,
+  return NextResponse.redirect(redirectTarget, {
+    status: 303,
   });
 }

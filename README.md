@@ -96,7 +96,8 @@ npm run test:e2e       # End-to-End тесты Playwright (360px / 768px / 1280p
 - [x] **Stage 1 — Core MVP (PR 1–6.9):** монорепо, SQL + RLS, Hono OpenAPI 3.1 + Delta Sync, Auth + Invite Gate + Онбординг, 11 типов операций + Receipt Quick Add, 2FA TOTP + активные сессии, аналитика обзора, Spotlight Tour, JSON/CSV экспорт, админ-консоль, Expressive Neobank UI полировка.
 - [x] **Stage 2 — Smart Planning & Wealth Engine (PR 7–8):** правила доходности, Промо-радар, регулярные платежи, виртуальные конверты целей (NPER + внутренние переводы) и 2-сторонний реестр долгов (FIFO).
 - [x] **Stage 2.5 — QA Stabilization & Polish (PR 8.5):** порядок счетов и основная карта, идемпотентное автоначисление процентов по вкладам/накопительным, 3-режимный `Safe-to-Spend` + покрытие/даты платежей по кредиткам, автосоздание/подхват долгов из `debt_given`/`debt_borrowed`, системный фикс устаревшего UI-состояния, исследовательское и регрессионное браузерное QA (`360px`/`412px`/`768px`/`1280px`).
-- [ ] **Stage 3 — Stories, Yearly Wrapped & Native Android (PR 9–10):** лента сторис с админ-редактором, сезонный Yearly Wrapped (PR 9) и нативный Android-клиент на базе `@strata/api-contract` и `StrataTokens.kt` с проверкой на Pixel 11 Pro (PR 10).
+- [x] **Stage 3 — Stories & Yearly Wrapped (PR 9):** умный выбор счёта по умолчанию, Supabase Storage `stories-media`, лента сторис и полноэкранный плеер с админ-CMS, сезонный Yearly Wrapped (`/wrapped`) с 9 слайдами, настройками коэффициентов и Canvas PNG share-карточками с необратимым Privacy Blur.
+- [ ] **Stage 3 — Native Android Client Foundation (PR 10):** нативный Android-клиент на базе `@strata/api-contract` и `StrataTokens.kt`, Delta Sync, `android_push` черновики и проверка на Pixel 11 Pro.
 
 Подробный статус разработки ведётся в [`docs/STATUS.md`](./docs/STATUS.md), а история изменений — в [`CHANGELOG.md`](./CHANGELOG.md).
 

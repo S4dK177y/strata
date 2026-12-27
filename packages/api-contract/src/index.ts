@@ -11,4 +11,6 @@ export * from "./profile";
 export * from "./security";
 export * from "./sync";
 export * from "./admin";
+export * from "./stories";
+export * from "./wrapped";
 export * from "./export";

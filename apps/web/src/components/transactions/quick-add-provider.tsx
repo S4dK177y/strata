@@ -64,21 +64,17 @@ export function QuickAddProvider({
   const [open, setOpen] = useState(false);
   const [openSeq, setOpenSeq] = useState(0);
   const [preset, setPreset] = useState<QuickAddPreset | null>(null);
-  const [overrideAccounts, setOverrideAccounts] = useSyncedState<Account[] | null>(null);
-  const [overrideCategories, setOverrideCategories] = useSyncedState<Category[] | null>(null);
-  const [overrideGoals, setOverrideGoals] = useSyncedState<Goal[] | null>(null);
-  const [overrideDebts, setOverrideDebts] = useSyncedState<Debt[] | null>(null);
+  const [accounts, setAccounts] = useSyncedState<Account[]>(initialAccounts ?? []);
+  const [categories, setCategories] = useSyncedState<Category[]>(initialCategories ?? []);
+  const [goals, setGoals] = useSyncedState<Goal[]>(initialGoals);
+  const [debts, setDebts] = useSyncedState<Debt[]>(initialDebts);
+  const [hasLoadedRemote, setHasLoadedRemote] = useState(false);
   const listenersRef = useRef(new Set<() => void>());
   const autoAccrualCheckedRef = useRef(false);
 
-  const accounts = overrideAccounts ?? initialAccounts ?? [];
-  const categories = overrideCategories ?? initialCategories ?? [];
-  const goals = overrideGoals ?? initialGoals;
-  const debts = overrideDebts ?? initialDebts;
   const isHydrated =
-    overrideAccounts !== null ||
+    hasLoadedRemote ||
     initialAccounts !== undefined ||
-    overrideCategories !== null ||
     initialCategories !== undefined;
 
   const fetchReferenceData = useCallback(async () => {
@@ -91,24 +87,25 @@ export function QuickAddProvider({
       ]);
       if (accRes.ok) {
         const accJson = (await accRes.json()) as { accounts: Account[] };
-        setOverrideAccounts(accJson.accounts);
+        setAccounts(accJson.accounts);
       }
       if (catRes.ok) {
         const catJson = (await catRes.json()) as { categories: Category[] };
-        setOverrideCategories(catJson.categories);
+        setCategories(catJson.categories);
       }
       if (goalsRes.ok) {
         const goalsJson = (await goalsRes.json()) as { goals: Goal[] };
-        setOverrideGoals(goalsJson.goals);
+        setGoals(goalsJson.goals);
       }
       if (debtsRes.ok) {
         const debtsJson = (await debtsRes.json()) as { debts: Debt[] };
-        setOverrideDebts(debtsJson.debts);
+        setDebts(debtsJson.debts);
       }
+      setHasLoadedRemote(true);
     } catch {
       // Non-fatal; user still sees current reference state
     }
-  }, []);
+  }, [setAccounts, setCategories, setGoals, setDebts]);
 
   const openQuickAdd = useCallback(
     (nextPreset?: QuickAddPreset) => {
@@ -140,12 +137,12 @@ export function QuickAddProvider({
       goals?: Goal[];
       debts?: Debt[];
     }) => {
-      if (data.accounts !== undefined) setOverrideAccounts(data.accounts);
-      if (data.categories !== undefined) setOverrideCategories(data.categories);
-      if (data.goals !== undefined) setOverrideGoals(data.goals);
-      if (data.debts !== undefined) setOverrideDebts(data.debts);
+      if (data.accounts !== undefined) setAccounts(data.accounts);
+      if (data.categories !== undefined) setCategories(data.categories);
+      if (data.goals !== undefined) setGoals(data.goals);
+      if (data.debts !== undefined) setDebts(data.debts);
     },
-    []
+    [setAccounts, setCategories, setGoals, setDebts]
   );
 
   const notifyMutated = useCallback(() => {

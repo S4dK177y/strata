@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { SettingsClient } from "@/components/settings/settings-client";
 import { getServerSessionGate } from "@/lib/auth/session-gate";
+import {
+  evaluateFeatureFlag,
+  resolveWrappedDefaultYear,
+} from "@/lib/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +26,24 @@ export default async function SettingsPage({
   }
 
   const params = await searchParams;
+  const { data: wrappedFlag } = await gate.supabase
+    .from("feature_flags")
+    .select("key, enabled, starts_at, ends_at, admin_preview, config")
+    .eq("key", "wrapped_2026")
+    .maybeSingle();
+
+  const normalizedFlag = wrappedFlag
+    ? {
+        ...wrappedFlag,
+        config:
+          wrappedFlag.config &&
+          typeof wrappedFlag.config === "object" &&
+          !Array.isArray(wrappedFlag.config)
+            ? (wrappedFlag.config as Record<string, unknown>)
+            : {},
+      }
+    : null;
+  const wrappedEval = evaluateFeatureFlag(normalizedFlag, gate.profile.role === "admin");
 
   return (
     <div className="strata-page-enter">
@@ -31,6 +53,8 @@ export default async function SettingsPage({
         initialMfaEnabled={gate.mfaEnabled}
         initialAal={gate.aal}
         emailUpdated={params.email_updated === "1"}
+        wrappedActive={wrappedEval.active}
+        wrappedYear={resolveWrappedDefaultYear(normalizedFlag)}
       />
     </div>
   );

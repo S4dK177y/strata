@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+## [0.9.0] — PR 9: Stories Engine, Yearly Wrapped & Smart Default Account
+### Added
+- **Умный выбор счёта по умолчанию (Quick Add и формы планов):** единый хелпер `account-selection.ts` (приоритет: `is_default` → `debit` → `cash` → `credit`/`savings`/`deposit` по `sort_order ASC, created_at ASC`), мгновенная синхронизация `QuickAddProvider` / `CapitalClient` без перезагрузки страницы, строгая сортировка селекторов и иконка/бейдж основной карты (`Star`) в `QuickAddDialog`, `DebtFormDialog` и `RecurringPaymentFormDialog`.
+- **Supabase Storage (`stories-media`):** strictly additive миграция `20261227000002_pr9_stories_storage.sql` с публичным бакетом `stories-media` (`5 МБ`, `jpeg/png/webp/avif`) и RLS-политиками записи строго для администраторов (с проверкой активной сессии и MFA).
+- **Stories Engine (API, лента и админ-редактор):** OpenAPI 3.1 контракты (`stories.ts`), роуты `GET /api/v1/stories`, `POST /api/v1/stories/{id}/view` и `/api/v1/admin/stories*` (включая загрузку изображений с проверкой magic-bytes и нулевой доступ админа к `story_views`). На `/` добавлена компактная лента сторис с градиентным кольцом непросмотренных и полноэкранным плеером (`StoryPlayerModal`: прогресс-бары, пауза, тапы/свайпы/клавиатура, безопасные CTA, `keepalive`-отметка просмотра). В `/admin` добавлен редактор сторис/слайдов и планировщик окон показа `starts_at`/`ends_at` для Feature Flags.
+- **Сезонный Yearly Wrapped (`/wrapped`):** эндпоинт `GET /api/v1/wrapped?year=YYYY` на базе `computeYearlyWrapped()` из `@strata/finance-core` с флагом `wrapped_2026` и `admin_preview`, 9 интерактивных слайдов, выбор доступных лет, редактирование коэффициентов (кофе/шаурма/подписка/рабочие часы) прямо из `/wrapped` и в `/settings`, а также клиентская генерация `1080×1920` PNG share-карточки через HTML5 Canvas с необратимым пиксельным **Privacy Blur** и Web Share API / скачиванием.
+- **Скелетоны, i18n и тесты:** обновлены RU/EN словари и `loading.tsx` скелетоны (`/`, `/admin`, `/settings`, `/wrapped`), добавлены юнит-тесты (`account-selection`, `feature-flags`, `pr9-contract`, `pr9-api`) и E2E-набор `apps/web/e2e/pr9-stories-wrapped.spec.ts`.
+
+### Fixed
+- **P1 (QA):** устранён блок выхода из аккаунта по CSP `form-action 'self'` на `POST /auth/signout` (редирект `303` теперь строится с фактическим `host`/`x-forwarded-host` и `proto` запроса).
+- **P2/P3 (QA):** сохранение коэффициентов Wrapped больше не сбрасывает пользователя обратно на 1-й слайд (обновление данных происходит на текущем слайде); добавлен `keepalive: true` на `POST /api/v1/stories/{id}/view` и корректная обработка Hono `HTTPException` (`4xx` вместо `500`); исправлен перенос длинных заголовков слайдов в `/admin` на `412px`, перенос иконки удаления сторис на `1280px`, обрезание подзаголовка в `/wrapped` на мобильных и контраст невыбранных кнопок темы/акцента в светлой теме.
+
+---
+
 ## [0.8.5] — PR 8.5: Real-World QA Audit, Bug-Fix & UX Polish
 ### Added
 - **Порядок счетов и основная карта:** additive-миграция `20261227000001_pr85_accounts_savings_credit.sql` (`accounts.is_default` с частичным уникальным индексом `uq_accounts_user_default_active`, `credit_payment_due_day`, `credit_grace_end_date`, `credit_min_payment_minor`), эндпоинт `POST /api/v1/accounts/reorder`, режим сортировки (стрелки + drag-and-drop) и выбор основной карты на `/capital`, бейдж/звезда на `/` и автовыбор основной карты в `QuickAddDialog`, `DebtFormDialog` и `RecurringPaymentFormDialog`.

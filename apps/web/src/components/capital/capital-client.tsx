@@ -410,6 +410,12 @@ export function CapitalClient({
         toast.error(t.errors.generic);
         return;
       }
+      const nextAccounts = accounts.map((a) => ({
+        ...a,
+        is_default: a.id === acc.id ? nextDefault : nextDefault ? false : a.is_default,
+      }));
+      setAccounts(nextAccounts);
+      setReferenceData({ accounts: nextAccounts });
       toast.success(t.capital.primaryUpdatedToast);
       notifyMutated();
       await refreshData();
@@ -477,6 +483,17 @@ export function CapitalClient({
         toast.error(t.errors.generic);
         return;
       }
+      const nextAccounts = accounts.map((a) =>
+        a.id === acc.id
+          ? {
+              ...a,
+              is_active: !acc.is_active,
+              is_default: acc.is_active ? false : a.is_default,
+            }
+          : a
+      );
+      setAccounts(nextAccounts);
+      setReferenceData({ accounts: nextAccounts });
       toast.success(
         acc.is_active ? t.capital.accountArchivedToast : t.capital.accountRestoredToast
       );
@@ -498,6 +515,10 @@ export function CapitalClient({
         toast.error(t.errors.generic);
         return;
       }
+      const deletedId = deletingAccount.id;
+      const nextAccounts = accounts.filter((a) => a.id !== deletedId);
+      setAccounts(nextAccounts);
+      setReferenceData({ accounts: nextAccounts });
       toast.success(t.capital.accountDeletedToast);
       setDeletingAccount(null);
       notifyMutated();

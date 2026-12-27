@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { pickDefaultAccountId, sortAccountsForSelector } from "@/lib/account-selection";
 import { apiFetch } from "@/lib/client-fetch";
 import { useI18n } from "@/lib/i18n/client";
 import { cn, minorToEditableInput, parseAmountInputToMinor } from "@/lib/utils";
@@ -54,7 +55,7 @@ function DebtFormBody({
   const isEditing = Boolean(debt);
 
   const activeAccounts = useMemo(
-    () => accounts.filter((a) => !a.deleted_at && a.is_active),
+    () => sortAccountsForSelector(accounts.filter((a) => !a.deleted_at && a.is_active)),
     [accounts]
   );
 
@@ -72,8 +73,8 @@ function DebtFormBody({
   );
   const [comment, setComment] = useState(debt?.comment ?? "");
   const [createLinkedTx, setCreateLinkedTx] = useState(false);
-  const [linkedAccountId, setLinkedAccountId] = useState(
-    activeAccounts.find((a) => a.is_default)?.id ?? activeAccounts[0]?.id ?? ""
+  const [linkedAccountId, setLinkedAccountId] = useState(() =>
+    pickDefaultAccountId(activeAccounts)
   );
 
   const counterpartyRef = useRef<HTMLInputElement>(null);
@@ -308,7 +309,9 @@ function DebtFormBody({
                 <SelectContent>
                   {activeAccounts.map((acc) => (
                     <SelectItem key={acc.id} value={acc.id}>
-                      {acc.name} ({acc.currency})
+                      {acc.is_default
+                        ? `${acc.name} (${acc.currency}) · ${t.capital.primaryBadge}`
+                        : `${acc.name} (${acc.currency})`}
                     </SelectItem>
                   ))}
                 </SelectContent>

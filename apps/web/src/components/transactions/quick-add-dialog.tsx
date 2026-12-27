@@ -11,6 +11,7 @@ import {
   Handshake,
   Pencil,
   Repeat,
+  Star,
   Tag,
   Target,
   Trash2,
@@ -41,6 +42,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { pickDefaultAccountId, sortAccountsForSelector } from "@/lib/account-selection";
 import {
   EXTENDED_TRANSACTION_TYPES,
   getCategoryIcon,
@@ -128,7 +130,7 @@ function QuickAddFormBody({
   const isEditing = Boolean(editingTx);
 
   const activeAccounts = useMemo(
-    () => accounts.filter((a) => !a.deleted_at && a.is_active),
+    () => sortAccountsForSelector(accounts.filter((a) => !a.deleted_at && a.is_active)),
     [accounts]
   );
 
@@ -147,7 +149,7 @@ function QuickAddFormBody({
         }
       }
     }
-    return Array.from(map.values());
+    return sortAccountsForSelector(Array.from(map.values()));
   }, [activeAccounts, accounts, editingTx]);
 
   const activeCategories = useMemo(
@@ -161,7 +163,7 @@ function QuickAddFormBody({
   const activeDebts = useMemo(() => debts.filter((d) => !d.deleted_at), [debts]);
 
   const defaultAccountId = useMemo(
-    () => activeAccounts.find((a) => a.is_default)?.id ?? activeAccounts[0]?.id ?? "",
+    () => pickDefaultAccountId(activeAccounts),
     [activeAccounts]
   );
 
@@ -790,7 +792,23 @@ function QuickAddFormBody({
                     ) : null}
                     {selectableAccounts.map((acc) => (
                       <SelectItem key={acc.id} value={acc.id}>
-                        {acc.name} ({acc.currency})
+                        <span className="inline-flex items-center gap-1.5">
+                          {acc.is_default ? (
+                            <Star
+                              className="h-3 w-3 shrink-0 fill-current text-[var(--strata-accent-brand)]"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          <span className="truncate">
+                            {acc.name} ({acc.currency})
+                          </span>
+                          {acc.is_default ? (
+                            <span className="shrink-0 rounded-full bg-[var(--strata-accent-brand)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--strata-accent-brand)]">
+                              {t.capital.primaryBadge}
+                            </span>
+                          ) : null}
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -829,7 +847,23 @@ function QuickAddFormBody({
                     ) : null}
                     {selectableAccounts.map((acc) => (
                       <SelectItem key={acc.id} value={acc.id}>
-                        {acc.name} ({acc.currency})
+                        <span className="inline-flex items-center gap-1.5">
+                          {acc.is_default ? (
+                            <Star
+                              className="h-3 w-3 shrink-0 fill-current text-[var(--strata-accent-brand)]"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          <span className="truncate">
+                            {acc.name} ({acc.currency})
+                          </span>
+                          {acc.is_default ? (
+                            <span className="shrink-0 rounded-full bg-[var(--strata-accent-brand)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--strata-accent-brand)]">
+                              {t.capital.primaryBadge}
+                            </span>
+                          ) : null}
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -856,7 +890,23 @@ function QuickAddFormBody({
                     <SelectItem value="__none__">{t.transactions.noAccountOption}</SelectItem>
                     {selectableAccounts.map((acc) => (
                       <SelectItem key={acc.id} value={acc.id}>
-                        {acc.name} ({acc.currency})
+                        <span className="inline-flex items-center gap-1.5">
+                          {acc.is_default ? (
+                            <Star
+                              className="h-3 w-3 shrink-0 fill-current text-[var(--strata-accent-brand)]"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          <span className="truncate">
+                            {acc.name} ({acc.currency})
+                          </span>
+                          {acc.is_default ? (
+                            <span className="shrink-0 rounded-full bg-[var(--strata-accent-brand)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--strata-accent-brand)]">
+                              {t.capital.primaryBadge}
+                            </span>
+                          ) : null}
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>

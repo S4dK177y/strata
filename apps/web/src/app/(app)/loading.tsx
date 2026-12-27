@@ -1,6 +1,19 @@
 export default function OverviewLoading() {
   return (
     <div className="space-y-6" aria-busy="true" aria-live="polite">
+      {/* Stories & Wrapped Strip Skeleton */}
+      <div className="flex items-center gap-2.5 overflow-hidden pb-1">
+        <div className="strata-skeleton h-[84px] w-[132px] shrink-0 rounded-2xl border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)] sm:w-[152px]" />
+        <div className="flex w-[84px] shrink-0 flex-col items-center gap-1.5 sm:w-[92px]">
+          <div className="strata-skeleton h-16 w-16 rounded-full bg-[var(--strata-bg-surface)]" />
+          <div className="strata-skeleton h-3 w-14 rounded-full bg-[var(--strata-bg-surface)]" />
+        </div>
+        <div className="flex w-[84px] shrink-0 flex-col items-center gap-1.5 sm:w-[92px]">
+          <div className="strata-skeleton h-16 w-16 rounded-full bg-[var(--strata-bg-surface)]" />
+          <div className="strata-skeleton h-3 w-12 rounded-full bg-[var(--strata-bg-surface)]" />
+        </div>
+      </div>
+
       {/* Aurora Hero Metric Board Skeleton (Variant C) */}
       <div className="rounded-[28px] border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)] p-4 sm:p-6 lg:p-7">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">

@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Compass, Palette, Shield, User } from "lucide-react";
+import { ArrowRight, Award, Compass, Palette, Shield, User } from "lucide-react";
 import { toast } from "sonner";
 import type {
   AalLevel,
@@ -42,12 +42,16 @@ export function SettingsClient({
   initialMfaEnabled = false,
   initialAal = "aal1",
   emailUpdated = false,
+  wrappedActive = false,
+  wrappedYear = 2026,
 }: {
   profile: Profile;
   email: string | null;
   initialMfaEnabled?: boolean;
   initialAal?: AalLevel;
   emailUpdated?: boolean;
+  wrappedActive?: boolean;
+  wrappedYear?: number;
 }) {
   const router = useRouter();
   const { locale, setLocale, t } = useI18n();
@@ -61,6 +65,19 @@ export function SettingsClient({
   const [creditMode, setCreditMode] = useState<SafeToSpendCreditMode>(
     profile.wrapped_settings?.safeToSpendCreditMode ?? "exclude_credit"
   );
+  const [coffeePriceInput, setCoffeePriceInput] = useState(
+    String(Math.round((profile.wrapped_settings?.coffeePriceMinor ?? 30000) / 100))
+  );
+  const [shawarmaPriceInput, setShawarmaPriceInput] = useState(
+    String(Math.round((profile.wrapped_settings?.shawarmaPriceMinor ?? 35000) / 100))
+  );
+  const [subscriptionInput, setSubscriptionInput] = useState(
+    String(Math.round((profile.wrapped_settings?.subscriptionAvgMinor ?? 39900) / 100))
+  );
+  const [workHoursInput, setWorkHoursInput] = useState(
+    String(profile.wrapped_settings?.workHoursPerMonth ?? 168)
+  );
+  const [savingWrapped, setSavingWrapped] = useState(false);
   const [mfaEnabled, setMfaEnabled] = useState(initialMfaEnabled);
   const [changeEmailOpen, setChangeEmailOpen] = useState(false);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
@@ -302,6 +319,125 @@ export function SettingsClient({
       </form>
 
       <DataExportCard />
+
+      <Card className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center gap-2 text-base font-bold text-[var(--strata-text-primary)]">
+              <Award
+                className="h-4 w-4 shrink-0 text-[var(--strata-text-muted)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              {t.wrapped.settings.title}
+            </div>
+            <CardDescription>{t.wrapped.settings.subtitle}</CardDescription>
+          </div>
+          {wrappedActive ? (
+            <Button asChild variant="secondary" className="w-full shrink-0 sm:w-auto">
+              <Link href={`/wrapped?year=${wrappedYear}`}>
+                {t.wrapped.entryTitle}
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-1">
+            <Label htmlFor="settings-w-coffee">
+              {t.wrapped.settings.coffeeLabel} ({baseCurrency})
+            </Label>
+            <Input
+              id="settings-w-coffee"
+              type="number"
+              min={1}
+              step="any"
+              value={coffeePriceInput}
+              onChange={(e) => setCoffeePriceInput(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="settings-w-shawarma">
+              {t.wrapped.settings.shawarmaLabel} ({baseCurrency})
+            </Label>
+            <Input
+              id="settings-w-shawarma"
+              type="number"
+              min={1}
+              step="any"
+              value={shawarmaPriceInput}
+              onChange={(e) => setShawarmaPriceInput(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="settings-w-sub">
+              {t.wrapped.settings.subscriptionLabel} ({baseCurrency})
+            </Label>
+            <Input
+              id="settings-w-sub"
+              type="number"
+              min={1}
+              step="any"
+              value={subscriptionInput}
+              onChange={(e) => setSubscriptionInput(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="settings-w-hours">{t.wrapped.settings.workHoursLabel}</Label>
+            <Input
+              id="settings-w-hours"
+              type="number"
+              min={1}
+              max={744}
+              value={workHoursInput}
+              onChange={(e) => setWorkHoursInput(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={savingWrapped}
+          className="w-full sm:w-auto"
+          onClick={async () => {
+            const c = Number.parseFloat(coffeePriceInput.replace(",", "."));
+            const s = Number.parseFloat(shawarmaPriceInput.replace(",", "."));
+            const subVal = Number.parseFloat(subscriptionInput.replace(",", "."));
+            const h = Number.parseInt(workHoursInput, 10);
+            if (!Number.isFinite(c) || c <= 0 || !Number.isFinite(s) || s <= 0 || !Number.isFinite(subVal) || subVal <= 0 || !Number.isInteger(h) || h <= 0) {
+              toast.error(t.wrapped.settings.invalidError);
+              return;
+            }
+            setSavingWrapped(true);
+            try {
+              const res = await apiFetch("/api/v1/me", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  wrapped_settings: {
+                    coffeePriceMinor: Math.round(c * 100),
+                    shawarmaPriceMinor: Math.round(s * 100),
+                    subscriptionAvgMinor: Math.round(subVal * 100),
+                    workHoursPerMonth: h,
+                  },
+                }),
+              });
+              if (!res.ok) {
+                toast.error(t.errors.generic);
+                return;
+              }
+              toast.success(t.wrapped.settings.savedToast);
+              router.refresh();
+            } finally {
+              setSavingWrapped(false);
+            }
+          }}
+        >
+          {savingWrapped ? t.common.saving : t.wrapped.settings.saveButton}
+        </Button>
+      </Card>
 
       <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 flex-1 space-y-1">

@@ -3,6 +3,7 @@ import { createPublicSupabaseClient, resolveRequestAuth } from "@/lib/supabase/s
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service";
 import { createAccountsRouter } from "./routes/accounts";
 import { createAdminRouter } from "./routes/admin";
+import { createAdminStoriesRouter } from "./routes/admin-stories";
 import { createCategoriesRouter } from "./routes/categories";
 import { createDebtsRouter } from "./routes/debts";
 import { createExportRouter } from "./routes/export";
@@ -15,8 +16,10 @@ import { createOnboardingRouter } from "./routes/onboarding";
 import { createRecurringPaymentsRouter } from "./routes/recurring-payments";
 import { createSavingsRulesRouter } from "./routes/savings-rules";
 import { createSecurityRouter } from "./routes/security";
+import { createStoriesRouter } from "./routes/stories";
 import { createSyncRouter } from "./routes/sync";
 import { createTransactionsRouter } from "./routes/transactions";
+import { createWrappedRouter } from "./routes/wrapped";
 import type { ApiDependencies, ApiEnv } from "./types";
 
 const defaultDeps: ApiDependencies = {
@@ -62,7 +65,17 @@ export function createApiApp(deps: ApiDependencies = defaultDeps) {
   });
 
   app.onError((err, c) => {
-    console.error("[strata-api] unhandled error:", err);
+    const maybeStatus = (err as { status?: number }).status;
+    if (typeof maybeStatus === "number" && maybeStatus >= 400 && maybeStatus < 500) {
+      return c.json(
+        {
+          error: "BAD_REQUEST",
+          message: err.message || "Invalid request",
+        },
+        maybeStatus as 400 | 401 | 403 | 404 | 409 | 422
+      );
+    }
+    console.error(`[strata-api] unhandled error on ${c.req.method} ${c.req.path}:`, err);
     return c.json(
       {
         error: "INTERNAL_ERROR",
@@ -97,7 +110,10 @@ export function createApiApp(deps: ApiDependencies = defaultDeps) {
   app.route("/", createDebtsRouter(deps));
   app.route("/", createSyncRouter(deps));
   app.route("/", createExportRouter(deps));
+  app.route("/", createStoriesRouter(deps));
+  app.route("/", createWrappedRouter(deps));
   app.route("/", createAdminRouter(deps));
+  app.route("/", createAdminStoriesRouter(deps));
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",

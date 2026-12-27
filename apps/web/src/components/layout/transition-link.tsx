@@ -8,8 +8,9 @@ const ROUTE_ORDER: Array<{ prefix: string; index: number }> = [
   { prefix: "/operations", index: 1 },
   { prefix: "/capital", index: 2 },
   { prefix: "/plans", index: 3 },
-  { prefix: "/settings", index: 4 },
-  { prefix: "/admin", index: 5 },
+  { prefix: "/wrapped", index: 4 },
+  { prefix: "/settings", index: 5 },
+  { prefix: "/admin", index: 6 },
 ];
 
 function getRouteIndex(path: string): number {

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import {
   Activity,
+  CalendarClock,
   Copy,
   Flag,
   KeyRound,
@@ -12,6 +13,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { AdminTelemetry, FeatureFlag, InviteCode } from "@strata/api-contract";
+import {
+  AdminStoriesSection,
+  type AdminStoryItem,
+} from "@/components/admin/admin-stories-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +30,7 @@ interface AdminClientProps {
   initialTelemetry: AdminTelemetry | null;
   initialInvites: InviteCode[];
   initialFlags: FeatureFlag[];
+  initialStories: AdminStoryItem[];
   initialNowMs: number;
 }
 
@@ -32,6 +38,7 @@ export function AdminClient({
   initialTelemetry,
   initialInvites,
   initialFlags,
+  initialStories,
   initialNowMs,
 }: AdminClientProps) {
   const { locale, t } = useI18n();
@@ -53,6 +60,38 @@ export function AdminClient({
   const [inviteToDelete, setInviteToDelete] = useState<InviteCode | null>(null);
   const [busyFlagKey, setBusyFlagKey] = useState<string | null>(null);
   const [confirmDisableInviteOnly, setConfirmDisableInviteOnly] = useState(false);
+  const [editingFlagScheduleKey, setEditingFlagScheduleKey] = useState<string | null>(null);
+  const [flagStartsInput, setFlagStartsInput] = useState("");
+  const [flagEndsInput, setFlagEndsInput] = useState("");
+
+  function isoToLocalInput(iso: string | null): string {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function openFlagSchedule(flag: FeatureFlag) {
+    if (editingFlagScheduleKey === flag.key) {
+      setEditingFlagScheduleKey(null);
+      return;
+    }
+    setEditingFlagScheduleKey(flag.key);
+    setFlagStartsInput(isoToLocalInput(flag.starts_at));
+    setFlagEndsInput(isoToLocalInput(flag.ends_at));
+  }
+
+  async function saveFlagSchedule(flag: FeatureFlag) {
+    const nextStarts = flagStartsInput.trim() ? new Date(flagStartsInput).toISOString() : null;
+    const nextEnds = flagEndsInput.trim() ? new Date(flagEndsInput).toISOString() : null;
+    if (nextStarts && nextEnds && Date.parse(nextStarts) > Date.parse(nextEnds)) {
+      toast.error(t.admin.stories.invalidSchedule);
+      return;
+    }
+    await updateFlag(flag.key, { starts_at: nextStarts, ends_at: nextEnds });
+    setEditingFlagScheduleKey(null);
+  }
 
   async function refreshTelemetry() {
     setRefreshingTelemetry(true);
@@ -190,7 +229,12 @@ export function AdminClient({
 
   async function updateFlag(
     key: string,
-    patch: { enabled?: boolean; admin_preview?: boolean }
+    patch: {
+      enabled?: boolean;
+      admin_preview?: boolean;
+      starts_at?: string | null;
+      ends_at?: string | null;
+    }
   ) {
     setBusyFlagKey(key);
     try {
@@ -485,9 +529,68 @@ export function AdminClient({
                       {flagDesc}
                     </p>
                   ) : null}
+                  {editingFlagScheduleKey === flag.key ? (
+                    <div className="mt-2 grid grid-cols-1 gap-2 rounded-2xl border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-elevated)] p-3 sm:grid-cols-3 sm:items-end">
+                      <div className="space-y-1">
+                        <Label className="text-[11px]">{t.admin.stories.startsLabel}</Label>
+                        <Input
+                          type="datetime-local"
+                          value={flagStartsInput}
+                          onChange={(e) => setFlagStartsInput(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[11px]">{t.admin.stories.endsLabel}</Label>
+                        <Input
+                          type="datetime-local"
+                          value={flagEndsInput}
+                          onChange={(e) => setFlagEndsInput(e.target.value)}
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void saveFlagSchedule(flag)}
+                          className="flex-1"
+                        >
+                          {t.common.save}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setEditingFlagScheduleKey(null)}
+                        >
+                          {t.common.cancel}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : flag.starts_at || flag.ends_at ? (
+                    <div className="flex flex-wrap gap-2 text-[11px] text-[var(--strata-text-muted)]">
+                      {flag.starts_at ? (
+                        <span>{t.admin.stories.startsLabel}: {isoToLocalInput(flag.starts_at).replace("T", " ")}</span>
+                      ) : null}
+                      {flag.ends_at ? (
+                        <span>{t.admin.stories.endsLabel}: {isoToLocalInput(flag.ends_at).replace("T", " ")}</span>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
 
-                <div className="grid w-full grid-cols-2 gap-2.5 rounded-2xl bg-[var(--strata-bg-elevated)] p-3 sm:flex sm:w-auto sm:shrink-0 sm:items-center sm:gap-4 sm:bg-transparent sm:p-0">
+                <div className="grid w-full grid-cols-2 gap-2.5 rounded-2xl bg-[var(--strata-bg-elevated)] p-3 sm:flex sm:w-auto sm:shrink-0 sm:items-center sm:gap-3 sm:bg-transparent sm:p-0">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t.admin.flags.scheduleAria}
+                    title={t.admin.flags.scheduleAria}
+                    onClick={() => openFlagSchedule(flag)}
+                    className="col-span-2 h-8 w-full rounded-xl sm:col-span-1 sm:w-8"
+                  >
+                    <CalendarClock className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  </Button>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-[var(--strata-text-muted)]">
                       {t.admin.flags.previewLabel}
@@ -518,6 +621,9 @@ export function AdminClient({
           })}
         </div>
       </Card>
+
+      {/* Stories & Slides CMS */}
+      <AdminStoriesSection initialStories={initialStories} />
 
       {/* Create Invite Dialog */}
       <ModalDialog

@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { pickDefaultAccountId, sortAccountsForSelector } from "@/lib/account-selection";
 import { apiFetch } from "@/lib/client-fetch";
 import { useI18n } from "@/lib/i18n/client";
 import { minorToEditableInput } from "@/lib/utils";
@@ -67,7 +68,7 @@ function RecurringPaymentFormBody({
   const isEditing = Boolean(payment);
 
   const activeAccounts = useMemo(
-    () => accounts.filter((a) => !a.deleted_at && a.is_active),
+    () => sortAccountsForSelector(accounts.filter((a) => !a.deleted_at && a.is_active)),
     [accounts]
   );
   const expenseCategories = useMemo(
@@ -86,10 +87,7 @@ function RecurringPaymentFormBody({
     payment ? String(payment.day_of_month) : "15"
   );
   const [accountId, setAccountId] = useState(
-    payment?.account_id ??
-      activeAccounts.find((a) => a.is_default)?.id ??
-      activeAccounts[0]?.id ??
-      NONE_VALUE
+    () => payment?.account_id ?? (pickDefaultAccountId(activeAccounts) || NONE_VALUE)
   );
   const [categoryId, setCategoryId] = useState(payment?.category_id ?? NONE_VALUE);
   const [matchKeyword, setMatchKeyword] = useState(payment?.match_keyword ?? "");
@@ -237,7 +235,9 @@ function RecurringPaymentFormBody({
               <SelectItem value={NONE_VALUE}>{t.plans.recurring.form.noAccount}</SelectItem>
               {activeAccounts.map((acc) => (
                 <SelectItem key={acc.id} value={acc.id}>
-                  {acc.name}
+                  {acc.is_default
+                    ? `${acc.name} · ${t.capital.primaryBadge}`
+                    : acc.name}
                 </SelectItem>
               ))}
             </SelectContent>
