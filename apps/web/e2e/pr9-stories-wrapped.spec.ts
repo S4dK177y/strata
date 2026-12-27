@@ -308,8 +308,23 @@ test.describe("PR 9 — Quick Add default account, Stories Engine & Yearly Wrapp
         errors.pop();
       }
 
+      // Read live wrapped_2026 flag state without modifying it
+      const { data: wrappedFlag } = await admin
+        .from("feature_flags")
+        .select("enabled, starts_at, ends_at, admin_preview")
+        .eq("key", "wrapped_2026")
+        .maybeSingle();
+      const nowMs = Date.now();
+      const wrappedLiveForUsers = Boolean(
+        wrappedFlag?.enabled &&
+          (!wrappedFlag.starts_at || Date.parse(wrappedFlag.starts_at) <= nowMs) &&
+          (!wrappedFlag.ends_at || Date.parse(wrappedFlag.ends_at) >= nowMs)
+      );
+
       expect((await userPage.request.get("/api/v1/admin/stories")).status()).toBe(403);
-      expect((await userPage.request.get("/api/v1/wrapped")).status()).toBe(403);
+      expect((await userPage.request.get("/api/v1/wrapped")).status()).toBe(
+        wrappedLiveForUsers ? 200 : 403
+      );
       expect(
         (await userPage.request.post(`/api/v1/stories/${createdStory.story.id}/view`)).status()
       ).toBe(404);
@@ -319,34 +334,77 @@ test.describe("PR 9 — Quick Add default account, Stories Engine & Yearly Wrapp
       await expect(userPage.getByText("E2E Истёкшая")).toHaveCount(0);
       await expect(userPage.getByText("E2E Пустая")).toHaveCount(0);
 
-      // Unavailable /wrapped page renders cleanly for regular user
+      // /wrapped respects live wrapped_2026 flag for regular users
       await userPage.goto("/wrapped");
-      await expect(
-        userPage.getByText(/Итоги года пока закрыты|Yearly Wrapped is closed/i)
-      ).toBeVisible();
+      if (wrappedLiveForUsers) {
+        await expect(
+          userPage.getByRole("dialog", { name: /Итоги 2026|Wrapped 2026/i })
+        ).toBeVisible();
+        await expect(userPage.getByText("Preview")).toHaveCount(0);
+      } else {
+        await expect(
+          userPage.getByText(/Итоги года пока закрыты|Yearly Wrapped is closed/i)
+        ).toBeVisible();
+      }
 
-      // 4) Admin verifies /wrapped preview, live settings recompute, Privacy Blur & PNG export
+      // 4) Admin verifies fullscreen Stories-style /wrapped preview, pause/play, year dropdown, keyboard nav, live settings recompute, Privacy Blur & PNG export
       await adminPage.goto("/wrapped?year=2026");
-      await expect(adminPage.getByText(/Итоги 2026|Wrapped 2026/i)).toBeVisible();
-      await expect(adminPage.getByText("Preview")).toBeVisible();
+      const wrappedDialog = adminPage.getByRole("dialog", { name: /Итоги 2026|Wrapped 2026/i });
+      await expect(wrappedDialog).toBeVisible();
+      if (!wrappedLiveForUsers) {
+        await expect(wrappedDialog.getByText("Preview")).toBeVisible();
+      }
+
+      // Pause auto-advance so slide assertions are deterministic
+      const pauseBtn = wrappedDialog.getByRole("button", { name: /^Пауза$|^Pause$/i });
+      await pauseBtn.click();
+      await expect(wrappedDialog.getByRole("button", { name: /^Продолжить$|^Play$/i })).toBeVisible();
+
+      // Year dropdown must render visibly ABOVE the z-[110] fullscreen overlay,
+      // and pressing Escape must close ONLY the dropdown (not Wrapped itself).
+      const yearCombo = wrappedDialog.getByRole("combobox");
+      await yearCombo.click();
+      await expect(adminPage.getByRole("option", { name: "2026" })).toBeVisible();
+      await adminPage.keyboard.press("Escape");
+      await expect(adminPage.getByRole("option", { name: "2026" })).toHaveCount(0);
+      await expect(wrappedDialog).toBeVisible();
+
+      // Keyboard navigation (ArrowRight -> Slide 2, ArrowLeft -> Slide 1)
+      await adminPage.keyboard.press("ArrowRight");
+      await expect(wrappedDialog.getByRole("tab", { name: "2 / 9" })).toHaveAttribute(
+        "aria-selected",
+        "true"
+      );
+      await adminPage.keyboard.press("ArrowLeft");
+      await expect(wrappedDialog.getByRole("tab", { name: "1 / 9" })).toHaveAttribute(
+        "aria-selected",
+        "true"
+      );
 
       // Verify Slide 5 (index 4) Passive Income coffees count recomputes when coffeePrice changes
-      const tabs = adminPage.getByRole("tab");
+      const tabs = wrappedDialog.getByRole("tab");
       await tabs.nth(4).click();
-      await expect(adminPage.locator("text=4").first()).toBeVisible();
+      await expect(wrappedDialog.getByText("4", { exact: true }).first()).toBeVisible();
 
-      await adminPage.getByRole("button", { name: /Настроить коэффициенты Wrapped|Edit Wrapped settings/i }).click();
+      await wrappedDialog
+        .getByRole("button", { name: /Настроить коэффициенты Wrapped|Edit Wrapped settings/i })
+        .click();
       const coffeeInput = adminPage.locator("#w-coffee");
       await expect(coffeeInput).toBeVisible();
       await coffeeInput.fill("200");
       await adminPage.getByRole("button", { name: /^Сохранить$|^Save$/i }).click();
-      await expect(adminPage.getByText(/Коэффициенты Wrapped сохранены|Wrapped settings saved/i)).toBeVisible();
+      await expect(
+        adminPage.getByText(/Коэффициенты Wrapped сохранены|Wrapped settings saved/i)
+      ).toBeVisible();
       // Must stay on Slide 5 (not reset back to Slide 1) and recompute 1200 / 200 = 6 coffees
-      await expect(adminPage.getByText("5 / 9")).toBeVisible();
-      await expect(adminPage.getByText("6", { exact: true }).first()).toBeVisible();
+      await expect(wrappedDialog.getByRole("tab", { name: "5 / 9" })).toHaveAttribute(
+        "aria-selected",
+        "true"
+      );
+      await expect(wrappedDialog.getByText("6", { exact: true }).first()).toBeVisible();
 
       // Enable Privacy Blur and export PNG share card
-      const blurBtn = adminPage
+      const blurBtn = wrappedDialog
         .getByRole("button", { name: /Приватность|Скрыть суммы|Privacy/i })
         .first();
       await blurBtn.click();
@@ -356,14 +414,14 @@ test.describe("PR 9 — Quick Add default account, Stories Engine & Yearly Wrapp
 
       await tabs.last().click();
       await expect(
-        adminPage.getByText(/Режим приватности включён|Privacy Blur is ON/i)
+        wrappedDialog.getByText(/Режим приватности включён|Privacy Blur is ON/i)
       ).toBeVisible();
       const downloadPromise = adminPage.waitForEvent("download");
-      await adminPage.getByRole("button", { name: /скачать PNG|Download PNG/i }).click();
+      await wrappedDialog.getByRole("button", { name: /скачать PNG|Download PNG/i }).click();
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toContain("strata-wrapped-2026");
 
-      // Multi-viewport overflow check on /wrapped (360, 412, 768, 1280)
+      // Multi-viewport overflow check on fullscreen Stories /wrapped (360, 412, 768, 1280)
       for (const vp of [
         { width: 360, height: 800 },
         { width: 412, height: 915 },
@@ -376,6 +434,10 @@ test.describe("PR 9 — Quick Add default account, Stories Engine & Yearly Wrapp
         );
         expect(overflow, `Overflow on /wrapped at ${vp.width}x${vp.height}`).toBe(false);
       }
+
+      // Close button (X) returns cleanly to /
+      await wrappedDialog.getByRole("button", { name: /^Закрыть$|^Close$/i }).click();
+      await adminPage.waitForURL((url) => url.pathname === "/", { timeout: 15_000 });
 
       // Empty year check
       await adminPage.goto("/wrapped?year=2020");
@@ -417,7 +479,7 @@ test.describe("PR 9 — Quick Add default account, Stories Engine & Yearly Wrapp
       // Story should now be marked viewed
       await userPage.goto("/");
       await expect(
-        userPage.locator('button[data-story-viewed="true"]', { hasText: "E2E Сторис" })
+        userPage.locator('button[data-story-viewed="true"]', { hasText: "E2E Сторис" }).first()
       ).toBeVisible();
 
       expect(errors).toEqual([]);

@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+## [0.9.1] — PR 9.1: Fullscreen Stories-Style Wrapped & Zero-Vulnerability Dependencies
+### Changed
+- **Yearly Wrapped (`/wrapped`) переработан в полноэкранный 9:16 Stories-плеер (в духе Instagram/Telegram/Spotify):** затемнённый fullscreen-оверлей скрывает верхний навбар и нижний док, вертикальная карточка `9:16` с уникальным aurora-градиентом для каждого слайда, анимированными сегментами прогресса (`7 с`, пауза на финальном Share-слайде / при удержании / открытой модалке / `prefers-reduced-motion`), тап-зонами (`25%` назад / `75%` вперёд), свайпами (горизонтальный — смена слайда, вниз — закрыть на `/`), клавиатурой (`←`, `→`, `Space`, `Escape`), боковыми стрелками на десктопе, плавающим пилом выбора года поверх оверлея (`z-[130]`) и синхронизированным `loading.tsx`-скелетоном.
+- **Обновление зависимостей (`npm audit`: `0 vulnerabilities`):** пропатчены `hono`, `cross-spawn`, `minimatch`, а `vitest` обновлён с `^3.1.1` до `^5.1.2` (`70/70` юнит-тестов проходят).
+
+### Fixed
+- **QA:** нажатие `Escape` при открытом выпадающем списке года внутри `/wrapped` теперь закрывает только список, не закрывая сам плеер (добавлены проверки `e.defaultPrevented`, `dialog[open]` и `[role='listbox']`).
+- **E2E:** `apps/web/e2e/pr9-stories-wrapped.spec.ts` теперь динамически читает актуальный статус флага `wrapped_2026` (без изменения прод-флагов).
+
+---
+
 ## [0.9.0] — PR 9: Stories Engine, Yearly Wrapped & Smart Default Account
 ### Added
 - **Умный выбор счёта по умолчанию (Quick Add и формы планов):** единый хелпер `account-selection.ts` (приоритет: `is_default` → `debit` → `cash` → `credit`/`savings`/`deposit` по `sort_order ASC, created_at ASC`), мгновенная синхронизация `QuickAddProvider` / `CapitalClient` без перезагрузки страницы, строгая сортировка селекторов и иконка/бейдж основной карты (`Star`) в `QuickAddDialog`, `DebtFormDialog` и `RecurringPaymentFormDialog`.
