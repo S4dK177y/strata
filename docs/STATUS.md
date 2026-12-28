@@ -35,6 +35,7 @@
   - **v1.1.0 — Atomic Transaction + Debt Creation (`create_transaction_with_debt` RPC, `POST /api/v1/transactions/with-debt`, Web & Android Lockstep)** ✅ **Completed & Verified**.
   - **v1.2.0 — Expanded `BankNotificationParser` (+5 RU banks, heuristic fallback & custom rules in `:feature:push-capture`)** ✅ **Completed & Verified**.
   - **v1.3.0 — Native Android Overview Charts & Analytics (pure Compose `Canvas` KPIs, `Cashflow`/`Net Worth` trends, category donut + budget progress & Operations drill-down)** ✅ **Completed & Verified**.
+  - **v1.4.0 — Multi-Currency Conversion in `Net Worth` (`BigInt`/`BigInteger` `roundDivJs`, `/api/v1/exchange-rates`, Web & Android lockstep + P1 stale Room cache fix)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.

@@ -71,6 +71,9 @@ constructor(
     suspend fun bootstrapSession() {
         val session = sessionCoordinator.getCurrentSession()
         if (session == null) {
+            if (cachedProfileDao.get() != null) {
+                syncEngine.clearAllUserLocalData()
+            }
             _gateState.value = AuthGateState.Unauthenticated()
             return
         }
@@ -234,6 +237,10 @@ constructor(
         try {
             val me = apiClient.getMe()
             val cached = me.toCachedEntity()
+            val previous = cachedProfileDao.get()
+            if (previous != null && previous.id != cached.id) {
+                syncEngine.clearAllUserLocalData()
+            }
             cachedProfileDao.upsert(cached)
             syncPreferencesFromProfile(cached)
             _gateState.value =
