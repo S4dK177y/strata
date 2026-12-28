@@ -3,4 +3,10 @@
     <cache-path
         name="updates"
         path="updates/" />
+    <cache-path
+        name="exports"
+        path="exports/" />
+    <cache-path
+        name="shared"
+        path="shared/" />
 </paths>

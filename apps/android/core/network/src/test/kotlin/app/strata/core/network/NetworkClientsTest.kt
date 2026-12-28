@@ -146,4 +146,16 @@ class NetworkClientsTest {
         val unverifiedRes = goTrue.signInWithPasswordDetailed("mfa@strata.app", "secret123")
         assertTrue(!unverifiedRes.hasVerifiedFactor)
     }
+
+    @Test
+    fun `enroll factor request always serializes factor_type even with encodeDefaults false`() {
+        val strictJson = kotlinx.serialization.json.Json { encodeDefaults = false }
+        val encoded =
+            strictJson.encodeToString(
+                GoTrueEnrollFactorRequest.serializer(),
+                GoTrueEnrollFactorRequest(factorType = "totp", friendlyName = "Strata Authenticator")
+            )
+        assertTrue(encoded.contains("\"factor_type\":\"totp\""))
+        assertTrue(encoded.contains("\"friendly_name\":\"Strata Authenticator\""))
+    }
 }

@@ -80,8 +80,10 @@ import app.strata.core.model.AppReleaseInfo
 import app.strata.core.model.QuickAddPreset
 import app.strata.core.model.ThemeMode
 import app.strata.core.model.UpdateCheckState
+import app.strata.core.network.StoryFeedItemDto
 import app.strata.core.security.AppLockSettings
 import app.strata.design.tokens.StrataTokens
+import app.strata.feature.admin.AdminScreen
 import app.strata.feature.capital.CapitalScreen
 import app.strata.feature.capital.CapitalViewModel
 import app.strata.feature.capital.R as CapR
@@ -94,7 +96,26 @@ import app.strata.feature.plans.PlansScreen
 import app.strata.feature.plans.PlansViewModel
 import app.strata.feature.plans.R as PlansR
 import app.strata.feature.pushcapture.PushCaptureScreen
+import app.strata.feature.storieswrapped.StoriesStripRow
+import app.strata.feature.storieswrapped.StoriesViewModel
+import app.strata.feature.storieswrapped.StoryPlayerOverlay
+import app.strata.feature.storieswrapped.YearlyWrappedOverlay
 import java.io.File
+
+private fun handleStoryRoute(
+    route: String,
+    onOpenWrapped: () -> Unit,
+    onSelectTab: (StrataNavTab) -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    when {
+        route.startsWith("/wrapped") -> onOpenWrapped()
+        route.startsWith("/plans") -> onSelectTab(StrataNavTab.PLANS)
+        route.startsWith("/capital") -> onSelectTab(StrataNavTab.CAPITAL)
+        route.startsWith("/operations") -> onSelectTab(StrataNavTab.OPERATIONS)
+        route.startsWith("/settings") -> onOpenSettings()
+    }
+}
 
 private sealed interface QuickAddTarget {
     data class New(val preset: QuickAddPreset? = null) : QuickAddTarget
@@ -129,21 +150,33 @@ fun MainShellScreen(
     onCheckUpdates: () -> Unit,
     onDownloadUpdate: (AppReleaseInfo) -> Unit,
     onInstallApk: (File) -> Unit,
+    onShareFile: (File, String) -> Unit = { _, _ -> },
     onSignOut: () -> Unit,
     openDraftsToken: Int = 0,
     operationsViewModel: OperationsViewModel = hiltViewModel(),
     capitalViewModel: CapitalViewModel = hiltViewModel(),
-    plansViewModel: PlansViewModel = hiltViewModel()
+    plansViewModel: PlansViewModel = hiltViewModel(),
+    storiesViewModel: StoriesViewModel = hiltViewModel()
 ) {
     val opsState by operationsViewModel.uiState.collectAsStateWithLifecycle()
     val capitalState by capitalViewModel.uiState.collectAsStateWithLifecycle()
     val plansState by plansViewModel.uiState.collectAsStateWithLifecycle()
+    val storiesState by storiesViewModel.uiState.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableStateOf(StrataNavTab.OVERVIEW) }
     var quickAddTarget by remember { mutableStateOf<QuickAddTarget?>(null) }
     var showCreateAccountDialog by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showPushCapture by remember { mutableStateOf(false) }
+    var showAdmin by remember { mutableStateOf(false) }
+    var activeStory by remember { mutableStateOf<StoryFeedItemDto?>(null) }
+    var showWrapped by remember { mutableStateOf(false) }
     val toastState = rememberStrataToastState()
+
+    androidx.compose.runtime.LaunchedEffect(snapshot.userId) {
+        if (snapshot.userId.isNotBlank()) {
+            storiesViewModel.refreshStories()
+        }
+    }
 
     androidx.compose.runtime.LaunchedEffect(openDraftsToken) {
         if (openDraftsToken > 0) {
@@ -218,6 +251,18 @@ fun MainShellScreen(
         }
     }
 
+    val showSyncToast: (Result<SyncRunState.Succeeded>) -> Unit = { result ->
+        result.fold(
+            onSuccess = { ok ->
+                toastState.show(
+                    String.format(syncSuccessFmt, ok.pushedCount, ok.pulledCount),
+                    StrataToastKind.SUCCESS
+                )
+            },
+            onFailure = { toastState.show(syncFailMsg, StrataToastKind.ERROR) }
+        )
+    }
+
     if (showPushCapture) {
         BackHandler { showPushCapture = false }
         AuroraBackground {
@@ -225,6 +270,114 @@ fun MainShellScreen(
                 PushCaptureScreen(onBack = { showPushCapture = false })
             }
         }
+        return
+    }
+
+    if (showAdmin && snapshot.role == "admin") {
+        BackHandler { showAdmin = false }
+        AuroraBackground {
+            Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                AdminScreen(
+                    isAdmin = true,
+                    aal = snapshot.aal,
+                    onBack = { showAdmin = false },
+                    onOpenSecurity = {
+                        showAdmin = false
+                        showSettings = true
+                    }
+                )
+            }
+        }
+        return
+    }
+
+    if (showSettings) {
+        BackHandler { showSettings = false }
+        AuroraBackground {
+            Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                SettingsScreen(
+                    snapshot = snapshot,
+                    preferences = preferences,
+                    currentLocale = currentLocale,
+                    primaryAbi = primaryAbi,
+                    appLockSettings = appLockSettings,
+                    updateState = updateState,
+                    needsNotificationPermission = needsNotificationPermission,
+                    onBack = { showSettings = false },
+                    onThemeModeChange = onThemeModeChange,
+                    onAccentChange = onAccentChange,
+                    onPrivacyBlurChange = onPrivacyBlurChange,
+                    onLocaleChange = onLocaleChange,
+                    onEnableAppLock = onEnableAppLock,
+                    onSetBiometricEnabled = onSetBiometricEnabled,
+                    onSetLockTimeout = onSetLockTimeout,
+                    onDisableAppLock = onDisableAppLock,
+                    onLockNow = {
+                        showSettings = false
+                        onLockNow()
+                    },
+                    onCustomServerUrlSave = onCustomServerUrlSave,
+                    onRequestNotificationPermission = onRequestNotificationPermission,
+                    onCheckUpdates = onCheckUpdates,
+                    onDownloadUpdate = onDownloadUpdate,
+                    onInstallApk = onInstallApk,
+                    onShareFile = onShareFile,
+                    onOpenPushCapture = {
+                        showSettings = false
+                        showPushCapture = true
+                    },
+                    onOpenAdmin = {
+                        if (snapshot.role == "admin") {
+                            showSettings = false
+                            showAdmin = true
+                        }
+                    },
+                    onToast = { msg, ok ->
+                        toastState.show(msg, if (ok) StrataToastKind.SUCCESS else StrataToastKind.ERROR)
+                    },
+                    onSignOut = {
+                        showSettings = false
+                        onSignOut()
+                    }
+                )
+            }
+        }
+        return
+    }
+
+    val openStory = activeStory
+    if (openStory != null) {
+        StoryPlayerOverlay(
+            story = openStory,
+            locale = currentLocale,
+            onClose = { activeStory = null },
+            onInternalRoute = { route ->
+                handleStoryRoute(
+                    route = route,
+                    onOpenWrapped = { showWrapped = true },
+                    onSelectTab = { selectedTab = it },
+                    onOpenSettings = { showSettings = true }
+                )
+            }
+        )
+        return
+    }
+
+    val wrappedReport = storiesState.wrappedReport
+    if (showWrapped && wrappedReport != null) {
+        YearlyWrappedOverlay(
+            report = wrappedReport,
+            availableYears = storiesState.availableYears,
+            currency = storiesState.baseCurrency,
+            accent = preferences.accentPalette,
+            locale = currentLocale,
+            wrappedSettings = storiesState.wrappedSettings,
+            onSelectYear = storiesViewModel::selectWrappedYear,
+            onSaveCoefficients = storiesViewModel::saveWrappedCoefficients,
+            onRenderShare = storiesViewModel::renderShareCard,
+            onShareFile = { file -> onShareFile(file, "image/png") },
+            onClose = { showWrapped = false }
+        )
         return
     }
 
@@ -237,21 +390,7 @@ fun MainShellScreen(
                     syncState = syncState,
                     pendingCount = pendingMutationsCount,
                     onTogglePrivacy = { onPrivacyBlurChange(!preferences.privacyBlur) },
-                    onSyncClick = {
-                        onSyncNow { result ->
-                            result.fold(
-                                onSuccess = { ok ->
-                                    toastState.show(
-                                        String.format(syncSuccessFmt, ok.pushedCount, ok.pulledCount),
-                                        StrataToastKind.SUCCESS
-                                    )
-                                },
-                                onFailure = { err ->
-                                    toastState.show(err.message ?: syncFailMsg, StrataToastKind.INFO)
-                                }
-                            )
-                        }
-                    },
+                    onSyncClick = { onSyncNow(showSyncToast) },
                     onSettingsClick = { showSettings = true },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                 )
@@ -259,131 +398,22 @@ fun MainShellScreen(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     when (selectedTab) {
                         StrataNavTab.OVERVIEW -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                item {
-                                    HeroSummaryCard(
-                                        snapshot = snapshot,
-                                        accent = preferences.accentPalette,
-                                        locale = currentLocale,
-                                        pendingCount = pendingMutationsCount
-                                    )
-                                }
-                                item {
-                                    Text(
-                                        text = stringResource(R.string.overview_accounts_title, snapshot.accountsCount),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = StrataTheme.colors.textPrimary,
-                                        modifier = Modifier.padding(top = 4.dp)
-                                    )
-                                }
-                                if (snapshot.accounts.isEmpty()) {
-                                    item {
-                                        FrostedGlassCard(modifier = Modifier.fillMaxWidth()) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Text(
-                                                    text = stringResource(R.string.overview_accounts_empty),
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = StrataTheme.colors.textSecondary
-                                                )
-                                                StrataSecondaryButton(
-                                                    text = stringResource(OpsR.string.qa_create_account),
-                                                    onClick = { showCreateAccountDialog = true }
-                                                )
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    items(snapshot.accounts, key = { it.id }) { acc ->
-                                        AccountPreviewRow(
-                                            account = acc,
-                                            balanceMinor = snapshot.balances[acc.id] ?: acc.initialBalanceMinor,
-                                            currency = opsState.accountCurrencies[acc.id] ?: snapshot.baseCurrency,
-                                            locale = currentLocale
-                                        )
-                                    }
-                                }
-                                if (snapshot.recentTransactions.isNotEmpty()) {
-                                    item {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.overview_recent_title),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = StrataTheme.colors.textPrimary
-                                            )
-                                            TextButton(onClick = { selectedTab = StrataNavTab.OPERATIONS }) {
-                                                Text(
-                                                    text = stringResource(R.string.overview_see_all),
-                                                    color = StrataTheme.colors.accentBrand
-                                                )
-                                            }
-                                        }
-                                    }
-                                    items(snapshot.recentTransactions, key = { "recent_${it.id}" }) { tx ->
-                                        val isPositive =
-                                            tx.type == TransactionType.INCOME ||
-                                                tx.type == TransactionType.PASSIVE_INCOME ||
-                                                tx.type == TransactionType.COMPENSATION
-                                        val signed = if (isPositive) tx.amountMinor else -tx.amountMinor
-                                        val txCurrency =
-                                            tx.accountFromId?.let { opsState.accountCurrencies[it] }
-                                                ?: snapshot.baseCurrency
-                                        FrostedGlassCard(
-                                            modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(20.dp))
-                                                .clickable { quickAddTarget = QuickAddTarget.Edit(tx) },
-                                            contentPadding = 14.dp
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = tx.comment.ifBlank { tx.type.wireName },
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = StrataTheme.colors.textPrimary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = "${tx.occurredAt.take(10)} · ${tx.status.wireName}",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = StrataTheme.colors.textMuted
-                                                    )
-                                                }
-                                                AmountText(
-                                                    text = MoneyFormatter.formatMinor(
-                                                        signed,
-                                                        txCurrency,
-                                                        currentLocale,
-                                                        showSign = true
-                                                    ),
-                                                    color = if (isPositive) {
-                                                        StrataTheme.colors.moneyIncome
-                                                    } else {
-                                                        StrataTheme.colors.moneyExpense
-                                                    },
-                                                    style = MaterialTheme.typography.bodyLarge
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            OverviewTabContent(
+                                snapshot = snapshot,
+                                storiesState = storiesState,
+                                accountCurrencies = opsState.accountCurrencies,
+                                accent = preferences.accentPalette,
+                                locale = currentLocale,
+                                pendingMutationsCount = pendingMutationsCount,
+                                onOpenWrapped = { showWrapped = true },
+                                onOpenStory = { story ->
+                                    storiesViewModel.markStoryViewed(story.id)
+                                    activeStory = story
+                                },
+                                onCreateAccountClick = { showCreateAccountDialog = true },
+                                onSeeAllTransactions = { selectedTab = StrataNavTab.OPERATIONS },
+                                onEditTransaction = { tx -> quickAddTarget = QuickAddTarget.Edit(tx) }
+                            )
                         }
 
                         StrataNavTab.OPERATIONS -> {
@@ -651,44 +681,6 @@ fun MainShellScreen(
                 onQuickAddAccount(name, "debit", snapshot.baseCurrency, initMinor) {
                     toastState.show(savedOfflineMsg, StrataToastKind.SUCCESS)
                 }
-            }
-        )
-    }
-
-    if (showSettings) {
-        SettingsDialog(
-            email = snapshot.email,
-            preferences = preferences,
-            currentLocale = currentLocale,
-            primaryAbi = primaryAbi,
-            appLockSettings = appLockSettings,
-            updateState = updateState,
-            needsNotificationPermission = needsNotificationPermission,
-            onDismiss = { showSettings = false },
-            onThemeModeChange = onThemeModeChange,
-            onAccentChange = onAccentChange,
-            onPrivacyBlurChange = onPrivacyBlurChange,
-            onLocaleChange = onLocaleChange,
-            onEnableAppLock = onEnableAppLock,
-            onSetBiometricEnabled = onSetBiometricEnabled,
-            onSetLockTimeout = onSetLockTimeout,
-            onDisableAppLock = onDisableAppLock,
-            onLockNow = {
-                showSettings = false
-                onLockNow()
-            },
-            onCustomServerUrlSave = onCustomServerUrlSave,
-            onRequestNotificationPermission = onRequestNotificationPermission,
-            onCheckUpdates = onCheckUpdates,
-            onDownloadUpdate = onDownloadUpdate,
-            onInstallApk = onInstallApk,
-            onOpenPushCapture = {
-                showSettings = false
-                showPushCapture = true
-            },
-            onSignOut = {
-                showSettings = false
-                onSignOut()
             }
         )
     }
@@ -1001,4 +993,151 @@ private fun QuickCreateAccountDialog(
             }
         }
     )
+}
+
+@Composable
+private fun OverviewTabContent(
+    snapshot: OverviewSnapshot,
+    storiesState: app.strata.feature.storieswrapped.StoriesUiState,
+    accountCurrencies: Map<String, String>,
+    accent: AccentPalette,
+    locale: AppLocale,
+    pendingMutationsCount: Int,
+    onOpenWrapped: () -> Unit,
+    onOpenStory: (StoryFeedItemDto) -> Unit,
+    onCreateAccountClick: () -> Unit,
+    onSeeAllTransactions: () -> Unit,
+    onEditTransaction: (FinanceTransaction) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            StoriesStripRow(
+                stories = storiesState.stories,
+                wrappedEligibility = storiesState.wrappedEligibility,
+                locale = locale,
+                onOpenWrapped = onOpenWrapped,
+                onOpenStory = onOpenStory
+            )
+        }
+        item {
+            HeroSummaryCard(
+                snapshot = snapshot,
+                accent = accent,
+                locale = locale,
+                pendingCount = pendingMutationsCount
+            )
+        }
+        item {
+            Text(
+                text = stringResource(R.string.overview_accounts_title, snapshot.accountsCount),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = StrataTheme.colors.textPrimary,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        if (snapshot.accounts.isEmpty()) {
+            item {
+                FrostedGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = stringResource(R.string.overview_accounts_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = StrataTheme.colors.textSecondary
+                        )
+                        StrataSecondaryButton(
+                            text = stringResource(OpsR.string.qa_create_account),
+                            onClick = onCreateAccountClick
+                        )
+                    }
+                }
+            }
+        } else {
+            items(snapshot.accounts, key = { it.id }) { acc ->
+                AccountPreviewRow(
+                    account = acc,
+                    balanceMinor = snapshot.balances[acc.id] ?: acc.initialBalanceMinor,
+                    currency = accountCurrencies[acc.id] ?: snapshot.baseCurrency,
+                    locale = locale
+                )
+            }
+        }
+        if (snapshot.recentTransactions.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.overview_recent_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = StrataTheme.colors.textPrimary
+                    )
+                    TextButton(onClick = onSeeAllTransactions) {
+                        Text(
+                            text = stringResource(R.string.overview_see_all),
+                            color = StrataTheme.colors.accentBrand
+                        )
+                    }
+                }
+            }
+            items(snapshot.recentTransactions, key = { "recent_${it.id}" }) { tx ->
+                RecentTransactionRow(
+                    tx = tx,
+                    currency = tx.accountFromId?.let { accountCurrencies[it] } ?: snapshot.baseCurrency,
+                    locale = locale,
+                    onClick = { onEditTransaction(tx) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentTransactionRow(tx: FinanceTransaction, currency: String, locale: AppLocale, onClick: () -> Unit) {
+    val isPositive =
+        tx.type == TransactionType.INCOME ||
+            tx.type == TransactionType.PASSIVE_INCOME ||
+            tx.type == TransactionType.COMPENSATION
+    val signed = if (isPositive) tx.amountMinor else -tx.amountMinor
+    FrostedGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick),
+        contentPadding = 14.dp
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tx.comment.ifBlank { tx.type.wireName },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = StrataTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${tx.occurredAt.take(10)} · ${tx.status.wireName}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = StrataTheme.colors.textMuted
+                )
+            }
+            AmountText(
+                text = MoneyFormatter.formatMinor(signed, currency, locale, showSign = true),
+                color = if (isPositive) StrataTheme.colors.moneyIncome else StrataTheme.colors.moneyExpense,
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+    }
 }

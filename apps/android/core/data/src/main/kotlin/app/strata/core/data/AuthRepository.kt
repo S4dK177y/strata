@@ -215,6 +215,11 @@ constructor(
         }
     }
 
+    suspend fun refreshGateQuietly() {
+        val fallbackEmail = sessionCoordinator.getCurrentSession()?.email
+        refreshGateFromServer(fallbackEmail = fallbackEmail, hasCached = true)
+    }
+
     suspend fun signOut(reason: String? = null) {
         val session = sessionCoordinator.getCurrentSession()
         if (session != null) {

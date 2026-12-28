@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sw_wrapped_avatar">Итоги %1$d</string>
+    <string name="sw_preview_badge">Превью</string>
+    <string name="sw_close">Закрыть</string>
+    <string name="sw_save">Сохранить</string>
+    <string name="sw_cancel">Отмена</string>
+    <string name="sw_no_data">За этот год пока недостаточно операций</string>
+
+    <string name="sw_slide_cashflow">Денежный поток</string>
+    <string name="sw_income">Всего доходов</string>
+    <string name="sw_expense">Чистые расходы</string>
+    <string name="sw_net_balance">Сальдо года</string>
+    <string name="sw_slide_savings">Норма сбережений</string>
+    <string name="sw_slide_categories">Топ категорий</string>
+    <string name="sw_slide_passive">Пассивный доход</string>
+    <string name="sw_passive_total">Начислено пассивно</string>
+    <string name="sw_slide_top_purchase">Крупнейшая покупка</string>
+    <string name="sw_slide_habits">Привычки и средний чек</string>
+    <string name="sw_avg_check">Средний чек расхода</string>
+    <string name="sw_cost_per_day">Расходы в день</string>
+    <string name="sw_slide_debts">Долги и анти-шум</string>
+    <string name="sw_lent_total">Выдано в долг</string>
+    <string name="sw_borrowed_total">Взято в долг</string>
+    <string name="sw_anti_fake">Отфильтровано шума</string>
+    <string name="sw_slide_share">Поделиться итогами</string>
+    <string name="sw_share_desc">Экспорт постера 1080×1920. Режим Privacy Blur необратимо скрывает суммы в самом PNG.</string>
+    <string name="sw_share_png">Поделиться PNG</string>
+    <string name="sw_share_blurred">Поделиться с Privacy Blur</string>
+
+    <string name="sw_coeffs_title">Коэффициенты Wrapped</string>
+    <string name="sw_coeff_coffee">Цена кофе</string>
+    <string name="sw_coeff_shawarma">Цена шаурмы</string>
+    <string name="sw_coeff_sub">Средняя подписка / мес</string>
+    <string name="sw_coeff_hours">Рабочих часов в месяц</string>
+</resources>

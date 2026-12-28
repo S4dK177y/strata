@@ -329,7 +329,7 @@ fun SettingsDialog(
 }
 
 @Composable
-private fun AppLockSettingsSection(
+internal fun AppLockSettingsSection(
     settings: AppLockSettings,
     onSetupPinClick: () -> Unit,
     onBiometricToggle: (Boolean) -> Unit,
@@ -421,7 +421,7 @@ private fun AppLockSettingsSection(
 }
 
 @Composable
-private fun SetPinDialog(onDismiss: () -> Unit, onSavePin: (String) -> Unit) {
+internal fun SetPinDialog(onDismiss: () -> Unit, onSavePin: (String) -> Unit) {
     val colors = StrataTheme.colors
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
@@ -622,7 +622,7 @@ fun UpdatesCardContent(
 }
 
 @Composable
-private fun strataSwitchColors() = SwitchDefaults.colors(
+internal fun strataSwitchColors() = SwitchDefaults.colors(
     checkedThumbColor = StrataTheme.colors.textOnAccent,
     checkedTrackColor = StrataTheme.colors.accentBrand,
     uncheckedThumbColor = StrataTheme.colors.textSecondary,

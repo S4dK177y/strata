@@ -5,9 +5,11 @@ import app.strata.core.security.StoredAuthSession
 import app.strata.core.security.StrataAppBuildInfo
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.expectSuccess
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -76,6 +78,33 @@ private data class GoTrueChallengeResponse(val id: String)
 
 @Serializable
 private data class GoTrueVerifyRequest(@SerialName("challenge_id") val challengeId: String, val code: String)
+
+@Serializable
+data class GoTrueTotpDataDto(
+    @SerialName("qr_code") val qrCode: String? = null,
+    val secret: String = "",
+    val uri: String = ""
+)
+
+@Serializable
+data class GoTrueEnrollTotpResponseDto(
+    val id: String,
+    val type: String = "totp",
+    @SerialName("friendly_name") val friendlyName: String? = null,
+    val totp: GoTrueTotpDataDto? = null
+)
+
+@Serializable
+internal data class GoTrueEnrollFactorRequest(
+    @SerialName("factor_type") val factorType: String,
+    @SerialName("friendly_name") val friendlyName: String
+)
+
+@Serializable
+private data class GoTrueUpdateEmailRequest(val email: String)
+
+@Serializable
+private data class GoTrueUpdatePasswordRequest(val password: String)
 
 sealed interface SignUpOutcome {
     data class Authenticated(val session: StoredAuthSession) : SignUpOutcome
@@ -229,6 +258,65 @@ constructor(
             }
         val upgraded = parseSuccessOrThrow<GoTrueTokenResponseDto>(verifyResponse)
         return upgraded.toStoredSession(fallbackEmail = null)
+    }
+
+    suspend fun enrollTotp(
+        accessToken: String,
+        friendlyName: String = "Strata Authenticator"
+    ): GoTrueEnrollTotpResponseDto {
+        requireConfigured()
+        val response =
+            httpClient.post("$baseUrl/auth/v1/factors") {
+                expectSuccess = false
+                header("apikey", buildInfo.supabaseAnonKey)
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+                contentType(ContentType.Application.Json)
+                setBody(GoTrueEnrollFactorRequest(factorType = "totp", friendlyName = friendlyName))
+            }
+        return parseSuccessOrThrow(response)
+    }
+
+    suspend fun unenrollFactor(accessToken: String, factorId: String) {
+        requireConfigured()
+        val response =
+            httpClient.delete("$baseUrl/auth/v1/factors/$factorId") {
+                expectSuccess = false
+                header("apikey", buildInfo.supabaseAnonKey)
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+            }
+        if (!response.status.isSuccess()) {
+            throw buildErrorException(response)
+        }
+    }
+
+    suspend fun updateUserEmail(accessToken: String, newEmail: String) {
+        requireConfigured()
+        val response =
+            httpClient.put("$baseUrl/auth/v1/user") {
+                expectSuccess = false
+                header("apikey", buildInfo.supabaseAnonKey)
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+                contentType(ContentType.Application.Json)
+                setBody(GoTrueUpdateEmailRequest(newEmail.trim()))
+            }
+        if (!response.status.isSuccess()) {
+            throw buildErrorException(response)
+        }
+    }
+
+    suspend fun updateUserPassword(accessToken: String, newPassword: String) {
+        requireConfigured()
+        val response =
+            httpClient.put("$baseUrl/auth/v1/user") {
+                expectSuccess = false
+                header("apikey", buildInfo.supabaseAnonKey)
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+                contentType(ContentType.Application.Json)
+                setBody(GoTrueUpdatePasswordRequest(newPassword))
+            }
+        if (!response.status.isSuccess()) {
+            throw buildErrorException(response)
+        }
     }
 
     private fun GoTrueTokenResponseDto.toStoredSession(fallbackEmail: String?): StoredAuthSession {

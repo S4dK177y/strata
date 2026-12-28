@@ -101,6 +101,9 @@ constructor(
 
     val cachedProfile: Flow<CachedProfileEntity?> = database.cachedProfileDao().observe()
 
+    val cachedFeatureFlags: Flow<List<app.strata.core.database.CachedFeatureFlagEntity>> =
+        database.cachedFeatureFlagDao().observeAll()
+
     val recurringPayments: Flow<List<FinanceRecurringPayment>> =
         database.recurringPaymentDao().observeActive().map { list -> list.map { it.toFinance() } }
 

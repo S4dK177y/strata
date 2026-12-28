@@ -2,6 +2,7 @@ package app.strata.core.network
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.expectSuccess
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -9,6 +10,7 @@ import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -24,12 +26,12 @@ import kotlinx.serialization.json.put
 class StrataApiClient
 @Inject
 constructor(
-    private val httpClient: HttpClient,
-    private val json: Json,
+    internal val httpClient: HttpClient,
+    internal val json: Json,
     private val sessionCoordinator: AuthSessionCoordinator,
     private val baseUrlProvider: ServerBaseUrlProvider
 ) {
-    private suspend fun baseUrl(): String = baseUrlProvider.resolveBaseUrl().trimEnd('/')
+    internal suspend fun baseUrl(): String = baseUrlProvider.resolveBaseUrl().trimEnd('/')
 
     suspend fun getHealth(): HealthResponseDto {
         val response =
@@ -81,14 +83,14 @@ constructor(
         return authedPost("/api/v1/savings-rules/accrue", body)
     }
 
-    private suspend inline fun <reified T> authedGet(path: String): T = executeAuthedWithRetry { token ->
+    internal suspend inline fun <reified T> authedGet(path: String): T = executeAuthedWithRetry { token ->
         httpClient.get("${baseUrl()}$path") {
             expectSuccess = false
             header(HttpHeaders.Authorization, "Bearer $token")
         }
     }
 
-    private suspend inline fun <reified B, reified T> authedPost(path: String, body: B): T =
+    internal suspend inline fun <reified B, reified T> authedPost(path: String, body: B): T =
         executeAuthedWithRetry { token ->
             httpClient.post("${baseUrl()}$path") {
                 expectSuccess = false
@@ -98,7 +100,7 @@ constructor(
             }
         }
 
-    private suspend inline fun <reified B, reified T> authedPatch(path: String, body: B): T =
+    internal suspend inline fun <reified B, reified T> authedPatch(path: String, body: B): T =
         executeAuthedWithRetry { token ->
             httpClient.patch("${baseUrl()}$path") {
                 expectSuccess = false
@@ -108,7 +110,43 @@ constructor(
             }
         }
 
-    private suspend inline fun <reified T> executeAuthedWithRetry(
+    internal suspend inline fun <reified T> authedDelete(path: String): T = executeAuthedWithRetry { token ->
+        httpClient.delete("${baseUrl()}$path") {
+            expectSuccess = false
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+    }
+
+    internal suspend fun authedGetBytes(path: String): ByteArray {
+        val token = requireToken()
+        var response =
+            httpClient.get("${baseUrl()}$path") {
+                expectSuccess = false
+                header(HttpHeaders.Authorization, "Bearer $token")
+            }
+        if (response.status.value == 401) {
+            val refreshed = sessionCoordinator.getValidAccessToken(forceRefresh = true)
+            if (!refreshed.isNullOrBlank()) {
+                response =
+                    httpClient.get("${baseUrl()}$path") {
+                        expectSuccess = false
+                        header(HttpHeaders.Authorization, "Bearer $refreshed")
+                    }
+            }
+        }
+        if (!response.status.isSuccess()) {
+            val text = response.bodyAsText()
+            val err = runCatching { json.decodeFromString<ApiErrorDto>(text) }.getOrNull()
+            throw StrataApiException(
+                response.status.value,
+                err?.error ?: "HTTP_${response.status.value}",
+                err?.message ?: "Export failed (${response.status.value})"
+            )
+        }
+        return response.bodyAsBytes()
+    }
+
+    internal suspend inline fun <reified T> executeAuthedWithRetry(
         requestBlock: suspend (token: String) -> HttpResponse
     ): T {
         val token = requireToken()

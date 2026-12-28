@@ -177,6 +177,8 @@ dependencies {
     implementation(project(":feature:plans"))
     implementation(project(":feature:push-capture"))
     implementation(project(":feature:widgets"))
+    implementation(project(":feature:stories-wrapped"))
+    implementation(project(":feature:admin"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
@@ -196,6 +198,7 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.zxing.core)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

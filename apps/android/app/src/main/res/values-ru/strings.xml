@@ -97,4 +97,27 @@
     <string name="updates_install_button">Установить APK</string>
     <string name="updates_notify_button">Включить уведомления об обновлениях</string>
     <string name="updates_install_permission">Разрешите установку из неизвестных источников, чтобы завершить обновление</string>
+
+    <string name="sec_profile_title">Профиль и настройки</string>
+    <string name="sec_display_name">Отображаемое имя</string>
+    <string name="sec_credit_mode_title">Режим кредиток в Safe-to-Spend</string>
+    <string name="sec_credit_exclude">Не вычитать</string>
+    <string name="sec_credit_min">Мин. платёж</string>
+    <string name="sec_credit_full">Весь долг</string>
+    <string name="sec_2fa_title">Двухфакторная защита (TOTP)</string>
+    <string name="sec_2fa_enabled">Включена</string>
+    <string name="sec_2fa_disabled">Выключена</string>
+    <string name="sec_2fa_enable">Включить 2FA</string>
+    <string name="sec_2fa_disable">Отключить 2FA</string>
+    <string name="sec_change_email">Сменить email</string>
+    <string name="sec_change_password">Пароль</string>
+    <string name="sec_sessions_title">Активные сессии</string>
+    <string name="sec_revoke">Завершить</string>
+    <string name="sec_revoke_others">Сбросить остальные</string>
+    <string name="sec_export_title">Экспорт и резервная копия</string>
+    <string name="sec_admin_title">Админ-панель</string>
+    <string name="sec_admin_desc">Телеметрия, инвайты, флаги и CMS сторис</string>
+    <string name="sec_delete_account">Удалить аккаунт навсегда</string>
+    <string name="sec_toast_saved">Сохранено</string>
+    <string name="sec_toast_error">Ошибка операции</string>
 </resources>

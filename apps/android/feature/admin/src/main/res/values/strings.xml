@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adm_back">Back</string>
+    <string name="adm_refresh">Refresh</string>
+    <string name="adm_title">Admin Console</string>
+    <string name="adm_subtitle">Aggregate telemetry · zero user financial access</string>
+    <string name="adm_mfa_required_title">2FA verification required</string>
+    <string name="adm_mfa_required_desc">Admin endpoints require an active AAL2 (TOTP) session. Enable 2FA in Security settings.</string>
+    <string name="adm_open_security">Open Security</string>
+
+    <string name="adm_tab_telemetry">Stats</string>
+    <string name="adm_tab_invites">Invites</string>
+    <string name="adm_tab_flags">Flags</string>
+    <string name="adm_tab_stories">Stories</string>
+
+    <string name="adm_tel_users">Users</string>
+    <string name="adm_tel_onboarded">Onboarded</string>
+    <string name="adm_tel_invited">Invited</string>
+    <string name="adm_tel_accounts">Accounts</string>
+    <string name="adm_tel_txs">Operations</string>
+    <string name="adm_tel_txs_30d">Ops (30d)</string>
+    <string name="adm_tel_goals">Goals</string>
+    <string name="adm_tel_debts">Debts</string>
+    <string name="adm_tel_invites">Active invites</string>
+    <string name="adm_tel_views">Story views</string>
+
+    <string name="adm_invite_create">Create invite code</string>
+    <string name="adm_flag_enabled">Enabled</string>
+    <string name="adm_flag_preview">Admin preview</string>
+    <string name="adm_story_create">Create story</string>
+    <string name="adm_published">Published</string>
+    <string name="adm_draft">Draft</string>
+    <string name="adm_publish">Publish</string>
+    <string name="adm_unpublish">Hide</string>
+    <string name="adm_slides_btn">Slides</string>
+    <string name="adm_create">Create</string>
+    <string name="adm_cancel">Cancel</string>
+    <string name="adm_close">Close</string>
+</resources>

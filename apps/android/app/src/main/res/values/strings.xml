@@ -97,4 +97,27 @@
     <string name="updates_install_button">Install APK</string>
     <string name="updates_notify_button">Enable update notifications</string>
     <string name="updates_install_permission">Allow installing unknown apps to finish updating</string>
+
+    <string name="sec_profile_title">Profile &amp; preferences</string>
+    <string name="sec_display_name">Display name</string>
+    <string name="sec_credit_mode_title">Safe-to-Spend credit card mode</string>
+    <string name="sec_credit_exclude">Exclude</string>
+    <string name="sec_credit_min">Min pay</string>
+    <string name="sec_credit_full">Full debt</string>
+    <string name="sec_2fa_title">Two-factor auth (TOTP)</string>
+    <string name="sec_2fa_enabled">Enabled</string>
+    <string name="sec_2fa_disabled">Off</string>
+    <string name="sec_2fa_enable">Enable 2FA</string>
+    <string name="sec_2fa_disable">Disable 2FA</string>
+    <string name="sec_change_email">Change email</string>
+    <string name="sec_change_password">Password</string>
+    <string name="sec_sessions_title">Active sessions</string>
+    <string name="sec_revoke">Revoke</string>
+    <string name="sec_revoke_others">Revoke others</string>
+    <string name="sec_export_title">Data export &amp; backup</string>
+    <string name="sec_admin_title">Admin Console</string>
+    <string name="sec_admin_desc">Telemetry, invites, feature flags &amp; Stories CMS</string>
+    <string name="sec_delete_account">Delete account permanently</string>
+    <string name="sec_toast_saved">Saved</string>
+    <string name="sec_toast_error">Action failed</string>
 </resources>

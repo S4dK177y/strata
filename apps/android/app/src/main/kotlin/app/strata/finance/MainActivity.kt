@@ -193,6 +193,7 @@ class MainActivity : AppCompatActivity() {
                                     onCheckUpdates = viewModel::checkForUpdates,
                                     onDownloadUpdate = viewModel::downloadUpdate,
                                     onInstallApk = ::installVerifiedApk,
+                                    onShareFile = ::shareExportedFile,
                                     onSignOut = viewModel::signOut,
                                     openDraftsToken = openDraftsToken
                                 )
@@ -309,5 +310,18 @@ class MainActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         startActivity(installIntent)
+    }
+
+    private fun shareExportedFile(file: File, mimeType: String) {
+        runCatching {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val shareIntent =
+                Intent(Intent.ACTION_SEND).apply {
+                    type = mimeType
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            startActivity(Intent.createChooser(shareIntent, file.name))
+        }
     }
 }

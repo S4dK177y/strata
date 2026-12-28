@@ -48,6 +48,10 @@ import kotlinx.serialization.json.Json
 
 data class OverviewSnapshot(
     val userId: String = "",
+    val role: String = "user",
+    val aal: String = "aal1",
+    val mfaEnabled: Boolean = false,
+    val wrappedSettings: WrappedSettingsDto = WrappedSettingsDto(),
     val displayName: String = "",
     val email: String? = null,
     val baseCurrency: String = "RUB",
@@ -365,6 +369,10 @@ constructor(
 
         return OverviewSnapshot(
             userId = profile?.id.orEmpty(),
+            role = profile?.role ?: "user",
+            aal = profile?.aal ?: "aal1",
+            mfaEnabled = profile?.mfaEnabled ?: false,
+            wrappedSettings = wrapped ?: WrappedSettingsDto(),
             displayName = profile?.displayName.orEmpty(),
             email = profile?.email,
             baseCurrency = profile?.baseCurrency ?: "RUB",

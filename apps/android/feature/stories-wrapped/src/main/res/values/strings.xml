@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sw_wrapped_avatar">Wrapped %1$d</string>
+    <string name="sw_preview_badge">Preview</string>
+    <string name="sw_close">Close</string>
+    <string name="sw_save">Save</string>
+    <string name="sw_cancel">Cancel</string>
+    <string name="sw_no_data">Not enough data for this year yet</string>
+
+    <string name="sw_slide_cashflow">Cashflow</string>
+    <string name="sw_income">Total income</string>
+    <string name="sw_expense">Net expenses</string>
+    <string name="sw_net_balance">Net balance</string>
+    <string name="sw_slide_savings">Savings rate</string>
+    <string name="sw_slide_categories">Top categories</string>
+    <string name="sw_slide_passive">Passive income</string>
+    <string name="sw_passive_total">Earned passively</string>
+    <string name="sw_slide_top_purchase">Biggest purchase</string>
+    <string name="sw_slide_habits">Habits &amp; average</string>
+    <string name="sw_avg_check">Average expense</string>
+    <string name="sw_cost_per_day">Cost per day</string>
+    <string name="sw_slide_debts">Debts &amp; anti-noise</string>
+    <string name="sw_lent_total">Lent out</string>
+    <string name="sw_borrowed_total">Borrowed</string>
+    <string name="sw_anti_fake">Noise filtered</string>
+    <string name="sw_slide_share">Share your year</string>
+    <string name="sw_share_desc">Export a crisp 1080×1920 poster. Privacy Blur irreversibly masks monetary amounts in the PNG.</string>
+    <string name="sw_share_png">Share PNG</string>
+    <string name="sw_share_blurred">Share with Privacy Blur</string>
+
+    <string name="sw_coeffs_title">Wrapped coefficients</string>
+    <string name="sw_coeff_coffee">Coffee price (major)</string>
+    <string name="sw_coeff_shawarma">Shawarma price (major)</string>
+    <string name="sw_coeff_sub">Avg subscription / mo</string>
+    <string name="sw_coeff_hours">Work hours / month</string>
+</resources>

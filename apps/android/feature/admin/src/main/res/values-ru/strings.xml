@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adm_back">Назад</string>
+    <string name="adm_refresh">Обновить</string>
+    <string name="adm_title">Админ-панель</string>
+    <string name="adm_subtitle">Только агрегированная телеметрия</string>
+    <string name="adm_mfa_required_title">Требуется 2FA (AAL2)</string>
+    <string name="adm_mfa_required_desc">Админ-эндпоинты требуют активной сессии AAL2 (TOTP). Включите 2FA в разделе безопасности.</string>
+    <string name="adm_open_security">Открыть безопасность</string>
+
+    <string name="adm_tab_telemetry">Стат.</string>
+    <string name="adm_tab_invites">Инвайты</string>
+    <string name="adm_tab_flags">Флаги</string>
+    <string name="adm_tab_stories">Сторис</string>
+
+    <string name="adm_tel_users">Пользователи</string>
+    <string name="adm_tel_onboarded">Онбординг</string>
+    <string name="adm_tel_invited">По инвайтам</string>
+    <string name="adm_tel_accounts">Счета</string>
+    <string name="adm_tel_txs">Операции</string>
+    <string name="adm_tel_txs_30d">За 30 дней</string>
+    <string name="adm_tel_goals">Цели</string>
+    <string name="adm_tel_debts">Долги</string>
+    <string name="adm_tel_invites">Акт. инвайты</string>
+    <string name="adm_tel_views">Просмотры</string>
+
+    <string name="adm_invite_create">Создать инвайт-код</string>
+    <string name="adm_flag_enabled">Включён</string>
+    <string name="adm_flag_preview">Превью админу</string>
+    <string name="adm_story_create">Создать сторис</string>
+    <string name="adm_published">Опубликован</string>
+    <string name="adm_draft">Черновик</string>
+    <string name="adm_publish">Опубликовать</string>
+    <string name="adm_unpublish">Скрыть</string>
+    <string name="adm_slides_btn">Слайды</string>
+    <string name="adm_create">Создать</string>
+    <string name="adm_cancel">Отмена</string>
+    <string name="adm_close">Закрыть</string>
+</resources>

@@ -46,5 +46,7 @@ include(
     ":feature:capital",
     ":feature:plans",
     ":feature:push-capture",
-    ":feature:widgets"
+    ":feature:widgets",
+    ":feature:stories-wrapped",
+    ":feature:admin"
 )
