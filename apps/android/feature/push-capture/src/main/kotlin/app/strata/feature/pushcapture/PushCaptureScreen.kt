@@ -74,6 +74,8 @@ fun PushCaptureScreen(onBack: () -> Unit, viewModel: PushCaptureViewModel = hilt
     val listenerGranted by viewModel.listenerGranted.collectAsStateWithLifecycle()
     val entries by viewModel.inspectorEntries.collectAsStateWithLifecycle()
     val testerFeedback by viewModel.testerFeedback.collectAsStateWithLifecycle()
+    var showRuleEditor by remember { mutableStateOf(false) }
+    var editingRule by remember { mutableStateOf<CustomPushRule?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer =
@@ -154,6 +156,22 @@ fun PushCaptureScreen(onBack: () -> Unit, viewModel: PushCaptureViewModel = hilt
                 )
             }
 
+            item(key = "custom_rules") {
+                CustomRulesCard(
+                    rules = settings.customRules,
+                    onAddClick = {
+                        editingRule = null
+                        showRuleEditor = true
+                    },
+                    onEditClick = { rule ->
+                        editingRule = rule
+                        showRuleEditor = true
+                    },
+                    onToggle = viewModel::toggleCustomRule,
+                    onDelete = viewModel::deleteCustomRule
+                )
+            }
+
             item(key = "inspector_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -216,6 +234,21 @@ fun PushCaptureScreen(onBack: () -> Unit, viewModel: PushCaptureViewModel = hilt
                 }
             }
         }
+    }
+
+    if (showRuleEditor) {
+        CustomRuleEditorSheet(
+            initialRule = editingRule,
+            onDismiss = {
+                showRuleEditor = false
+                editingRule = null
+            },
+            onSave = { rule ->
+                viewModel.saveCustomRule(rule)
+                showRuleEditor = false
+                editingRule = null
+            }
+        )
     }
 }
 
@@ -397,7 +430,7 @@ private fun ControlsAndBanksCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                BankSource.entries.forEach { bank ->
+                BankSource.NAMED_BANKS.forEach { bank ->
                     StrataBadge(
                         text = if (isRu) bank.displayNameRu else bank.displayNameEn,
                         containerColor = colors.bgElevated,
@@ -406,6 +439,11 @@ private fun ControlsAndBanksCard(
                 }
                 StrataBadge(
                     text = stringResource(R.string.push_sms_badge),
+                    containerColor = colors.bgElevated,
+                    contentColor = colors.textSecondary
+                )
+                StrataBadge(
+                    text = stringResource(R.string.push_heuristic_badge),
                     containerColor = colors.bgElevated,
                     contentColor = colors.textSecondary
                 )
@@ -482,13 +520,15 @@ private fun ParserTesterCard(
                 fontWeight = FontWeight.SemiBold,
                 color = colors.textPrimary
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 BankSource.entries.forEach { bank ->
                     StrataSegmentedPill(
                         label = if (isRu) bank.displayNameRu else bank.displayNameEn,
                         selected = selectedBank == bank,
-                        onClick = { selectedBank = bank },
-                        modifier = Modifier.weight(1f)
+                        onClick = { selectedBank = bank }
                     )
                 }
             }
@@ -511,6 +551,41 @@ private fun ParserTesterCard(
                         text = "Зачисление 1 250 ₽ · Кэшбэк за ноябрь на счёт *9901"
                     }
                 ) { Text(stringResource(R.string.push_sample_alfa), color = colors.accentBrand) }
+                TextButton(
+                    onClick = {
+                        selectedBank = BankSource.TBANK
+                        title = "Т-Банк"
+                        text = "Покупка, карта *4812. 1 490 ₽. ВкусВилл. Доступно 25 300 ₽"
+                    }
+                ) { Text(stringResource(R.string.push_sample_tbank), color = colors.accentBrand) }
+                TextButton(
+                    onClick = {
+                        selectedBank = BankSource.VTB
+                        title = "1000"
+                        text = "Покупка 890,50р *7712 ЛЕНТА Баланс 15 000р"
+                    }
+                ) { Text(stringResource(R.string.push_sample_vtb), color = colors.accentBrand) }
+                TextButton(
+                    onClick = {
+                        selectedBank = BankSource.OZON
+                        title = "Озон Банк"
+                        text = "Оплата 2\u202F499 ₽ · OZON · карта ••1122"
+                    }
+                ) { Text(stringResource(R.string.push_sample_ozon), color = colors.accentBrand) }
+                TextButton(
+                    onClick = {
+                        selectedBank = BankSource.YANDEX_PAY
+                        title = "Яндекс Пэй"
+                        text = "Покупка 540 ₽ Карта Пэй *3390 Яндекс Лавка"
+                    }
+                ) { Text(stringResource(R.string.push_sample_yandex), color = colors.accentBrand) }
+                TextButton(
+                    onClick = {
+                        selectedBank = BankSource.RAIFFEISEN
+                        title = "Raiffeisen"
+                        text = "Pokupka 1 850.00 RUR; Karta *9102; YANDEX.EDA; Dostupno 32 100.00 RUR"
+                    }
+                ) { Text(stringResource(R.string.push_sample_raif), color = colors.accentBrand) }
                 TextButton(
                     onClick = {
                         selectedBank = BankSource.OTP

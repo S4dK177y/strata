@@ -54,7 +54,13 @@ constructor(
 
         val detectedBank =
             forceSource
-                ?: resolveBankSource(packageName, cleanTitle, cleanText, settings.customPackages)
+                ?: resolveBankSource(
+                    packageName = packageName,
+                    title = cleanTitle,
+                    text = cleanText,
+                    customPackages = settings.customPackages,
+                    customRules = settings.customRules
+                )
 
         if (detectedBank == null) {
             // Only record candidate bank packages — never log arbitrary personal chat apps.
@@ -79,7 +85,15 @@ constructor(
 
         return when (
             val outcome =
-                BankNotificationParser.parse(detectedBank, cleanTitle, cleanText, timestampMs, defaultCurrency)
+                BankNotificationParser.parse(
+                    bank = detectedBank,
+                    title = cleanTitle,
+                    text = cleanText,
+                    occurredAtMs = timestampMs,
+                    defaultCurrency = defaultCurrency,
+                    customRules = settings.customRules,
+                    packageName = packageName
+                )
         ) {
             ParseOutcome.SkippedOtp -> PushProcessResult(status = null)
 
@@ -273,15 +287,27 @@ constructor(
         packageName: String,
         title: String,
         text: String,
-        customPackages: Set<String>
+        customPackages: Set<String>,
+        customRules: List<CustomPushRule>
     ): BankSource? {
         val pkg = packageName.trim().lowercase(Locale.ROOT)
+        val matchedRule = CustomRuleEngine.findMatchingRule(customRules, pkg, title, text)
+        if (matchedRule != null) {
+            return matchedRule.resolvedBank()
+                ?: BankSource.detectFromPackage(pkg, customPackages)
+                ?: BankSource.detectHeuristicFromText("$title $text")
+                ?: BankSource.GENERIC
+        }
         if (pkg in BankSource.SMS_PACKAGES) {
-            return BankSource.detectFromSmsSender(title, text)
+            BankSource.detectFromSmsSender(title, text)?.let { return it }
+            return if (BankNotificationParser.looksLikeGenericBankSms(title, text)) BankSource.GENERIC else null
         }
         BankSource.detectFromPackage(pkg, customPackages)?.let { return it }
         if (customPackages.any { it.equals(pkg, ignoreCase = true) }) {
-            return BankSource.detectHeuristicFromText("$title $text") ?: BankSource.SBER
+            return BankSource.detectHeuristicFromText("$title $text") ?: BankSource.GENERIC
+        }
+        if (BankSource.isLikelyBankPackage(pkg) && BankNotificationParser.looksLikeGenericBankSms(title, text)) {
+            return BankSource.GENERIC
         }
         return null
     }

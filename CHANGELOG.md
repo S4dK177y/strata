@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+## [1.2.0] — Android Expanded Bank Parser & Custom Rules (`:feature:push-capture`)
+### Added
+- **5 новых российских банков в `BankSource` / `BankNotificationParser`:** **Т-Банк (Тинькофф)**, **ВТБ** (включая отправитель `1000`), **Озон Банк**, **Яндекс Пэй** (включая проценты по Сейву и игнор баллов Плюса) и **Райффайзен** (включая транслитерированные SMS `RUR` / `Karta` / `Dostupno`). Итого `8` именованных банков + `GENERIC` fallback без `READ_SMS`.
+- **Универсальный эвристический fallback (`looksLikeGenericBankSms`):** распознаёт банковские SMS от любых региональных банков при наличии суммы, банковского глагола и структурного признака (`*1234` / `Баланс` / `Доступно` / `СБП`), не затрагивая личную переписку.
+- **Пользовательские правила парсинга (`CustomPushRule` + `CustomRuleEngine`):** сохраняемые в DataStore правила (`SUBSTRING` и `REGEX` с живой валидацией шаблонов), переопределения типа операции, банка, мерчанта и фильтра пакета, плюс карточки `CustomRulesCard` и редактор `CustomRuleEditorSheet` в `PushCaptureScreen`. Предбуферный `OtpFilter` всегда выполняется первым (невозможно обойти даже regex `.*`).
+- **Покрытие тестами (`ExpandedBanksAndRulesTest`):** фикстуры по всем 5 новым банкам, `\u202F`, `ё → е`, `RUR`, эвристическому fallback, правилам `SUBSTRING`/`REGEX`, JSON roundtrip и блокировке OTP (`0` утечек).
+
+### Changed
+- **UI `:feature:push-capture`:** селектор банков в тесте парсера переведён на адаптивный `FlowRow` (без обрезаний на `360dp`/`412dp`), добавлены примеры для всех 8 банков и OTP-кода, обновлены EN/RU строки; исправлен возможный `NoSuchElementException` для `BankSource.GENERIC.defaultPackages.firstOrNull()`.
+- **Сквозное QA `v1.2.0`:** монорепозиторный гейт (`0 vulnerabilities`), Android checks + `34/34` `:feature:push-capture` unit-тестов, подписанные ABI-split R8 APK (`10200002`/`10200003`/`10200000`, `7.3–7.4 MB`, `SIGNATURE_OK`, `ZERO_GMS_OK`), живое QA на `pixel-dev-api36` (парсинг `Т-Банк` и транслит `Райффайзен`, дедупликация `apush:`, блокировка OTP `0` утечек, сохранение правила `CoffeeRule → CoffeeClub` под R8, синк черновика `android_push` в живой Supabase, `0` крэшей в `logcat`, `TOTAL_LEFTOVERS 0`).
+
 ## [1.1.0] — Atomic Transaction + Debt Creation (`Web ⇄ Android`)
 ### Added
 - **Атомарный Postgres RPC `public.create_transaction_with_debt` (`SECURITY INVOKER`):** строго аддитивная миграция `20261228000001_atomic_transaction_with_debt.sql` с сохранением всех RLS/session/MFA-политик, проверкой владения FK, идемпотентным повтором по `(debt_id, transaction_id)` и `pg_advisory_xact_lock`. При любом конфликте (напр., `external_hash`) или невалидной ссылке частичный долг не создаётся.

@@ -2,7 +2,7 @@
 <resources>
     <string name="push_service_label">Strata · Автоперехват пушей</string>
     <string name="push_channel_name">Черновики из банков</string>
-    <string name="push_channel_desc">Локальные черновики из уведомлений Сбер, Альфа-Банк и ОТП Банк</string>
+    <string name="push_channel_desc">Локальные черновики из уведомлений поддерживаемых банков и пользовательских правил</string>
     <string name="push_notif_title_amount">Черновик: %1$s</string>
     <string name="push_notif_title_hidden">Новый черновик · %1$s</string>
     <string name="push_notif_body_hidden">Сумма скрыта режимом Privacy Blur — нажмите для проверки</string>
@@ -11,7 +11,7 @@
 
     <string name="push_back">Назад</string>
     <string name="push_screen_title">Автоперехват пушей и СМС</string>
-    <string name="push_screen_subtitle">Локальный парсер Сбер, Альфа-Банк и ОТП</string>
+    <string name="push_screen_subtitle">Локальный парсер: 8 банков, СМС и свои правила</string>
     <string name="push_status_active">Доступ к уведомлениям включён</string>
     <string name="push_status_disabled">Нужен доступ к уведомлениям</string>
     <string name="push_badge_on_device">Локально</string>
@@ -28,7 +28,33 @@
     <string name="push_toggle_notify_desc">Кнопки «Подтвердить» и «Изменить»</string>
     <string name="push_supported_banks">Поддерживаемые источники</string>
     <string name="push_sms_badge">СМС в шторке</string>
+    <string name="push_heuristic_badge">Универсальный fallback</string>
     <string name="push_custom_packages">Дополнительные пакеты банков</string>
+
+    <string name="push_rules_title">Свои правила парсинга</string>
+    <string name="push_rules_subtitle">Подстрока или regex (фильтр OTP всегда работает первым)</string>
+    <string name="push_rules_add">Добавить</string>
+    <string name="push_rules_empty">Пока нет своих правил. Добавьте подстроку или regex под любой банк или формат СМС.</string>
+    <string name="push_rule_editor_new">Новое правило парсинга</string>
+    <string name="push_rule_editor_edit">Редактировать правило</string>
+    <string name="push_rule_name_label">Название правила</string>
+    <string name="push_rule_mode_label">Режим совпадения</string>
+    <string name="push_rule_mode_sub">Подстрока</string>
+    <string name="push_rule_mode_regex">Regex</string>
+    <string name="push_rule_pattern_label">Шаблон (подстрока или regex)</string>
+    <string name="push_rule_type_label">Тип операции</string>
+    <string name="push_rule_bank_label">Банк</string>
+    <string name="push_rule_auto">Авто</string>
+    <string name="push_rule_type_expense">Расход</string>
+    <string name="push_rule_type_income">Доход</string>
+    <string name="push_rule_type_passive">Пассивный</string>
+    <string name="push_rule_merchant_label">Название мерчанта (опционально)</string>
+    <string name="push_rule_package_label">Фильтр пакета (опционально)</string>
+    <string name="push_rule_save">Сохранить правило</string>
+    <string name="push_rule_delete_cd">Удалить правило</string>
+    <string name="push_rule_err_empty">Шаблон не может быть пустым</string>
+    <string name="push_rule_err_too_long">Шаблон слишком длинный (макс. 200 символов)</string>
+    <string name="push_rule_err_regex">Некорректное регулярное выражение</string>
 
     <string name="push_tester_title">Тестер парсера</string>
     <string name="push_tester_sender_label">Отправитель / заголовок</string>
@@ -37,6 +63,11 @@
     <string name="push_tester_create_draft">Создать черновик</string>
     <string name="push_sample_sber">Сбер</string>
     <string name="push_sample_alfa">Альфа</string>
+    <string name="push_sample_tbank">Т-Банк</string>
+    <string name="push_sample_vtb">ВТБ</string>
+    <string name="push_sample_ozon">Озон</string>
+    <string name="push_sample_yandex">Яндекс Пэй</string>
+    <string name="push_sample_raif">Райф</string>
     <string name="push_sample_otp">ОТП</string>
     <string name="push_sample_otp_code">OTP-код</string>
     <string name="push_result_otp_blocked">Заблокировано фильтром OTP (не сохранено)</string>

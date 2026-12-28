@@ -33,6 +33,7 @@
   - **PR 16 (`v1.0.0`) — Parity Polish, CI Hardening, Cross-Platform UX/Code Audit & `v1.0.0` Release** ✅ **Completed & Verified**.
 - **Stage 4 (Post-`v1.0.0` Lockstep Improvements):**
   - **v1.1.0 — Atomic Transaction + Debt Creation (`create_transaction_with_debt` RPC, `POST /api/v1/transactions/with-debt`, Web & Android Lockstep)** ✅ **Completed & Verified**.
+  - **v1.2.0 — Expanded `BankNotificationParser` (+5 RU banks, heuristic fallback & custom rules in `:feature:push-capture`)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -167,6 +168,10 @@
   - Migrated Web `QuickAddDialog` and `DebtFormDialog` to single atomic `POST /api/v1/transactions/with-debt` with fingerprinted `atomicAttemptRef` idempotency (removed manual `DELETE` rollback).
   - Added Android lockstep in `:core:network` (`TransactionWithDebt*Dto`, `StrataApiClient.createTransactionWithDebt`, `NetworkClientsTest`) and `:core:data` (`AtomicDebtTxSyncHelper.kt` `partitionBatchWithAtomicDebtPairs`, `DeltaSyncEngine.pushPendingMutations()` ordering parent entities before atomic pairs, `AtomicDebtSyncTest.kt`).
   - Verified full monorepo gate (`npm audit`: `0 vulnerabilities`), Web Playwright E2E (`11/11` passing, including new `v11-atomic-debt-tx.spec.ts` verifying `0` separate `POST /api/v1/debts`, `400`/`409` rollback with `0` orphan debts, and `200` idempotent replay on live Supabase RPC), signed ABI-split R8 `v1.1.0` APKs (`10100002`/`10100003`/`10100000`, `7.3–7.4 MB`, `SIGNATURE_OK`, `ZERO_GMS_OK`), live HTTPS QA on `pixel-dev-api36` against `https://strata-delta-one.vercel.app` (`COLD start 765 ms`, `Alex QA` `lent` `120000` + `Maria QA` `borrowed` `80000`, exact `source = "android"` & `debt_id` parity, `0` crashes in `logcat`), and `TOTAL_LEFTOVERS 0` cleanup.
+- **v1.2.0 — Expanded `BankNotificationParser` & Custom Rules (`:feature:push-capture`):**
+  - Expanded `BankSource` (`TBANK`, `VTB`, `OZON`, `YANDEX_PAY`, `RAIFFEISEN`, plus universal `GENERIC` fallback; `8` named banks total with zero `READ_SMS`), `OtpFilter` (new bank login phrases), and `BankNotificationParser` (`ё → е`, `RUR`, `Karta`/`Schet`, `Dostupno`/`Ostatok`, `looksLikeGenericBankSms`).
+  - Added `CustomPushRule` + `CustomRuleEngine` (`SUBSTRING`/`REGEX` with live validation, DataStore JSON persistence, type/bank/merchant/package overrides, hard pre-buffer `OtpFilter` always running first), `PushCaptureRulesSection` (`CustomRulesCard` + `CustomRuleEditorSheet`), adaptive `FlowRow` bank selector with 8 bank + OTP samples, and EN/RU strings. Fixed `BankSource.GENERIC.defaultPackages.firstOrNull()` guard.
+  - Verified full monorepo gate (`npm audit`: `0 vulnerabilities`), Android checks (`ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug assembleRelease -Pstrata.enableAbiSplits=true`, `34/34` `:feature:push-capture` unit tests passing), signed ABI-split R8 `v1.2.0` APKs (`10200002`/`10200003`/`10200000`, `7.3–7.4 MB`, `SIGNATURE_OK`, `ZERO_GMS_OK`), live R8 QA on `pixel-dev-api36` (T-Bank parse + draft + `external_hash` dedup, OTP block `0` leaks, Raiffeisen translit `RUR`, Custom Rule R8 DataStore persistence `CoffeeRule → CoffeeClub`, Supabase `android_push` `apush:` draft sync parity, `0` crashes in `logcat`), and `TOTAL_LEFTOVERS 0` cleanup. *(Noted minor P3 copy tweak: `:app` Settings subtitle still mentions `Sber, Alfa-Bank, OTP` — update in `v1.3.0`.)*
 
 ## QA & Testing Stage Requirements
 - **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**

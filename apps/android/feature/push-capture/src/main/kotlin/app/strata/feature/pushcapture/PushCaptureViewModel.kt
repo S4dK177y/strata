@@ -68,6 +68,18 @@ constructor(
         viewModelScope.launch { pushPreferencesStore.removeCustomPackage(packageName) }
     }
 
+    fun saveCustomRule(rule: CustomPushRule) {
+        viewModelScope.launch { pushPreferencesStore.upsertCustomRule(rule) }
+    }
+
+    fun toggleCustomRule(ruleId: String, enabled: Boolean) {
+        viewModelScope.launch { pushPreferencesStore.toggleCustomRule(ruleId, enabled) }
+    }
+
+    fun deleteCustomRule(ruleId: String) {
+        viewModelScope.launch { pushPreferencesStore.removeCustomRule(ruleId) }
+    }
+
     fun clearInspector() {
         inspectorBuffer.clear()
         _testerFeedback.value = null
@@ -80,7 +92,14 @@ constructor(
                 return@launch
             }
             if (!createDraft) {
-                val outcome = BankNotificationParser.parse(bank, title, text, System.currentTimeMillis())
+                val outcome =
+                    BankNotificationParser.parse(
+                        bank = bank,
+                        title = title,
+                        text = text,
+                        occurredAtMs = System.currentTimeMillis(),
+                        customRules = settings.value.customRules
+                    )
                 _testerFeedback.value =
                     when (outcome) {
                         ParseOutcome.SkippedOtp -> PushTesterFeedback(status = null, otpBlocked = true)
@@ -120,7 +139,7 @@ constructor(
                         }
                     }
             } else {
-                val pkg = bank.defaultPackages.first()
+                val pkg = bank.defaultPackages.firstOrNull() ?: "app.strata.custom.bank"
                 val res =
                     processor.processIncomingNotification(
                         packageName = pkg,

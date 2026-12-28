@@ -2,7 +2,7 @@
 <resources>
     <string name="push_service_label">Strata Bank Push Capture</string>
     <string name="push_channel_name">Captured bank drafts</string>
-    <string name="push_channel_desc">Local drafts parsed from Sber, Alfa-Bank, and OTP Bank notifications</string>
+    <string name="push_channel_desc">Local drafts parsed from supported bank notifications and custom rules</string>
     <string name="push_notif_title_amount">Draft: %1$s</string>
     <string name="push_notif_title_hidden">New draft · %1$s</string>
     <string name="push_notif_body_hidden">Amount hidden by Privacy Blur — tap to review</string>
@@ -11,7 +11,7 @@
 
     <string name="push_back">Back</string>
     <string name="push_screen_title">Push &amp; SMS auto-capture</string>
-    <string name="push_screen_subtitle">On-device parser for Sber, Alfa-Bank &amp; OTP</string>
+    <string name="push_screen_subtitle">On-device parser for 8 banks, SMS &amp; custom rules</string>
     <string name="push_status_active">Notification access active</string>
     <string name="push_status_disabled">Notification access required</string>
     <string name="push_badge_on_device">On-device</string>
@@ -28,7 +28,33 @@
     <string name="push_toggle_notify_desc">Shows Confirm &amp; Edit actions</string>
     <string name="push_supported_banks">Supported sources</string>
     <string name="push_sms_badge">SMS in shade</string>
+    <string name="push_heuristic_badge">Heuristic fallback</string>
     <string name="push_custom_packages">Custom bank packages</string>
+
+    <string name="push_rules_title">Custom parsing rules</string>
+    <string name="push_rules_subtitle">Substring or regex overrides (OTP filter always runs first)</string>
+    <string name="push_rules_add">Add rule</string>
+    <string name="push_rules_empty">No custom rules yet. Add a substring or regex rule to match any bank or SMS template.</string>
+    <string name="push_rule_editor_new">New parsing rule</string>
+    <string name="push_rule_editor_edit">Edit parsing rule</string>
+    <string name="push_rule_name_label">Rule name</string>
+    <string name="push_rule_mode_label">Match mode</string>
+    <string name="push_rule_mode_sub">Substring</string>
+    <string name="push_rule_mode_regex">Regex</string>
+    <string name="push_rule_pattern_label">Pattern (substring or regex)</string>
+    <string name="push_rule_type_label">Operation type</string>
+    <string name="push_rule_bank_label">Bank source</string>
+    <string name="push_rule_auto">Auto</string>
+    <string name="push_rule_type_expense">Expense</string>
+    <string name="push_rule_type_income">Income</string>
+    <string name="push_rule_type_passive">Passive</string>
+    <string name="push_rule_merchant_label">Merchant override (optional)</string>
+    <string name="push_rule_package_label">App package filter (optional)</string>
+    <string name="push_rule_save">Save rule</string>
+    <string name="push_rule_delete_cd">Delete rule</string>
+    <string name="push_rule_err_empty">Pattern cannot be empty</string>
+    <string name="push_rule_err_too_long">Pattern is too long (max 200 characters)</string>
+    <string name="push_rule_err_regex">Invalid regular expression</string>
 
     <string name="push_tester_title">Parser tester</string>
     <string name="push_tester_sender_label">Sender / Title</string>
@@ -37,6 +63,11 @@
     <string name="push_tester_create_draft">Create draft</string>
     <string name="push_sample_sber">Sber</string>
     <string name="push_sample_alfa">Alfa</string>
+    <string name="push_sample_tbank">T-Bank</string>
+    <string name="push_sample_vtb">VTB</string>
+    <string name="push_sample_ozon">Ozon</string>
+    <string name="push_sample_yandex">Yandex Pay</string>
+    <string name="push_sample_raif">Raiffeisen</string>
     <string name="push_sample_otp">OTP</string>
     <string name="push_sample_otp_code">OTP code</string>
     <string name="push_result_otp_blocked">Blocked by OTP filter (not stored)</string>

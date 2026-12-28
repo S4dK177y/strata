@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -21,7 +22,8 @@ private val Context.pushCaptureDataStore: DataStore<Preferences> by preferencesD
 data class PushCaptureSettings(
     val autoCaptureEnabled: Boolean = true,
     val notifyOnDraft: Boolean = true,
-    val customPackages: Set<String> = emptySet()
+    val customPackages: Set<String> = emptySet(),
+    val customRules: List<CustomPushRule> = emptyList()
 )
 
 @Singleton
@@ -33,7 +35,8 @@ constructor(@param:ApplicationContext private val context: Context) {
             PushCaptureSettings(
                 autoCaptureEnabled = prefs[KEY_ENABLED] ?: true,
                 notifyOnDraft = prefs[KEY_NOTIFY_DRAFT] ?: true,
-                customPackages = prefs[KEY_CUSTOM_PACKAGES].orEmpty()
+                customPackages = prefs[KEY_CUSTOM_PACKAGES].orEmpty(),
+                customRules = CustomRuleEngine.decodeRules(prefs[KEY_CUSTOM_RULES])
             )
         }
 
@@ -62,9 +65,40 @@ constructor(@param:ApplicationContext private val context: Context) {
         }
     }
 
+    suspend fun upsertCustomRule(rule: CustomPushRule) {
+        context.pushCaptureDataStore.edit { prefs ->
+            val current = CustomRuleEngine.decodeRules(prefs[KEY_CUSTOM_RULES]).toMutableList()
+            val idx = current.indexOfFirst { it.id == rule.id }
+            if (idx >= 0) {
+                current[idx] = rule
+            } else {
+                current.add(rule)
+            }
+            prefs[KEY_CUSTOM_RULES] = CustomRuleEngine.encodeRules(current)
+        }
+    }
+
+    suspend fun toggleCustomRule(ruleId: String, enabled: Boolean) {
+        context.pushCaptureDataStore.edit { prefs ->
+            val updated =
+                CustomRuleEngine.decodeRules(prefs[KEY_CUSTOM_RULES]).map { rule ->
+                    if (rule.id == ruleId) rule.copy(enabled = enabled) else rule
+                }
+            prefs[KEY_CUSTOM_RULES] = CustomRuleEngine.encodeRules(updated)
+        }
+    }
+
+    suspend fun removeCustomRule(ruleId: String) {
+        context.pushCaptureDataStore.edit { prefs ->
+            val updated = CustomRuleEngine.decodeRules(prefs[KEY_CUSTOM_RULES]).filterNot { it.id == ruleId }
+            prefs[KEY_CUSTOM_RULES] = CustomRuleEngine.encodeRules(updated)
+        }
+    }
+
     private companion object {
         val KEY_ENABLED = booleanPreferencesKey("auto_capture_enabled")
         val KEY_NOTIFY_DRAFT = booleanPreferencesKey("notify_on_draft")
         val KEY_CUSTOM_PACKAGES = stringSetPreferencesKey("custom_bank_packages")
+        val KEY_CUSTOM_RULES = stringPreferencesKey("custom_push_rules_json")
     }
 }

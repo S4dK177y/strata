@@ -46,6 +46,10 @@ object BankNotificationParser {
         listOf(
             "кэшбэк",
             "кешбэк",
+            "начисление кэшбэка",
+            "начислен кэшбэк",
+            "начислен кешбэк",
+            "keshbek",
             "cashback",
             "вознаграждени",
             "начисление процентов",
@@ -54,7 +58,9 @@ object BankNotificationParser {
             "бонусные рубли",
             "проценты по вкладу",
             "проценты по счету",
-            "проценты по счёту",
+            "проценты по сейву",
+            "проценты по накопительному",
+            "protsenty",
             "дивиденд"
         )
 
@@ -62,8 +68,11 @@ object BankNotificationParser {
         listOf(
             "зачисление",
             "зачислено",
+            "zachislenie",
+            "пополнение карты",
             "пополнение",
             "пополнено",
+            "popolnenie",
             "входящий перевод",
             "перевод от ",
             "получен перевод",
@@ -75,7 +84,8 @@ object BankNotificationParser {
             "аванс",
             "возврат покупки",
             "возврат средств",
-            "возврат ",
+            "возврат",
+            "vozvrat",
             "поступление",
             "получено ",
             "deposit",
@@ -86,22 +96,26 @@ object BankNotificationParser {
     private val EXPENSE_KEYWORDS =
         listOf(
             "покупка",
+            "pokupka",
             "оплата",
             "оплачено",
+            "oplata",
             "списание",
             "списано",
+            "spisanie",
             "перевод по сбп",
             "перевод сбп",
             "исходящий перевод",
             "перевод ",
+            "перевод",
+            "perevod",
             "выдача наличных",
             "снятие наличных",
             "снятие ",
+            "snyatie",
             "выдача ",
-            "платёж",
             "платеж",
             "автоплатеж",
-            "автоплатёж",
             "комиссия",
             "подписка",
             "purchase",
@@ -125,41 +139,62 @@ object BankNotificationParser {
         Regex(
             "(?iu)(?<![\\p{N}*•])([+−–-]?)\\s*" +
                 "((?:\\d{1,3}(?:[\\s\\u00A0\\u202F]\\d{3})+|\\d+)(?:[.,]\\d{1,2})?)" +
-                "[\\s\\u00A0\\u202F]*(₽|руб\\.?|р\\.?|rub|\\$|usd|€|eur)(?![\\p{L}\\p{N}])"
+                "[\\s\\u00A0\\u202F]*(₽|руб\\.?|р\\.?|rub|rur|\\$|usd|€|eur)(?![\\p{L}\\p{N}])"
         )
 
     private val LAST4_REGEX =
         Regex(
-            "(?iu)(?:mir|visa|mastercard|mc|карт[аыуе]|сч[её]т[ауе]?|мир|счет)" +
+            "(?iu)(?:mir|visa|mastercard|mc|карт[аыуе]|karta|сч[её]т[ауе]?|schet|мир|счет)" +
                 "\\s*[-–—]?\\s*(?:[*•·]{1,4})?\\s*(\\d{4})(?!\\d)|(?:[*•·]{1,4})\\s*(\\d{4})(?!\\d)"
         )
 
     private val BALANCE_TAIL_REGEX =
-        Regex("""(?iu)\s*(?:баланс|доступно|остаток|balance)[:\s].*$""")
+        Regex("""(?iu)(?:[.;,]\s*|\s+)(?:баланс|доступно|остаток|balance|dostupno|ostatok)[:\s].*$""")
+
+    private val GENERIC_TX_HINT_REGEX =
+        Regex(
+            "(?iu)(?<![\\p{L}\\p{N}])(?:покупка|списание|списано|оплата|оплачено|зачисление|зачислено|" +
+                "пополнение|пополнено|кэшбэк|кешбэк|возврат|pokupka|spisanie|oplata|zachislenie|" +
+                "popolnenie|vozvrat|cashback)(?![\\p{L}\\p{N}])"
+        )
+
+    private val GENERIC_BANK_STRUCT_REGEX =
+        Regex(
+            "(?iu)(?<![\\p{L}\\p{N}])(?:баланс|доступно|остаток|карт[аыуе]|сч[её]т[ауе]?|сбп|" +
+                "karta|schet|dostupno|ostatok|balance)(?![\\p{L}\\p{N}])"
+        )
 
     private val MERCHANT_CLEAN_PREFIX_REGEX =
         Regex(
             "(?iu)^(?:покупка|оплата|оплачено|списание|списано|зачисление|зачислено|" +
-                "пополнение|пополнено|перевод по сбп|перевод сбп|перевод от|перевод|" +
-                "возврат покупки|возврат средств|возврат|выдача наличных|снятие наличных|" +
-                "снятие|кэшбэк|кешбэк|cashback|платеж|платёж|автоплатеж|автоплатёж|" +
-                "начисление процентов|начислены проценты|поступление|зарплата|аванс)" +
+                "пополнение карты|пополнение|пополнено|перевод по сбп|перевод сбп|перевод через сбп|" +
+                "перевод от|перевод|возврат покупки|возврат средств|возврат|выдача наличных|" +
+                "снятие наличных|снятие|кэшбэк|кешбэк|cashback|платеж|платёж|автоплатеж|автоплатёж|" +
+                "начисление процентов|начислены проценты|поступление|зарплата|аванс|" +
+                "pokupka|spisanie|oplata|zachislenie|popolnenie|vozvrat|perevod)" +
                 "\\s*(?:в|из|от|на|через|по)?\\s*"
         )
 
     private val BANK_NAME_CLEAN_REGEX =
         Regex(
             "(?iu)(?<![\\p{L}\\p{N}])(?:сбербанк|сбер|sberbank|sber|альфа-банк|альфабанк|альфа|" +
-                "alfa-bank|alfabank|отп\\s*банк|отп|otp\\s*bank|otp)(?![\\p{L}\\p{N}])"
+                "alfa-bank|alfabank|т-банк|тбанк|тинькофф|тинькоф|t-bank|tbank|tinkoff|" +
+                "втб-онлайн|втб\\s*онлайн|втб24|втб|vtb24|vtb|" +
+                "озон\\s*банк|озонбанк|ozon\\s*bank|ozonbank|ozon\\s*карта|озон\\s*карта|" +
+                "яндекс\\s*п[эе]й|яндекс\\s*банк|карта\\s*пэй|yandex\\s*pay|yandex\\s*bank|я\\.пэй|" +
+                "райффайзенбанк|райффайзен|raiffeisen|" +
+                "отп\\s*банк|отп|otp\\s*bank|otp)(?![\\p{L}\\p{N}])"
         )
 
     private val TX_WORD_CLEAN_REGEX =
         Regex(
             "(?iu)(?<![\\p{L}\\p{N}])(?:покупка|оплата|оплачено|списание|списано|зачисление|зачислено|" +
-                "пополнение|пополнено|перевод по сбп|перевод сбп|исходящий перевод|" +
-                "входящий перевод|перевод|возврат покупки|возврат средств|возврат|" +
-                "выдача наличных|снятие наличных|снятие|кэшбэк|кешбэк|cashback|" +
-                "начисление процентов|начислены проценты|зарплата|аванс|поступление)(?![\\p{L}\\p{N}])"
+                "пополнение карты|пополнение|пополнено|перевод через сбп|перевод по сбп|перевод сбп|" +
+                "через сбп|по сбп|в сбп|сбп|исходящий перевод|входящий перевод|перевод|" +
+                "возврат покупки|возврат средств|возврат|выдача наличных|снятие наличных|снятие|" +
+                "кэшбэк|кешбэк|keshbek|cashback|начисление процентов|начислены проценты|" +
+                "зарплата|аванс|поступление|pokupka|spisanie|oplata|zachislenie|popolnenie|" +
+                "vozvrat|perevod|snyatie|rur)(?![\\p{L}\\p{N}])"
         )
 
     private val TIMESTAMP_CLEAN_REGEX =
@@ -171,7 +206,8 @@ object BankNotificationParser {
 
     private val CARD_WORD_CLEAN_REGEX =
         Regex(
-            "(?iu)(?<![\\p{L}\\p{N}])(?:mir|visa|mastercard|карт[аыуе]|сч[её]т[ауе]?|мир|счет)(?![\\p{L}\\p{N}])"
+            "(?iu)(?<![\\p{L}\\p{N}])(?:mir|visa|mastercard|карт[аыуе]|karta|сч[её]т[ауе]?|schet|мир|счет)" +
+                "(?![\\p{L}\\p{N}])"
         )
 
     private val MULTI_SPACE_REGEX = Regex("""\s+""")
@@ -180,23 +216,51 @@ object BankNotificationParser {
     private val TRAILING_PREP_REGEX = Regex("""(?iu)\s+(?:со|с|на|по|из|от|в|для)$""")
     private val LEADING_PREP_REGEX = Regex("""(?iu)^(?:со|с|на|по|из|от|в|для)\s+""")
 
+    fun looksLikeGenericBankSms(title: String, text: String): Boolean {
+        val cleanTitle = title.trim()
+        val cleanText = text.trim()
+        val combined = listOf(cleanTitle, cleanText).filter { it.isNotBlank() }.joinToString(". ")
+        if (combined.isBlank() || OtpFilter.isOtp(cleanTitle, cleanText)) return false
+        val lower = combined.lowercase(Locale.ROOT).replace('ё', 'е')
+        if (DECLINED_KEYWORDS.any { lower.contains(it) } || SPAM_KEYWORDS.any { lower.contains(it) }) {
+            return false
+        }
+        val hasAmount = findOperationAmount(stripBalanceTail(combined)) != null
+        val hasTxKeyword = GENERIC_TX_HINT_REGEX.containsMatchIn(lower)
+        val hasStructSignal = LAST4_REGEX.containsMatchIn(combined) || GENERIC_BANK_STRUCT_REGEX.containsMatchIn(lower)
+        return hasAmount && hasTxKeyword && hasStructSignal
+    }
+
     fun parse(
         bank: BankSource,
         title: String,
         text: String,
         occurredAtMs: Long,
-        defaultCurrency: String = "RUB"
+        defaultCurrency: String = "RUB",
+        customRules: List<CustomPushRule> = emptyList(),
+        packageName: String = ""
     ): ParseOutcome {
         val cleanTitle = title.trim()
         val cleanText = text.trim()
         val combined = listOf(cleanTitle, cleanText).filter { it.isNotBlank() }.joinToString(". ")
-        val lower = combined.lowercase(Locale.ROOT)
+        val lower = combined.lowercase(Locale.ROOT).replace('ё', 'е')
         return when {
             combined.isBlank() -> ParseOutcome.SkippedNonTransaction
             OtpFilter.isOtp(cleanTitle, cleanText) -> ParseOutcome.SkippedOtp
             DECLINED_KEYWORDS.any { lower.contains(it) } -> ParseOutcome.SkippedDeclined
             SPAM_KEYWORDS.any { lower.contains(it) } -> ParseOutcome.SkippedNonTransaction
-            else -> parseTransactionBody(bank, cleanTitle, cleanText, combined, lower, occurredAtMs, defaultCurrency)
+            else ->
+                parseTransactionBody(
+                    bank = bank,
+                    cleanTitle = cleanTitle,
+                    cleanText = cleanText,
+                    combined = combined,
+                    lower = lower,
+                    occurredAtMs = occurredAtMs,
+                    defaultCurrency = defaultCurrency,
+                    customRules = customRules,
+                    packageName = packageName
+                )
         }
     }
 
@@ -207,21 +271,30 @@ object BankNotificationParser {
         combined: String,
         lower: String,
         occurredAtMs: Long,
-        defaultCurrency: String
+        defaultCurrency: String,
+        customRules: List<CustomPushRule>,
+        packageName: String
     ): ParseOutcome {
         val amountMatch = findOperationAmount(stripBalanceTail(combined)) ?: return ParseOutcome.SkippedNonTransaction
         val amountMinor = parseMinorAmount(amountMatch.groupValues[2]) ?: return ParseOutcome.SkippedNonTransaction
         if (amountMinor <= 0L) return ParseOutcome.SkippedNonTransaction
 
-        val txType = classifyType(lower, amountMatch.groupValues[1]) ?: return ParseOutcome.SkippedNonTransaction
+        val matchedRule = CustomRuleEngine.findMatchingRule(customRules, packageName, cleanTitle, cleanText)
+        val effectiveBank = matchedRule?.resolvedBank() ?: bank
+        val txType =
+            matchedRule?.resolvedType()
+                ?: classifyType(lower, amountMatch.groupValues[1])
+                ?: if (matchedRule != null) TransactionType.EXPENSE else return ParseOutcome.SkippedNonTransaction
         val currency = normalizeCurrency(amountMatch.groupValues[3], defaultCurrency)
         val last4 = extractLast4(combined)
-        val merchant = extractMerchant(cleanTitle, cleanText, amountMatch.value, last4)
+        val merchant =
+            matchedRule?.merchantOverride?.trim()?.takeIf { it.isNotBlank() }
+                ?: extractMerchant(cleanTitle, cleanText, amountMatch.value, last4)
         val minuteBucket2Min = occurredAtMs / TWO_MINUTES_MS
-        val hash = computeExternalHash(bank, txType, amountMinor, last4, merchant, minuteBucket2Min)
+        val hash = computeExternalHash(effectiveBank, txType, amountMinor, last4, merchant, minuteBucket2Min)
         return ParseOutcome.Parsed(
             ParsedBankTransaction(
-                bank = bank,
+                bank = effectiveBank,
                 type = txType,
                 amountMinor = amountMinor,
                 currency = currency,
@@ -262,7 +335,11 @@ object BankNotificationParser {
     private fun findOperationAmount(text: String): MatchResult? = AMOUNT_REGEX.findAll(text).firstOrNull { match ->
         // Skip numbers explicitly preceded by "баланс" / "доступно" / "остаток"
         val prefix = text.substring(maxOf(0, match.range.first - 14), match.range.first).lowercase(Locale.ROOT)
-        !prefix.contains("баланс") && !prefix.contains("доступно") && !prefix.contains("остаток")
+        !prefix.contains("баланс") &&
+            !prefix.contains("доступно") &&
+            !prefix.contains("остаток") &&
+            !prefix.contains("dostupno") &&
+            !prefix.contains("ostatok")
     }
 
     private fun parseMinorAmount(raw: String): Long? {
@@ -287,7 +364,7 @@ object BankNotificationParser {
     private fun normalizeCurrency(raw: String, fallback: String): String {
         val lower = raw.trim().lowercase(Locale.ROOT)
         return when {
-            lower == "₽" || lower.startsWith("р") || lower == "rub" -> "RUB"
+            lower == "₽" || lower.startsWith("р") || lower == "rub" || lower == "rur" -> "RUB"
             lower == "$" || lower == "usd" -> "USD"
             lower == "€" || lower == "eur" -> "EUR"
             else -> fallback
