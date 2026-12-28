@@ -336,6 +336,12 @@ data class SyncPushResponseDto(
 )
 
 @Serializable
+data class SavingsAccrualRunRequestDto(
+    @SerialName("rule_id") val ruleId: String? = null,
+    @SerialName("period_key") val periodKey: String? = null
+)
+
+@Serializable
 data class SavingsAccrualRunResponseDto(
     val created: List<TransactionDto> = emptyList(),
     @SerialName("skipped_count") val skippedCount: Int = 0,

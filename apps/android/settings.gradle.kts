@@ -42,5 +42,7 @@ include(
     ":core:security",
     ":core:data",
     ":feature:auth",
-    ":feature:operations"
+    ":feature:operations",
+    ":feature:capital",
+    ":feature:plans"
 )

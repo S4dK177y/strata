@@ -17,7 +17,8 @@ import io.ktor.http.isSuccess
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Singleton
 class StrataApiClient
@@ -71,8 +72,14 @@ constructor(
 
     suspend fun syncPush(request: SyncPushRequestDto): SyncPushResponseDto = authedPost("/api/v1/sync/push", request)
 
-    suspend fun runSavingsAccrual(): SavingsAccrualRunResponseDto =
-        authedPost("/api/v1/savings-rules/accrue", JsonObject(emptyMap()))
+    suspend fun runSavingsAccrual(ruleId: String? = null, periodKey: String? = null): SavingsAccrualRunResponseDto {
+        val body =
+            buildJsonObject {
+                if (!ruleId.isNullOrBlank()) put("rule_id", ruleId)
+                if (!periodKey.isNullOrBlank()) put("period_key", periodKey)
+            }
+        return authedPost("/api/v1/savings-rules/accrue", body)
+    }
 
     private suspend inline fun <reified T> authedGet(path: String): T = executeAuthedWithRetry { token ->
         httpClient.get("${baseUrl()}$path") {

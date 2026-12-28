@@ -44,6 +44,12 @@ interface SavingsRuleDao {
     @Query("SELECT * FROM savings_rules WHERE deleted_at IS NULL")
     fun observeActive(): Flow<List<SavingsRuleEntity>>
 
+    @Query("SELECT * FROM savings_rules WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): SavingsRuleEntity?
+
+    @Query("SELECT * FROM savings_rules WHERE account_id = :accountId LIMIT 1")
+    suspend fun getAnyByAccountId(accountId: String): SavingsRuleEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: SavingsRuleEntity)
 
@@ -58,6 +64,12 @@ interface SavingsRuleDao {
 interface CategoryDao {
     @Query("SELECT * FROM categories WHERE deleted_at IS NULL ORDER BY sort_order ASC, name ASC")
     fun observeActive(): Flow<List<CategoryEntity>>
+
+    @Query("SELECT * FROM categories WHERE deleted_at IS NULL ORDER BY sort_order ASC, name ASC")
+    suspend fun getActive(): List<CategoryEntity>
+
+    @Query("SELECT * FROM categories WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): CategoryEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: CategoryEntity)
@@ -74,6 +86,12 @@ interface GoalDao {
     @Query("SELECT * FROM goals WHERE deleted_at IS NULL ORDER BY sort_order ASC, name ASC")
     fun observeActive(): Flow<List<GoalEntity>>
 
+    @Query("SELECT * FROM goals WHERE deleted_at IS NULL ORDER BY sort_order ASC, name ASC")
+    suspend fun getActive(): List<GoalEntity>
+
+    @Query("SELECT * FROM goals WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): GoalEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: GoalEntity)
 
@@ -88,6 +106,9 @@ interface GoalDao {
 interface GoalTransferDao {
     @Query("SELECT * FROM goal_transfers WHERE deleted_at IS NULL ORDER BY occurred_at DESC")
     fun observeActive(): Flow<List<GoalTransferEntity>>
+
+    @Query("SELECT * FROM goal_transfers WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): GoalTransferEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: GoalTransferEntity)
@@ -104,6 +125,9 @@ interface RecurringPaymentDao {
     @Query("SELECT * FROM recurring_payments WHERE deleted_at IS NULL ORDER BY day_of_month ASC, name ASC")
     fun observeActive(): Flow<List<RecurringPaymentEntity>>
 
+    @Query("SELECT * FROM recurring_payments WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): RecurringPaymentEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: RecurringPaymentEntity)
 
@@ -119,6 +143,15 @@ interface RecurringPaymentMarkDao {
     @Query("SELECT * FROM recurring_payment_marks WHERE deleted_at IS NULL")
     fun observeActive(): Flow<List<RecurringPaymentMarkEntity>>
 
+    @Query("SELECT * FROM recurring_payment_marks WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): RecurringPaymentMarkEntity?
+
+    @Query(
+        "SELECT * FROM recurring_payment_marks " +
+            "WHERE recurring_payment_id = :paymentId AND period_key = :periodKey LIMIT 1"
+    )
+    suspend fun getAnyByPaymentAndPeriod(paymentId: String, periodKey: String): RecurringPaymentMarkEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: RecurringPaymentMarkEntity)
 
@@ -133,6 +166,9 @@ interface RecurringPaymentMarkDao {
 interface DebtDao {
     @Query("SELECT * FROM debts WHERE deleted_at IS NULL ORDER BY opened_at ASC")
     fun observeActive(): Flow<List<DebtEntity>>
+
+    @Query("SELECT * FROM debts WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): DebtEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: DebtEntity)

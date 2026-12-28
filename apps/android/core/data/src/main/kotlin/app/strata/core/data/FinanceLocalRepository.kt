@@ -3,7 +3,10 @@ package app.strata.core.data
 import android.content.Context
 import androidx.room.withTransaction
 import app.strata.core.database.AccountEntity
+import app.strata.core.database.CachedProfileEntity
+import app.strata.core.database.CategoryEntity
 import app.strata.core.database.DebtEntity
+import app.strata.core.database.GoalTransferEntity
 import app.strata.core.database.PendingMutationEntity
 import app.strata.core.database.StrataDatabase
 import app.strata.core.database.TransactionEntity
@@ -25,16 +28,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-
-internal val syncPayloadJson =
-    Json {
-        encodeDefaults = true
-        explicitNulls = true
-    }
 
 internal fun nextMonotonicUpdatedAt(previousUpdatedAt: String?, now: Instant = Instant.now()): String {
     val prev = previousUpdatedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
@@ -54,51 +47,6 @@ private fun TransactionType.isDebtType(): Boolean = this == TransactionType.DEBT
     this == TransactionType.DEBT_RECEIVED_BACK ||
     this == TransactionType.DEBT_BORROWED ||
     this == TransactionType.DEBT_PAID_BACK
-
-@Serializable
-internal data class SyncAccountPayload(
-    val name: String,
-    val type: String,
-    val currency: String,
-    @SerialName("initial_balance_minor") val initialBalanceMinor: Long,
-    @SerialName("credit_limit_minor") val creditLimitMinor: Long,
-    @SerialName("bank_name") val bankName: String?,
-    @SerialName("last4_digits") val last4Digits: String?,
-    @SerialName("is_active") val isActive: Boolean,
-    @SerialName("is_default") val isDefault: Boolean,
-    @SerialName("sort_order") val sortOrder: Int,
-    @SerialName("created_at") val createdAt: String
-)
-
-@Serializable
-internal data class SyncDebtPayload(
-    val direction: String,
-    val counterparty: String,
-    @SerialName("amount_minor") val amountMinor: Long,
-    @SerialName("manual_repaid_minor") val manualRepaidMinor: Long,
-    @SerialName("opened_at") val openedAt: String,
-    @SerialName("due_date") val dueDate: String?,
-    val comment: String,
-    @SerialName("created_at") val createdAt: String
-)
-
-@Serializable
-internal data class SyncTransactionPayload(
-    @SerialName("occurred_at") val occurredAt: String,
-    val type: String,
-    @SerialName("amount_minor") val amountMinor: Long,
-    @SerialName("category_id") val categoryId: String?,
-    @SerialName("account_from_id") val accountFromId: String?,
-    @SerialName("account_to_id") val accountToId: String?,
-    @SerialName("goal_id") val goalId: String?,
-    @SerialName("debt_id") val debtId: String?,
-    @SerialName("recurring_payment_id") val recurringPaymentId: String?,
-    val comment: String,
-    val status: String,
-    val source: String,
-    @SerialName("external_hash") val externalHash: String?,
-    @SerialName("created_at") val createdAt: String
-)
 
 data class TransactionDraftInput(
     val occurredAt: String,
@@ -123,26 +71,34 @@ constructor(
     @param:ApplicationContext private val context: Context,
     private val database: StrataDatabase
 ) {
+    val accountEntities: Flow<List<AccountEntity>> = database.accountDao().observeActive()
+
     val accounts: Flow<List<FinanceAccount>> =
-        database.accountDao().observeActive().map { list -> list.map { it.toFinance() } }
+        accountEntities.map { list -> list.map { it.toFinance() } }
 
     val accountCurrencies: Flow<Map<String, String>> =
-        database.accountDao().observeActive().map { list -> list.associate { it.id to it.currency } }
+        accountEntities.map { list -> list.associate { it.id to it.currency } }
 
     val savingsRules: Flow<List<FinanceSavingsRule>> =
         database.savingsRuleDao().observeActive().map { list -> list.map { it.toFinance() } }
 
+    val categoryEntities: Flow<List<CategoryEntity>> = database.categoryDao().observeActive()
+
     val categories: Flow<List<FinanceCategory>> =
-        database.categoryDao().observeActive().map { list -> list.map { it.toFinance() } }
+        categoryEntities.map { list -> list.map { it.toFinance() } }
 
     val categoryIcons: Flow<Map<String, String?>> =
-        database.categoryDao().observeActive().map { list -> list.associate { it.id to it.icon } }
+        categoryEntities.map { list -> list.associate { it.id to it.icon } }
 
     val goals: Flow<List<FinanceGoal>> =
         database.goalDao().observeActive().map { list -> list.map { it.toFinance() } }
 
+    val goalTransferEntities: Flow<List<GoalTransferEntity>> = database.goalTransferDao().observeActive()
+
     val goalTransfers: Flow<List<FinanceGoalTransfer>> =
-        database.goalTransferDao().observeActive().map { list -> list.map { it.toFinance() } }
+        goalTransferEntities.map { list -> list.map { it.toFinance() } }
+
+    val cachedProfile: Flow<CachedProfileEntity?> = database.cachedProfileDao().observe()
 
     val recurringPayments: Flow<List<FinanceRecurringPayment>> =
         database.recurringPaymentDao().observeActive().map { list -> list.map { it.toFinance() } }
@@ -188,22 +144,7 @@ constructor(
                 updatedAt = nowIso,
                 deletedAt = null
             )
-        val payload =
-            syncPayloadJson.encodeToString(
-                SyncAccountPayload(
-                    name = entity.name,
-                    type = entity.type,
-                    currency = entity.currency,
-                    initialBalanceMinor = entity.initialBalanceMinor,
-                    creditLimitMinor = entity.creditLimitMinor,
-                    bankName = entity.bankName,
-                    last4Digits = entity.last4Digits,
-                    isActive = entity.isActive,
-                    isDefault = entity.isDefault,
-                    sortOrder = entity.sortOrder,
-                    createdAt = nowIso
-                )
-            )
+        val payload = encodeAccountPayload(entity)
         database.withTransaction {
             database.accountDao().upsert(entity)
             database.pendingMutationDao().upsert(
@@ -481,36 +422,4 @@ constructor(
         }
         DeltaSyncWorker.enqueueImmediate(context)
     }
-
-    private fun encodeTransactionPayload(entity: TransactionEntity): String = syncPayloadJson.encodeToString(
-        SyncTransactionPayload(
-            occurredAt = entity.occurredAt,
-            type = entity.type,
-            amountMinor = entity.amountMinor,
-            categoryId = entity.categoryId,
-            accountFromId = entity.accountFromId,
-            accountToId = entity.accountToId,
-            goalId = entity.goalId,
-            debtId = entity.debtId,
-            recurringPaymentId = entity.recurringPaymentId,
-            comment = entity.comment,
-            status = entity.status,
-            source = entity.source,
-            externalHash = entity.externalHash?.takeIf { it.isNotBlank() },
-            createdAt = entity.createdAt
-        )
-    )
-
-    private fun encodeDebtPayload(entity: DebtEntity): String = syncPayloadJson.encodeToString(
-        SyncDebtPayload(
-            direction = entity.direction,
-            counterparty = entity.counterparty,
-            amountMinor = entity.amountMinor,
-            manualRepaidMinor = entity.manualRepaidMinor,
-            openedAt = entity.openedAt,
-            dueDate = entity.dueDate,
-            comment = entity.comment,
-            createdAt = entity.createdAt
-        )
-    )
 }

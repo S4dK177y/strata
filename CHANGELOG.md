@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [0.13.0] — PR 13: Android Capital & Plans (Savings/Promo Radar, Recurring, Goals NPER, 2-Way FIFO Debts)
+### Added
+- **`:feature:capital` (11-й модуль Android):** счета (5 типов, Unified Portfolio Allocation, порядок `sort_order`, основная карта `is_default` со звездой `Star`, кредитные метаданные, архив/soft-delete), категории и месячные бюджеты (`CategoryIconPickerSheet`, прогресс-бары по `BalancesEngine.computeCategoryBreakdown`), правила доходности и Промо-радар (`7/14/30` дней, автоначисление, ручной запуск `POST /api/v1/savings-rules/accrue` с мгновенным pull дельты и 1-тап «Зачислить проценты»).
+- **`:feature:plans` (12-й модуль Android):** 4 вкладки в паритете с Web `/plans` (`Копилки` / `Платежи` / `Цели` / `Долги`): регулярные платежи (`RecurringEngine`, 4 цикла, частичные оплаты, отметки и 1-тап «Оплатить»), виртуальные конверты целей (`GoalsEngine`, NPER-прогноз, распределение по счетам хранения, `goal_transfers`, архив) и 2-сторонний реестр долгов (`DebtsEngine` FIFO, дедлайны/просрочки, «Оформить как долг», ручное закрытие/переоткрытие).
+- **Общие компоненты и синк-паритет:** `QuickAddPreset` в `:core:model` и `ReceiptQuickAddSheet`, `CategoryIcons.kt` + `StrataDatePickerDialog` + `StrataProgressBar` + `StrataBadge` в `:core:designsystem`, полные 9 sync-payload DTO в `SyncPayloads.kt` (включая кредитные поля PR 8.5 и явные `null`), разделённые `CapitalRepository` и `PlansRepository` с воскрешением soft-deleted строк по уникальным индексам `UNIQUE(account_id)` и `UNIQUE(recurring_payment_id, period_key)` и эксклюзивностью `is_default`.
+- **Unit-тесты:** `CapitalPlansSyncPayloadTest`, расширенный `DeltaSyncOrderTest` (все 9 сущностей в FK-порядке), `CapitalLogicTest`, `PlansLogicTest` и пресет-тест в `QuickAddFormLogicTest`.
+
+### Fixed
+- **QA (Android `pixel-dev-api36`, debug & signed R8 release `1300003`, cold start `529 ms`):** смещён `StrataToastHost` ниже `ShellTopBar` (`padding(top = 56.dp)`), чтобы тост не перекрывал кнопку синхронизации; выровнены действия в `FlowRow` на карточках платежей и долгов (`itemVerticalAlignment = Alignment.CenterVertically`); сокращена подпись `cap_portfolio_debt` до `Кредитки` / `Credit` против обрезания в Unified Portfolio Allocation. Проверен полный офлайн → онлайн синк 1:1 по всем 9 таблицам Supabase (`0` крэшей в `logcat`).
+
 ## [0.12.0] — PR 12: Android Operations Ledger, Search/Filters & Full Quick Add
 ### Added
 - **`:feature:operations` (10-й модуль Android):** нативная офлайн-лента операций (`OperationsScreen`, `OperationsViewModel`, `OperationsFilterEngine`, `TransactionTypeMeta`) строго на `StrataTheme.colors`, `tabular-nums`, `AmountText` (Privacy Blur) и полных RU/EN ресурсах.

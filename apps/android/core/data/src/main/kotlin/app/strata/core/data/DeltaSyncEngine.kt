@@ -8,6 +8,7 @@ import app.strata.core.database.CachedProfileDao
 import app.strata.core.database.PendingMutationDao
 import app.strata.core.database.PendingMutationEntity
 import app.strata.core.database.StrataDatabase
+import app.strata.core.network.SavingsAccrualRunResponseDto
 import app.strata.core.network.StrataApiClient
 import app.strata.core.network.StrataApiException
 import app.strata.core.network.SyncMutationDto
@@ -109,6 +110,30 @@ constructor(
             Result.failure(e)
         }
     }
+
+    suspend fun runSavingsAccrualNow(ruleId: String? = null): Result<SavingsAccrualRunResponseDto> =
+        syncMutex.withLock {
+            _syncState.value = SyncRunState.Syncing
+            try {
+                val pushed = pushPendingMutations()
+                val response = apiClient.runSavingsAccrual(ruleId = ruleId)
+                val pulled = pullDeltaLoop()
+                val nowMs = System.currentTimeMillis()
+                if (ruleId == null) {
+                    val todayUtc = LocalDate.now(ZoneOffset.UTC).toString()
+                    appMetaDao.put(AppMetaEntity(META_LAST_ACCRUAL_DATE, todayUtc, nowMs))
+                }
+                appMetaDao.put(AppMetaEntity(META_LAST_SYNC_MS, nowMs.toString(), nowMs))
+                _syncState.value = SyncRunState.Succeeded(pushedCount = pushed, pulledCount = pulled, atMs = nowMs)
+                Result.success(response)
+            } catch (e: StrataApiException) {
+                _syncState.value = SyncRunState.Failed(e.message)
+                Result.failure(e)
+            } catch (e: IOException) {
+                _syncState.value = SyncRunState.Failed(e.message ?: "Offline")
+                Result.failure(e)
+            }
+        }
 
     private suspend fun pushPendingMutations(): Int {
         var totalApplied = 0

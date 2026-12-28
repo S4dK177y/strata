@@ -1,0 +1,159 @@
+<resources>
+    <string name="plans_tab_savings">Копилки</string>
+    <string name="plans_tab_recurring">Платежи</string>
+    <string name="plans_tab_goals">Цели</string>
+    <string name="plans_tab_debts">Долги</string>
+
+    <string name="plans_save">Сохранить</string>
+    <string name="plans_cancel">Отмена</string>
+    <string name="plans_clear">Очистить</string>
+    <string name="plans_confirm">Выбрать</string>
+    <string name="plans_edit">Изменить</string>
+    <string name="plans_delete">Удалить</string>
+    <string name="plans_more">Действия</string>
+    <string name="plans_delete_title">Удалить запись?</string>
+    <string name="plans_delete_body">«%1$s» будет удалено (soft-delete) и синхронизировано.</string>
+
+    <string name="plans_toast_saved">Сохранено локально</string>
+    <string name="plans_toast_deleted">Удалено</string>
+    <string name="plans_toast_marked">Отмечено как оплаченное</string>
+    <string name="plans_toast_unmarked">Отметка снята</string>
+    <string name="plans_toast_promoted">Оформлено как долг</string>
+    <string name="plans_toast_closed">Долг закрыт вручную</string>
+    <string name="plans_toast_reopened">Долг открыт снова</string>
+    <string name="plans_toast_transferred">Переведено между целями</string>
+
+    <!-- Recurring -->
+    <string name="rec_summary_title">Регулярные платежи</string>
+    <string name="rec_monthly_total">В месяц</string>
+    <string name="rec_safe_reserve">Резерв в Safe-to-Spend</string>
+    <string name="rec_paid_count">Оплачено: %1$d / %2$d</string>
+    <string name="rec_overdue_badge">Просрочено</string>
+    <string name="rec_due_soon_badge">Скоро</string>
+    <string name="rec_upcoming_badge">Ожидается</string>
+    <string name="rec_paid_badge">Оплачено</string>
+    <string name="rec_paused_badge">Пауза</string>
+    <string name="rec_partial_line">Оплачено %1$s из %2$s · остаток %3$s</string>
+    <string name="rec_add">Новый платёж</string>
+    <string name="rec_edit">Редактировать платёж</string>
+    <string name="rec_empty">Регулярных платежей пока нет. Добавьте аренду, подписки или связь.</string>
+    <string name="rec_mark_paid">Отметить</string>
+    <string name="rec_unmark">Снять</string>
+    <string name="rec_pay">Оплатить</string>
+    <string name="rec_pay_remaining">Доплатить</string>
+    <string name="rec_view_tx">Операция</string>
+    <string name="rec_pause">Пауза</string>
+    <string name="rec_resume">Возобновить</string>
+    <string name="rec_cadence_weekly">Еженедельно</string>
+    <string name="rec_cadence_monthly">Ежемесячно</string>
+    <string name="rec_cadence_quarterly">Ежеквартально</string>
+    <string name="rec_cadence_yearly">Ежегодно</string>
+    <string name="rec_due_date">Срок %1$s</string>
+    <string name="rec_keyword_prefix">Ключ: %1$s</string>
+    <string name="rec_field_name">Название</string>
+    <string name="rec_field_amount">Сумма</string>
+    <string name="rec_field_day">День месяца (1–31)</string>
+    <string name="rec_field_cadence">Периодичность</string>
+    <string name="rec_field_account">Счёт (необязательно)</string>
+    <string name="rec_field_category">Категория (необязательно)</string>
+    <string name="rec_field_keyword">Ключевое слово (необязательно)</string>
+    <string name="rec_field_active">Активен (учитывать в Safe-to-Spend)</string>
+    <string name="rec_none">Нет</string>
+
+    <!-- Goals -->
+    <string name="goal_summary_title">Виртуальные конверты</string>
+    <string name="goal_saved_of">%1$s из %2$s</string>
+    <string name="goal_monthly_plan">План / мес: %1$s</string>
+    <string name="goal_achieved_count">Достигнуто: %1$d / %2$d</string>
+    <string name="goal_allocation_title">Распределение по счетам</string>
+    <string name="goal_allocation_line">Занято %1$s · Свободно %2$s</string>
+    <string name="goal_allocation_over">Перераспределено на %1$s</string>
+    <string name="goal_add">Новая цель</string>
+    <string name="goal_edit">Редактировать цель</string>
+    <string name="goal_transfer">Перевод</string>
+    <string name="goal_transfer_title">Перевод между целями</string>
+    <string name="goal_contribute">Пополнить</string>
+    <string name="goal_archive">В архив</string>
+    <string name="goal_restore">Вернуть</string>
+    <string name="goal_archived_header">Архив целей (%1$d)</string>
+    <string name="goal_empty">Целей пока нет. Создайте конверт и привяжите к накопительному счёту.</string>
+    <string name="goal_priority_high">Высокий</string>
+    <string name="goal_priority_medium">Средний</string>
+    <string name="goal_priority_low">Низкий</string>
+    <string name="goal_achieved">Цель достигнута!</string>
+    <string name="goal_nper_no_plan">Задайте план в месяц для прогноза NPER</string>
+    <string name="goal_nper_preview">Прогноз: %1$s</string>
+    <string name="goal_remaining">Осталось %1$s</string>
+    <string name="goal_field_name">Название цели</string>
+    <string name="goal_field_target">Целевая сумма</string>
+    <string name="goal_field_initial">Начальный остаток</string>
+    <string name="goal_field_monthly">План пополнения / мес</string>
+    <string name="goal_field_priority">Приоритет</string>
+    <string name="goal_field_storage">Счёт хранения</string>
+    <string name="goal_field_from">Откуда</string>
+    <string name="goal_field_to">Куда</string>
+    <string name="goal_field_amount">Сумма</string>
+    <string name="goal_field_comment">Комментарий (необязательно)</string>
+    <string name="goal_need_two">Создайте хотя бы две активные цели для перевода между конвертами.</string>
+
+    <!-- Debts -->
+    <string name="debt_summary_title">Долги 2-Way FIFO</string>
+    <string name="debt_lent_total">Мне должны</string>
+    <string name="debt_borrowed_total">Я должен</string>
+    <string name="debt_net_total">Сальдо долгов</string>
+    <string name="debt_filter_all">Все</string>
+    <string name="debt_filter_lent">Мне должны</string>
+    <string name="debt_filter_borrowed">Я должен</string>
+    <string name="debt_add">Новый долг</string>
+    <string name="debt_edit">Редактировать долг</string>
+    <string name="debt_empty">В этом фильтре нет открытых долгов.</string>
+    <string name="debt_from_tx_badge">Из операции</string>
+    <string name="debt_overdue_badge">Просрочено</string>
+    <string name="debt_promote">Оформить как долг</string>
+    <string name="debt_record_repay">Записать возврат</string>
+    <string name="debt_view_last">Последняя оп.</string>
+    <string name="debt_close_manual">Закрыть вручную</string>
+    <string name="debt_reopen">Переоткрыть</string>
+    <string name="debt_closed_header">Закрытые долги (%1$d)</string>
+    <string name="debt_opened_line">Открыт %1$s</string>
+    <string name="debt_due_line">Срок %1$s</string>
+    <string name="debt_repaid_hint">FIFO возвраты: %1$s</string>
+    <string name="debt_manual_hint">Вручную: %1$s</string>
+    <string name="debt_remaining">Остаток %1$s</string>
+    <string name="debt_unnamed">Контрагент</string>
+    <string name="debt_field_direction">Направление</string>
+    <string name="debt_field_counterparty">Человек / организация</string>
+    <string name="debt_field_amount">Сумма долга</string>
+    <string name="debt_field_manual_repaid">Погашено вручную</string>
+    <string name="debt_field_opened">Дата открытия</string>
+    <string name="debt_field_due">Срок возврата (необязательно)</string>
+    <string name="debt_field_comment">Комментарий (необязательно)</string>
+    <string name="debt_field_create_tx">Создать операцию по счёту</string>
+    <string name="debt_field_account">Счёт</string>
+
+    <string name="plans_err_name">Введите название</string>
+    <string name="plans_err_amount">Введите положительную сумму</string>
+    <string name="plans_err_day">Укажите день от 1 до 31</string>
+    <string name="plans_err_same_goal">Выберите две разные цели</string>
+    <string name="plans_err_manual_exceeds">Ручной возврат не может превышать сумму долга</string>
+    <string name="plans_err_counterparty">Укажите контрагента</string>
+
+    <plurals name="goal_months">
+        <item quantity="one">%1$d месяц</item>
+        <item quantity="few">%1$d месяца</item>
+        <item quantity="many">%1$d месяцев</item>
+        <item quantity="other">%1$d месяца</item>
+    </plurals>
+    <plurals name="plans_days_left">
+        <item quantity="one">Остался %1$d день</item>
+        <item quantity="few">Осталось %1$d дня</item>
+        <item quantity="many">Осталось %1$d дней</item>
+        <item quantity="other">Осталось %1$d дней</item>
+    </plurals>
+    <plurals name="plans_days_overdue">
+        <item quantity="one">Просрочено на %1$d день</item>
+        <item quantity="few">Просрочено на %1$d дня</item>
+        <item quantity="many">Просрочено на %1$d дней</item>
+        <item quantity="other">Просрочено на %1$d дней</item>
+    </plurals>
+</resources>

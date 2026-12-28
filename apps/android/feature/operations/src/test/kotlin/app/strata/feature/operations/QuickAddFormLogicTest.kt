@@ -137,4 +137,42 @@ class QuickAddFormLogicTest {
             )
         )
     }
+
+    @Test
+    fun debtRepaymentPresetWithLinkedDebtDoesNotRequireNewCounterparty() {
+        assertEquals(
+            QuickAddValidationResult.Valid(250_000L),
+            QuickAddFormLogic.validate(
+                QuickAddValidationInput(
+                    amountInput = QuickAddFormLogic.minorToEditableInput(250_000L),
+                    type = TransactionType.DEBT_RECEIVED_BACK,
+                    isDraft = false,
+                    isEditing = false,
+                    accountFromId = "a1",
+                    accountToId = null,
+                    debtId = "d1",
+                    addToDebts = false,
+                    debtCounterparty = "",
+                    comment = "Alex"
+                )
+            )
+        )
+        assertEquals(
+            QuickAddValidationResult.Valid(400_000L),
+            QuickAddFormLogic.validate(
+                QuickAddValidationInput(
+                    amountInput = QuickAddFormLogic.minorToEditableInput(400_000L),
+                    type = TransactionType.DEBT_GIVEN,
+                    isDraft = false,
+                    isEditing = false,
+                    accountFromId = "a1",
+                    accountToId = null,
+                    debtId = null,
+                    addToDebts = true,
+                    debtCounterparty = "",
+                    comment = "Bob"
+                )
+            )
+        )
+    }
 }

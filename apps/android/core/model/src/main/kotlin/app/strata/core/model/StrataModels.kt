@@ -79,3 +79,16 @@ sealed interface UpdateCheckState {
 
     data class Error(val message: String) : UpdateCheckState
 }
+
+data class QuickAddPreset(
+    val typeWireName: String? = null,
+    val amountMinor: Long? = null,
+    val accountFromId: String? = null,
+    val accountToId: String? = null,
+    val categoryId: String? = null,
+    val goalId: String? = null,
+    val debtId: String? = null,
+    val recurringPaymentId: String? = null,
+    val comment: String? = null,
+    val isDraft: Boolean = false
+)

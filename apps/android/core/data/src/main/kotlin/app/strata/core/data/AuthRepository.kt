@@ -13,6 +13,7 @@ import app.strata.core.network.SignUpOutcome
 import app.strata.core.network.StrataApiClient
 import app.strata.core.network.StrataApiException
 import app.strata.core.network.SupabaseGoTrueClient
+import app.strata.core.network.WrappedSettingsDto
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 sealed interface AuthGateState {
     data object Loading : AuthGateState
@@ -49,6 +52,7 @@ constructor(
     private val preferencesStore: UpdatePreferencesStore,
     private val syncEngine: DeltaSyncEngine
 ) {
+    private val profileJson = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _gateState = MutableStateFlow<AuthGateState>(AuthGateState.Loading)
     val gateState: StateFlow<AuthGateState> = _gateState.asStateFlow()
@@ -180,6 +184,30 @@ constructor(
             )
         runCatching {
             val updated = apiClient.patchMe(patch).toCachedEntity()
+            cachedProfileDao.upsert(updated)
+            if (_gateState.value is AuthGateState.Authenticated) {
+                _gateState.value = AuthGateState.Authenticated(updated)
+            }
+        }
+    }
+
+    suspend fun updatePromoWarningDays(days: Int): Result<Unit> {
+        val validDays = if (days in listOf(7, 14, 30)) days else 14
+        val current = cachedProfileDao.get()
+        val existingWrapped =
+            current?.wrappedSettingsJson?.let {
+                runCatching { profileJson.decodeFromString<WrappedSettingsDto>(it) }.getOrNull()
+            } ?: WrappedSettingsDto()
+        val merged = existingWrapped.copy(promoWarningDays = validDays)
+        if (current != null) {
+            val optimistic = current.copy(wrappedSettingsJson = profileJson.encodeToString(merged))
+            cachedProfileDao.upsert(optimistic)
+            if (_gateState.value is AuthGateState.Authenticated) {
+                _gateState.value = AuthGateState.Authenticated(optimistic)
+            }
+        }
+        return runCatching {
+            val updated = apiClient.patchMe(ProfilePatchRequestDto(wrappedSettings = merged)).toCachedEntity()
             cachedProfileDao.upsert(updated)
             if (_gateState.value is AuthGateState.Authenticated) {
                 _gateState.value = AuthGateState.Authenticated(updated)

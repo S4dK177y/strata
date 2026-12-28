@@ -1,0 +1,150 @@
+<resources>
+    <string name="cap_tab_accounts">Accounts</string>
+    <string name="cap_tab_categories">Categories</string>
+    <string name="cap_tab_yield">Yield</string>
+
+    <string name="cap_portfolio_title">Portfolio allocation</string>
+    <string name="cap_portfolio_net">Net accounts balance</string>
+    <string name="cap_portfolio_liquid">Liquid</string>
+    <string name="cap_portfolio_savings">Savings</string>
+    <string name="cap_portfolio_debt">Credit</string>
+    <string name="cap_portfolio_credit_avail">Available credit: %1$s</string>
+
+    <string name="cap_add_account">Add account</string>
+    <string name="cap_edit_account">Edit account</string>
+    <string name="cap_reorder">Reorder</string>
+    <string name="cap_done">Done</string>
+    <string name="cap_show_archived">Archived</string>
+    <string name="cap_group_daily">Daily</string>
+    <string name="cap_group_savings">Savings &amp; deposits</string>
+    <string name="cap_group_credit">Credit cards</string>
+    <string name="cap_group_archived">Archived</string>
+    <string name="cap_accounts_empty">No accounts yet. Add your first card, cash wallet, or deposit.</string>
+
+    <string name="cap_type_debit">Debit</string>
+    <string name="cap_type_credit">Credit</string>
+    <string name="cap_type_cash">Cash</string>
+    <string name="cap_type_savings">Savings</string>
+    <string name="cap_type_deposit">Deposit</string>
+
+    <string name="cap_primary_badge">Primary</string>
+    <string name="cap_set_primary">Set as primary</string>
+    <string name="cap_quick_op">Quick add</string>
+    <string name="cap_yield_rule">Yield rule</string>
+    <string name="cap_archive">Archive</string>
+    <string name="cap_restore">Restore</string>
+    <string name="cap_delete">Delete</string>
+    <string name="cap_edit">Edit</string>
+    <string name="cap_save">Save</string>
+    <string name="cap_cancel">Cancel</string>
+    <string name="cap_clear">Clear</string>
+    <string name="cap_confirm">Apply</string>
+    <string name="cap_more_actions">More actions</string>
+    <string name="cap_move_up">Move up</string>
+    <string name="cap_move_down">Move down</string>
+
+    <string name="cap_credit_avail_short">Avail. %1$s / %2$s</string>
+    <string name="cap_credit_due_day">Due day: %1$d</string>
+    <string name="cap_credit_grace_until">Grace until %1$s</string>
+    <string name="cap_credit_min_pay">Min. %1$s</string>
+
+    <string name="cap_field_name">Name</string>
+    <string name="cap_field_type">Type</string>
+    <string name="cap_field_currency">Currency</string>
+    <string name="cap_field_initial_balance">Initial balance</string>
+    <string name="cap_field_credit_limit">Credit limit</string>
+    <string name="cap_field_credit_due_day">Payment due day (1–31)</string>
+    <string name="cap_field_credit_grace_date">Grace period end date</string>
+    <string name="cap_field_credit_min_payment">Minimum payment</string>
+    <string name="cap_field_bank">Bank</string>
+    <string name="cap_field_last4">Last 4 digits</string>
+    <string name="cap_field_is_default">Primary card for quick add</string>
+    <string name="cap_field_is_active">Active account</string>
+
+    <string name="cap_cat_expenses">Expenses</string>
+    <string name="cap_cat_income">Income</string>
+    <string name="cap_add_category">Add category</string>
+    <string name="cap_edit_category">Edit category</string>
+    <string name="cap_change_icon">Change icon</string>
+    <string name="cap_pick_icon">Choose icon</string>
+    <string name="cap_categories_empty">No categories in this tab yet.</string>
+    <string name="cap_budget_summary_title">Monthly budget</string>
+    <string name="cap_budget_spent_of">%1$s of %2$s</string>
+    <string name="cap_budget_no_limit">No limit set</string>
+    <string name="cap_budget_over">Over limit</string>
+    <string name="cap_passive_badge">Passive</string>
+    <string name="cap_field_monthly_limit">Monthly limit (optional)</string>
+    <string name="cap_field_is_passive">Passive income (cashback, interest)</string>
+    <string name="cap_field_hint">Hint / notes (optional)</string>
+
+    <string name="cap_savings_title">Yield &amp; Promo Radar</string>
+    <string name="cap_savings_tracked_balance">Tracked balance</string>
+    <string name="cap_savings_weighted_rate">Avg. rate</string>
+    <string name="cap_savings_monthly_est">Est. / month</string>
+    <string name="cap_savings_annual_est">Est. / year</string>
+    <string name="cap_savings_warning_window">Alert window</string>
+    <string name="cap_savings_days_7">7d</string>
+    <string name="cap_savings_days_14">14d</string>
+    <string name="cap_savings_days_30">30d</string>
+    <string name="cap_savings_add_rule">Add rule</string>
+    <string name="cap_savings_edit_rule">Edit yield rule</string>
+    <string name="cap_savings_check_accrual">Run accrual</string>
+    <string name="cap_savings_accrue_now">Accrue now</string>
+    <string name="cap_savings_record_interest">Record interest</string>
+    <string name="cap_savings_empty">No yield rules yet. Attach rates to savings, deposit, or debit accounts.</string>
+    <string name="cap_savings_unconfigured">Accounts without yield rules</string>
+    <string name="cap_savings_status_active">Promo active</string>
+    <string name="cap_savings_status_soon">Expiring soon</string>
+    <string name="cap_savings_status_expired">Promo expired</string>
+    <string name="cap_savings_status_base">Base rate</string>
+    <string name="cap_savings_rates_line">Base %1$s · Promo %2$s</string>
+    <string name="cap_savings_promo_until">Promo until %1$s</string>
+    <string name="cap_savings_accrual_daily">Daily balance</string>
+    <string name="cap_savings_accrual_min">Min. balance</string>
+    <string name="cap_savings_capitalization">Capitalization</string>
+    <string name="cap_savings_auto_badge">Auto · day %1$d (%2$s)</string>
+    <string name="cap_savings_last_accrued">Last accrued: %1$s</string>
+    <string name="cap_savings_auto_title">Auto-accrual</string>
+    <string name="cap_savings_auto_enabled">Enable monthly auto-accrual</string>
+    <string name="cap_savings_auto_mode_draft">Draft</string>
+    <string name="cap_savings_auto_mode_confirmed">Confirmed</string>
+    <string name="cap_savings_payout_day">Payout day (1–31)</string>
+    <string name="cap_savings_payout_account">Payout account</string>
+    <string name="cap_savings_same_account">Same account</string>
+    <string name="cap_savings_base_rate">Base rate (%)</string>
+    <string name="cap_savings_promo_rate">Promo rate (%)</string>
+    <string name="cap_savings_promo_end_date">Promo end date</string>
+    <string name="cap_savings_min_override">Min. balance override (optional)</string>
+    <string name="cap_savings_preview_title">Live forecast</string>
+    <string name="cap_savings_no_eligible">All eligible accounts already have yield rules.</string>
+
+    <string name="cap_err_name_required">Enter a name</string>
+    <string name="cap_err_invalid_amount">Enter a valid amount</string>
+    <string name="cap_err_invalid_day">Enter a day from 1 to 31</string>
+    <string name="cap_err_invalid_rate">Enter a rate between 0 and 100%</string>
+    <string name="cap_err_account_required">Select an account</string>
+    <string name="cap_err_last4">Enter exactly 4 digits</string>
+
+    <string name="cap_delete_confirm_title">Delete item?</string>
+    <string name="cap_delete_account_body">\"%1$s\" will be soft-deleted and synced across devices.</string>
+    <string name="cap_delete_category_body">\"%1$s\" will be soft-deleted. Past operations keep their amounts.</string>
+    <string name="cap_delete_rule_body">Yield rule for \"%1$s\" will be removed.</string>
+
+    <string name="cap_toast_saved">Saved offline</string>
+    <string name="cap_toast_deleted">Deleted</string>
+    <string name="cap_toast_primary_set">Primary card updated</string>
+    <string name="cap_toast_order_saved">Account order saved</string>
+    <string name="cap_toast_window_saved">Alert window updated</string>
+    <string name="cap_toast_accrual_created">Accrual completed: +%1$d</string>
+    <string name="cap_toast_accrual_none">No due accruals to post</string>
+    <string name="cap_toast_accrual_offline">Accrual requires an internet connection</string>
+
+    <plurals name="cap_days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <plurals name="cap_accounts_count">
+        <item quantity="one">%1$d account</item>
+        <item quantity="other">%1$d accounts</item>
+    </plurals>
+</resources>

@@ -1,0 +1,154 @@
+<resources>
+    <string name="cap_tab_accounts">Счета</string>
+    <string name="cap_tab_categories">Категории</string>
+    <string name="cap_tab_yield">Доходность</string>
+
+    <string name="cap_portfolio_title">Структура портфеля</string>
+    <string name="cap_portfolio_net">Чистый остаток по счетам</string>
+    <string name="cap_portfolio_liquid">Ликвидные</string>
+    <string name="cap_portfolio_savings">Накопления</string>
+    <string name="cap_portfolio_debt">Кредитки</string>
+    <string name="cap_portfolio_credit_avail">Доступный лимит: %1$s</string>
+
+    <string name="cap_add_account">Новый счёт</string>
+    <string name="cap_edit_account">Редактировать счёт</string>
+    <string name="cap_reorder">Порядок</string>
+    <string name="cap_done">Готово</string>
+    <string name="cap_show_archived">Архив</string>
+    <string name="cap_group_daily">На каждый день</string>
+    <string name="cap_group_savings">Накопления и вклады</string>
+    <string name="cap_group_credit">Кредитные карты</string>
+    <string name="cap_group_archived">Архив</string>
+    <string name="cap_accounts_empty">Счетов пока нет. Добавьте первую карту, наличные или вклад.</string>
+
+    <string name="cap_type_debit">Дебетовая</string>
+    <string name="cap_type_credit">Кредитная</string>
+    <string name="cap_type_cash">Наличные</string>
+    <string name="cap_type_savings">Накопительный</string>
+    <string name="cap_type_deposit">Вклад</string>
+
+    <string name="cap_primary_badge">Основная</string>
+    <string name="cap_set_primary">Сделать основной</string>
+    <string name="cap_quick_op">Операция</string>
+    <string name="cap_yield_rule">Ставка</string>
+    <string name="cap_archive">В архив</string>
+    <string name="cap_restore">Восстановить</string>
+    <string name="cap_delete">Удалить</string>
+    <string name="cap_edit">Изменить</string>
+    <string name="cap_save">Сохранить</string>
+    <string name="cap_cancel">Отмена</string>
+    <string name="cap_clear">Очистить</string>
+    <string name="cap_confirm">Выбрать</string>
+    <string name="cap_more_actions">Действия</string>
+    <string name="cap_move_up">Выше</string>
+    <string name="cap_move_down">Ниже</string>
+
+    <string name="cap_credit_avail_short">Доступно %1$s / %2$s</string>
+    <string name="cap_credit_due_day">Платёж до %1$d числа</string>
+    <string name="cap_credit_grace_until">Грейс до %1$s</string>
+    <string name="cap_credit_min_pay">Мин. платёж %1$s</string>
+
+    <string name="cap_field_name">Название</string>
+    <string name="cap_field_type">Тип</string>
+    <string name="cap_field_currency">Валюта</string>
+    <string name="cap_field_initial_balance">Начальный баланс</string>
+    <string name="cap_field_credit_limit">Кредитный лимит</string>
+    <string name="cap_field_credit_due_day">День платежа (1–31)</string>
+    <string name="cap_field_credit_grace_date">Окончание грейс-периода</string>
+    <string name="cap_field_credit_min_payment">Минимальный платёж</string>
+    <string name="cap_field_bank">Банк</string>
+    <string name="cap_field_last4">Последние 4 цифры</string>
+    <string name="cap_field_is_default">Основная карта по умолчанию</string>
+    <string name="cap_field_is_active">Активный счёт</string>
+
+    <string name="cap_cat_expenses">Расходы</string>
+    <string name="cap_cat_income">Доходы</string>
+    <string name="cap_add_category">Новая категория</string>
+    <string name="cap_edit_category">Редактировать категорию</string>
+    <string name="cap_change_icon">Сменить иконку</string>
+    <string name="cap_pick_icon">Выбор иконки</string>
+    <string name="cap_categories_empty">В этой вкладке пока нет категорий.</string>
+    <string name="cap_budget_summary_title">Бюджет на месяц</string>
+    <string name="cap_budget_spent_of">%1$s из %2$s</string>
+    <string name="cap_budget_no_limit">Лимит не задан</string>
+    <string name="cap_budget_over">Превышен лимит</string>
+    <string name="cap_passive_badge">Пассивный</string>
+    <string name="cap_field_monthly_limit">Месячный лимит (необязательно)</string>
+    <string name="cap_field_is_passive">Пассивный доход (кэшбэк, проценты)</string>
+    <string name="cap_field_hint">Подсказка (необязательно)</string>
+
+    <string name="cap_savings_title">Доходность и Промо-радар</string>
+    <string name="cap_savings_tracked_balance">Под процентом</string>
+    <string name="cap_savings_weighted_rate">Средняя ставка</string>
+    <string name="cap_savings_monthly_est">Прогноз / мес</string>
+    <string name="cap_savings_annual_est">Прогноз / год</string>
+    <string name="cap_savings_warning_window">Окно тревоги</string>
+    <string name="cap_savings_days_7">7 дн</string>
+    <string name="cap_savings_days_14">14 дн</string>
+    <string name="cap_savings_days_30">30 дн</string>
+    <string name="cap_savings_add_rule">Добавить правило</string>
+    <string name="cap_savings_edit_rule">Правило доходности</string>
+    <string name="cap_savings_check_accrual">Начислить %</string>
+    <string name="cap_savings_accrue_now">Запустить сейчас</string>
+    <string name="cap_savings_record_interest">Зачислить проценты</string>
+    <string name="cap_savings_empty">Правил доходности пока нет. Привяжите ставки к накопительным счетам и вкладам.</string>
+    <string name="cap_savings_unconfigured">Счета без правила доходности</string>
+    <string name="cap_savings_status_active">Промо активно</string>
+    <string name="cap_savings_status_soon">Скоро истекает</string>
+    <string name="cap_savings_status_expired">Промо истекло</string>
+    <string name="cap_savings_status_base">Базовая ставка</string>
+    <string name="cap_savings_rates_line">База %1$s · Промо %2$s</string>
+    <string name="cap_savings_promo_until">Промо до %1$s</string>
+    <string name="cap_savings_accrual_daily">Ежедневный остаток</string>
+    <string name="cap_savings_accrual_min">Минимальный остаток</string>
+    <string name="cap_savings_capitalization">Капитализация</string>
+    <string name="cap_savings_auto_badge">Авто · %1$d число (%2$s)</string>
+    <string name="cap_savings_last_accrued">Последнее начисление: %1$s</string>
+    <string name="cap_savings_auto_title">Автоначисление</string>
+    <string name="cap_savings_auto_enabled">Включить ежемесячное автоначисление</string>
+    <string name="cap_savings_auto_mode_draft">Черновик</string>
+    <string name="cap_savings_auto_mode_confirmed">Подтверждено</string>
+    <string name="cap_savings_payout_day">День выплаты (1–31)</string>
+    <string name="cap_savings_payout_account">Счёт зачисления</string>
+    <string name="cap_savings_same_account">Этот же счёт</string>
+    <string name="cap_savings_base_rate">Базовая ставка (%)</string>
+    <string name="cap_savings_promo_rate">Промо-ставка (%)</string>
+    <string name="cap_savings_promo_end_date">Конец промо-периода</string>
+    <string name="cap_savings_min_override">Переопределить мин. остаток</string>
+    <string name="cap_savings_preview_title">Живой прогноз</string>
+    <string name="cap_savings_no_eligible">Для всех подходящих счетов уже заданы правила.</string>
+
+    <string name="cap_err_name_required">Введите название</string>
+    <string name="cap_err_invalid_amount">Введите корректную сумму</string>
+    <string name="cap_err_invalid_day">Укажите день от 1 до 31</string>
+    <string name="cap_err_invalid_rate">Укажите ставку от 0 до 100%</string>
+    <string name="cap_err_account_required">Выберите счёт</string>
+    <string name="cap_err_last4">Введите ровно 4 цифры</string>
+
+    <string name="cap_delete_confirm_title">Удалить запись?</string>
+    <string name="cap_delete_account_body">«%1$s» будет скрыт (soft-delete) и синхронизирован.</string>
+    <string name="cap_delete_category_body">«%1$s» будет удалена. Прошлые операции сохранят суммы.</string>
+    <string name="cap_delete_rule_body">Правило доходности для «%1$s» будет удалено.</string>
+
+    <string name="cap_toast_saved">Сохранено локально</string>
+    <string name="cap_toast_deleted">Удалено</string>
+    <string name="cap_toast_primary_set">Основная карта обновлена</string>
+    <string name="cap_toast_order_saved">Порядок счетов сохранён</string>
+    <string name="cap_toast_window_saved">Окно тревоги обновлено</string>
+    <string name="cap_toast_accrual_created">Начисление выполнено: +%1$d</string>
+    <string name="cap_toast_accrual_none">Нет новых начислений за период</string>
+    <string name="cap_toast_accrual_offline">Для начисления нужно подключение к сети</string>
+
+    <plurals name="cap_days_left">
+        <item quantity="one">Остался %1$d день</item>
+        <item quantity="few">Осталось %1$d дня</item>
+        <item quantity="many">Осталось %1$d дней</item>
+        <item quantity="other">Осталось %1$d дней</item>
+    </plurals>
+    <plurals name="cap_accounts_count">
+        <item quantity="one">%1$d счёт</item>
+        <item quantity="few">%1$d счёта</item>
+        <item quantity="many">%1$d счетов</item>
+        <item quantity="other">%1$d счёта</item>
+    </plurals>
+</resources>

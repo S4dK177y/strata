@@ -76,18 +76,26 @@ import app.strata.core.finance.TransactionType
 import app.strata.core.model.AccentPalette
 import app.strata.core.model.AppLocale
 import app.strata.core.model.AppReleaseInfo
+import app.strata.core.model.QuickAddPreset
 import app.strata.core.model.ThemeMode
 import app.strata.core.model.UpdateCheckState
 import app.strata.core.security.AppLockSettings
 import app.strata.design.tokens.StrataTokens
+import app.strata.feature.capital.CapitalScreen
+import app.strata.feature.capital.CapitalViewModel
+import app.strata.feature.capital.R as CapR
+import app.strata.feature.capital.SavingsRadarSection
 import app.strata.feature.operations.OperationsScreen
 import app.strata.feature.operations.OperationsViewModel
 import app.strata.feature.operations.R as OpsR
 import app.strata.feature.operations.ReceiptQuickAddSheet
+import app.strata.feature.plans.PlansScreen
+import app.strata.feature.plans.PlansViewModel
+import app.strata.feature.plans.R as PlansR
 import java.io.File
 
 private sealed interface QuickAddTarget {
-    data object New : QuickAddTarget
+    data class New(val preset: QuickAddPreset? = null) : QuickAddTarget
 
     data class Edit(val transaction: FinanceTransaction) : QuickAddTarget
 }
@@ -120,9 +128,13 @@ fun MainShellScreen(
     onDownloadUpdate: (AppReleaseInfo) -> Unit,
     onInstallApk: (File) -> Unit,
     onSignOut: () -> Unit,
-    operationsViewModel: OperationsViewModel = hiltViewModel()
+    operationsViewModel: OperationsViewModel = hiltViewModel(),
+    capitalViewModel: CapitalViewModel = hiltViewModel(),
+    plansViewModel: PlansViewModel = hiltViewModel()
 ) {
     val opsState by operationsViewModel.uiState.collectAsStateWithLifecycle()
+    val capitalState by capitalViewModel.uiState.collectAsStateWithLifecycle()
+    val plansState by plansViewModel.uiState.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableStateOf(StrataNavTab.OVERVIEW) }
     var quickAddTarget by remember { mutableStateOf<QuickAddTarget?>(null) }
     var showCreateAccountDialog by remember { mutableStateOf(false) }
@@ -138,6 +150,39 @@ fun MainShellScreen(
     val deletedMsg = stringResource(OpsR.string.ops_deleted_toast)
     val undoLabel = stringResource(OpsR.string.ops_undo)
     val restoredMsg = stringResource(OpsR.string.ops_restored_toast)
+
+    val capSavedMsg = stringResource(CapR.string.cap_toast_saved)
+    val capDeletedMsg = stringResource(CapR.string.cap_toast_deleted)
+    val capPrimaryMsg = stringResource(CapR.string.cap_toast_primary_set)
+    val capOrderMsg = stringResource(CapR.string.cap_toast_order_saved)
+    val capWindowMsg = stringResource(CapR.string.cap_toast_window_saved)
+    val capAccrualCreatedFmt = stringResource(CapR.string.cap_toast_accrual_created)
+    val capAccrualNoneMsg = stringResource(CapR.string.cap_toast_accrual_none)
+    val capAccrualOfflineMsg = stringResource(CapR.string.cap_toast_accrual_offline)
+
+    val plansSavedMsg = stringResource(PlansR.string.plans_toast_saved)
+    val plansDeletedMsg = stringResource(PlansR.string.plans_toast_deleted)
+    val plansMarkedMsg = stringResource(PlansR.string.plans_toast_marked)
+    val plansUnmarkedMsg = stringResource(PlansR.string.plans_toast_unmarked)
+    val plansPromotedMsg = stringResource(PlansR.string.plans_toast_promoted)
+    val plansClosedMsg = stringResource(PlansR.string.plans_toast_closed)
+    val plansReopenedMsg = stringResource(PlansR.string.plans_toast_reopened)
+    val plansTransferredMsg = stringResource(PlansR.string.plans_toast_transferred)
+
+    fun handleAccrualRun(ruleId: String?) {
+        capitalViewModel.runSavingsAccrual(ruleId) { result ->
+            result.fold(
+                onSuccess = { resp ->
+                    if (resp.created.isNotEmpty()) {
+                        toastState.show(String.format(capAccrualCreatedFmt, resp.created.size), StrataToastKind.SUCCESS)
+                    } else {
+                        toastState.show(capAccrualNoneMsg, StrataToastKind.INFO)
+                    }
+                },
+                onFailure = { toastState.show(capAccrualOfflineMsg, StrataToastKind.INFO) }
+            )
+        }
+    }
 
     val navLabels =
         mapOf(
@@ -348,47 +393,175 @@ fun MainShellScreen(
                                     )
                                 },
                                 onSoftDelete = ::triggerSoftDelete,
-                                onAddClick = { quickAddTarget = QuickAddTarget.New }
+                                onAddClick = { quickAddTarget = QuickAddTarget.New() }
                             )
                         }
 
                         StrataNavTab.CAPITAL -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                item {
-                                    StagePreviewCard(
-                                        title = stringResource(R.string.preview_capital_title),
-                                        desc = stringResource(R.string.preview_capital_desc),
-                                        stats = listOf(
-                                            stringResource(R.string.stat_accounts) to snapshot.accountsCount,
-                                            stringResource(R.string.stat_savings_rules) to snapshot.savingsRulesCount
-                                        )
-                                    )
-                                }
-                            }
+                            CapitalScreen(
+                                uiState = capitalState,
+                                locale = currentLocale,
+                                onSelectTab = capitalViewModel::selectTab,
+                                onSelectCategoryKind = capitalViewModel::selectCategoryKind,
+                                onToggleShowArchived = capitalViewModel::toggleShowArchived,
+                                onSetReorderMode = capitalViewModel::setReorderMode,
+                                onSaveAccount = { id, input ->
+                                    capitalViewModel.saveAccount(id, input) {
+                                        toastState.show(capSavedMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onSetDefaultAccount = { id ->
+                                    capitalViewModel.setDefaultAccount(id) {
+                                        toastState.show(capPrimaryMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onToggleArchiveAccount = { id ->
+                                    capitalViewModel.toggleArchiveAccount(id) {
+                                        toastState.show(capSavedMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onMoveAccountOrder = { orderedIds ->
+                                    capitalViewModel.moveAccountOrder(orderedIds) {
+                                        toastState.show(capOrderMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onDeleteAccount = { id ->
+                                    capitalViewModel.deleteAccount(id) {
+                                        toastState.show(capDeletedMsg, StrataToastKind.INFO)
+                                    }
+                                },
+                                onSaveCategory = { id, input ->
+                                    capitalViewModel.saveCategory(id, input) {
+                                        toastState.show(capSavedMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onUpdateCategoryIcon = { id, key ->
+                                    capitalViewModel.updateCategoryIcon(id, key) {
+                                        toastState.show(capSavedMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onDeleteCategory = { id ->
+                                    capitalViewModel.deleteCategory(id) {
+                                        toastState.show(capDeletedMsg, StrataToastKind.INFO)
+                                    }
+                                },
+                                onSaveSavingsRule = { id, input ->
+                                    capitalViewModel.saveSavingsRule(id, input) {
+                                        toastState.show(capSavedMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onDeleteSavingsRule = { id ->
+                                    capitalViewModel.deleteSavingsRule(id) {
+                                        toastState.show(capDeletedMsg, StrataToastKind.INFO)
+                                    }
+                                },
+                                onUpdatePromoWarningDays = { days ->
+                                    capitalViewModel.updatePromoWarningDays(days) {
+                                        toastState.show(capWindowMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onRunSavingsAccrual = { ruleId, _ -> handleAccrualRun(ruleId) },
+                                onOpenQuickAdd = { preset -> quickAddTarget = QuickAddTarget.New(preset) }
+                            )
                         }
 
                         StrataNavTab.PLANS -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                item {
-                                    StagePreviewCard(
-                                        title = stringResource(R.string.preview_plans_title),
-                                        desc = stringResource(R.string.preview_plans_desc),
-                                        stats = listOf(
-                                            stringResource(R.string.stat_goals) to snapshot.goalsCount,
-                                            stringResource(R.string.stat_debts) to snapshot.debtsCount,
-                                            stringResource(R.string.stat_recurring) to snapshot.recurringCount
-                                        )
+                            PlansScreen(
+                                uiState = plansState,
+                                locale = currentLocale,
+                                savingsTabContent = {
+                                    SavingsRadarSection(
+                                        uiState = capitalState,
+                                        locale = currentLocale,
+                                        onUpdatePromoWarningDays = { days ->
+                                            capitalViewModel.updatePromoWarningDays(days) {
+                                                toastState.show(capWindowMsg, StrataToastKind.SUCCESS)
+                                            }
+                                        },
+                                        onRunSavingsAccrual = { ruleId, _ -> handleAccrualRun(ruleId) },
+                                        onSaveSavingsRule = { id, input ->
+                                            capitalViewModel.saveSavingsRule(id, input) {
+                                                toastState.show(capSavedMsg, StrataToastKind.SUCCESS)
+                                            }
+                                        },
+                                        onDeleteSavingsRule = { id ->
+                                            capitalViewModel.deleteSavingsRule(id) {
+                                                toastState.show(capDeletedMsg, StrataToastKind.INFO)
+                                            }
+                                        },
+                                        onOpenQuickAdd = { preset -> quickAddTarget = QuickAddTarget.New(preset) }
                                     )
-                                }
-                            }
+                                },
+                                onSelectTab = plansViewModel::selectTab,
+                                onShiftRecurringMonth = plansViewModel::shiftRecurringMonth,
+                                onSelectDebtFilter = plansViewModel::selectDebtFilter,
+                                onToggleShowArchivedGoals = plansViewModel::toggleShowArchivedGoals,
+                                onToggleShowClosedDebts = plansViewModel::toggleShowClosedDebts,
+                                onSaveRecurring = { id, input ->
+                                    plansViewModel.saveRecurringPayment(id, input) {
+                                        toastState.show(plansSavedMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onToggleRecurringActive = plansViewModel::toggleRecurringActive,
+                                onDeleteRecurring = { id ->
+                                    plansViewModel.deleteRecurringPayment(id) {
+                                        toastState.show(plansDeletedMsg, StrataToastKind.INFO)
+                                    }
+                                },
+                                onMarkRecurringPaid = { id, period ->
+                                    plansViewModel.markRecurringPaid(id, period) {
+                                        toastState.show(plansMarkedMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onUnmarkRecurringPaid = { id, period ->
+                                    plansViewModel.unmarkRecurringPaid(id, period) {
+                                        toastState.show(plansUnmarkedMsg, StrataToastKind.INFO)
+                                    }
+                                },
+                                onSaveGoal = { id, input ->
+                                    plansViewModel.saveGoal(id, input) {
+                                        toastState.show(plansSavedMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onToggleGoalArchive = plansViewModel::toggleGoalArchive,
+                                onDeleteGoal = { id ->
+                                    plansViewModel.deleteGoal(id) {
+                                        toastState.show(plansDeletedMsg, StrataToastKind.INFO)
+                                    }
+                                },
+                                onTransferBetweenGoals = { fromId, toId, amountMinor, comment ->
+                                    plansViewModel.transferBetweenGoals(fromId, toId, amountMinor, comment) {
+                                        toastState.show(plansTransferredMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onSaveDebt = { id, input, linkedAccId ->
+                                    plansViewModel.saveDebt(id, input, linkedAccId) {
+                                        toastState.show(plansSavedMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onCloseDebtManually = { id, repaidTx ->
+                                    plansViewModel.closeDebtManually(id, repaidTx) {
+                                        toastState.show(plansClosedMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onReopenDebt = { id ->
+                                    plansViewModel.reopenDebt(id) {
+                                        toastState.show(plansReopenedMsg, StrataToastKind.INFO)
+                                    }
+                                },
+                                onPromoteToDebt = { txId, dir, cp, amount, openedAt, comment ->
+                                    plansViewModel.promoteToDebt(txId, dir, cp, amount, openedAt, comment) {
+                                        toastState.show(plansPromotedMsg, StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onDeleteDebt = { id ->
+                                    plansViewModel.deleteDebt(id) {
+                                        toastState.show(plansDeletedMsg, StrataToastKind.INFO)
+                                    }
+                                },
+                                onOpenQuickAdd = { preset -> quickAddTarget = QuickAddTarget.New(preset) },
+                                onEditTransaction = { tx -> quickAddTarget = QuickAddTarget.Edit(tx) }
+                            )
                         }
                     }
                 }
@@ -398,14 +571,14 @@ fun MainShellScreen(
                 selectedTab = selectedTab,
                 labels = navLabels,
                 onTabSelected = { selectedTab = it },
-                onQuickAddClick = { quickAddTarget = QuickAddTarget.New },
+                onQuickAddClick = { quickAddTarget = QuickAddTarget.New() },
                 quickAddContentDescription = stringResource(R.string.quick_add_title),
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
 
             StrataToastHost(
                 state = toastState,
-                modifier = Modifier.align(Alignment.TopCenter)
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp)
             )
         }
     }
@@ -413,6 +586,7 @@ fun MainShellScreen(
     val currentTarget = quickAddTarget
     if (currentTarget != null) {
         val editingTx = (currentTarget as? QuickAddTarget.Edit)?.transaction
+        val preset = (currentTarget as? QuickAddTarget.New)?.preset
         ReceiptQuickAddSheet(
             accounts = opsState.accounts,
             accountBalances = opsState.accountBalances,
@@ -424,6 +598,7 @@ fun MainShellScreen(
             baseCurrency = snapshot.baseCurrency,
             locale = currentLocale,
             editingTx = editingTx,
+            preset = preset,
             onDismiss = { quickAddTarget = null },
             onSubmit = { editId, input ->
                 quickAddTarget = null
@@ -724,55 +899,6 @@ private fun AccountPreviewRow(account: FinanceAccount, balanceMinor: Long, curre
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.textPrimary
             )
-        }
-    }
-}
-
-@Composable
-private fun StagePreviewCard(title: String, desc: String, stats: List<Pair<String, Int>>) {
-    val colors = StrataTheme.colors
-    FrostedGlassCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = colors.textPrimary
-            )
-            Text(
-                text = desc,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                for ((label, count) in stats) {
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.bgElevated,
-                        border = BorderStroke(1.dp, colors.borderSubtle)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = count.toString(),
-                                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                                fontWeight = FontWeight.Bold,
-                                color = colors.accentBrand
-                            )
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

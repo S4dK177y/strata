@@ -1,0 +1,153 @@
+<resources>
+    <string name="plans_tab_savings">Savings</string>
+    <string name="plans_tab_recurring">Bills</string>
+    <string name="plans_tab_goals">Goals</string>
+    <string name="plans_tab_debts">Debts</string>
+
+    <string name="plans_save">Save</string>
+    <string name="plans_cancel">Cancel</string>
+    <string name="plans_clear">Clear</string>
+    <string name="plans_confirm">Apply</string>
+    <string name="plans_edit">Edit</string>
+    <string name="plans_delete">Delete</string>
+    <string name="plans_more">More actions</string>
+    <string name="plans_delete_title">Delete item?</string>
+    <string name="plans_delete_body">\"%1$s\" will be soft-deleted and synced across devices.</string>
+
+    <string name="plans_toast_saved">Saved offline</string>
+    <string name="plans_toast_deleted">Deleted</string>
+    <string name="plans_toast_marked">Marked as paid</string>
+    <string name="plans_toast_unmarked">Mark removed</string>
+    <string name="plans_toast_promoted">Added to debts ledger</string>
+    <string name="plans_toast_closed">Debt marked closed</string>
+    <string name="plans_toast_reopened">Debt reopened</string>
+    <string name="plans_toast_transferred">Transferred between goals</string>
+
+    <!-- Recurring -->
+    <string name="rec_summary_title">Recurring bills</string>
+    <string name="rec_monthly_total">Monthly total</string>
+    <string name="rec_safe_reserve">Reserved in Safe-to-Spend</string>
+    <string name="rec_paid_count">Paid: %1$d / %2$d</string>
+    <string name="rec_overdue_badge">Overdue</string>
+    <string name="rec_due_soon_badge">Due soon</string>
+    <string name="rec_upcoming_badge">Upcoming</string>
+    <string name="rec_paid_badge">Paid</string>
+    <string name="rec_paused_badge">Paused</string>
+    <string name="rec_partial_line">Paid %1$s of %2$s · left %3$s</string>
+    <string name="rec_add">Add bill</string>
+    <string name="rec_edit">Edit bill</string>
+    <string name="rec_empty">No recurring bills yet. Track rent, subscriptions, and utilities here.</string>
+    <string name="rec_mark_paid">Mark paid</string>
+    <string name="rec_unmark">Unmark</string>
+    <string name="rec_pay">Pay</string>
+    <string name="rec_pay_remaining">Pay left</string>
+    <string name="rec_view_tx">View op</string>
+    <string name="rec_pause">Pause</string>
+    <string name="rec_resume">Resume</string>
+    <string name="rec_cadence_weekly">Weekly</string>
+    <string name="rec_cadence_monthly">Monthly</string>
+    <string name="rec_cadence_quarterly">Quarterly</string>
+    <string name="rec_cadence_yearly">Yearly</string>
+    <string name="rec_due_date">Due %1$s</string>
+    <string name="rec_keyword_prefix">Keyword: %1$s</string>
+    <string name="rec_field_name">Name</string>
+    <string name="rec_field_amount">Amount</string>
+    <string name="rec_field_day">Day of month (1–31)</string>
+    <string name="rec_field_cadence">Cadence</string>
+    <string name="rec_field_account">Account (optional)</string>
+    <string name="rec_field_category">Category (optional)</string>
+    <string name="rec_field_keyword">Auto-match keyword (optional)</string>
+    <string name="rec_field_active">Active (reserve in Safe-to-Spend)</string>
+    <string name="rec_none">None</string>
+
+    <!-- Goals -->
+    <string name="goal_summary_title">Goals &amp; envelopes</string>
+    <string name="goal_saved_of">%1$s of %2$s</string>
+    <string name="goal_monthly_plan">Plan / mo: %1$s</string>
+    <string name="goal_achieved_count">Achieved: %1$d / %2$d</string>
+    <string name="goal_allocation_title">Storage account allocation</string>
+    <string name="goal_allocation_line">Allocated %1$s · Free %2$s</string>
+    <string name="goal_allocation_over">Over-allocated by %1$s</string>
+    <string name="goal_add">Add goal</string>
+    <string name="goal_edit">Edit goal</string>
+    <string name="goal_transfer">Transfer</string>
+    <string name="goal_transfer_title">Transfer between goals</string>
+    <string name="goal_contribute">Contribute</string>
+    <string name="goal_archive">Archive</string>
+    <string name="goal_restore">Restore</string>
+    <string name="goal_archived_header">Archived goals (%1$d)</string>
+    <string name="goal_empty">No goals yet. Create a virtual envelope linked to your savings account.</string>
+    <string name="goal_priority_high">High</string>
+    <string name="goal_priority_medium">Medium</string>
+    <string name="goal_priority_low">Low</string>
+    <string name="goal_achieved">Achieved!</string>
+    <string name="goal_nper_no_plan">Set a monthly plan to forecast completion</string>
+    <string name="goal_nper_preview">Forecast: %1$s</string>
+    <string name="goal_remaining">Left %1$s</string>
+    <string name="goal_field_name">Goal name</string>
+    <string name="goal_field_target">Target amount</string>
+    <string name="goal_field_initial">Initial balance</string>
+    <string name="goal_field_monthly">Monthly contribution</string>
+    <string name="goal_field_priority">Priority</string>
+    <string name="goal_field_storage">Storage account</string>
+    <string name="goal_field_from">From goal</string>
+    <string name="goal_field_to">To goal</string>
+    <string name="goal_field_amount">Amount</string>
+    <string name="goal_field_comment">Comment (optional)</string>
+    <string name="goal_need_two">Create at least two active goals to transfer between envelopes.</string>
+
+    <!-- Debts -->
+    <string name="debt_summary_title">2-Way FIFO Debts</string>
+    <string name="debt_lent_total">Owed to me</string>
+    <string name="debt_borrowed_total">I owe</string>
+    <string name="debt_net_total">Net balance</string>
+    <string name="debt_filter_all">All</string>
+    <string name="debt_filter_lent">Owed to me</string>
+    <string name="debt_filter_borrowed">I owe</string>
+    <string name="debt_add">Add debt</string>
+    <string name="debt_edit">Edit debt</string>
+    <string name="debt_empty">No open debts in this view.</string>
+    <string name="debt_from_tx_badge">From operation</string>
+    <string name="debt_overdue_badge">Overdue</string>
+    <string name="debt_promote">Promote to debt</string>
+    <string name="debt_record_repay">Record repayment</string>
+    <string name="debt_view_last">Last op</string>
+    <string name="debt_close_manual">Close manually</string>
+    <string name="debt_reopen">Reopen</string>
+    <string name="debt_closed_header">Closed debts (%1$d)</string>
+    <string name="debt_opened_line">Opened %1$s</string>
+    <string name="debt_due_line">Due %1$s</string>
+    <string name="debt_repaid_hint">FIFO repaid: %1$s</string>
+    <string name="debt_manual_hint">Manual: %1$s</string>
+    <string name="debt_remaining">Left %1$s</string>
+    <string name="debt_unnamed">Counterparty</string>
+    <string name="debt_field_direction">Direction</string>
+    <string name="debt_field_counterparty">Person / company</string>
+    <string name="debt_field_amount">Amount</string>
+    <string name="debt_field_manual_repaid">Manually repaid</string>
+    <string name="debt_field_opened">Opened date</string>
+    <string name="debt_field_due">Due date (optional)</string>
+    <string name="debt_field_comment">Comment (optional)</string>
+    <string name="debt_field_create_tx">Create linked account operation</string>
+    <string name="debt_field_account">Account</string>
+
+    <string name="plans_err_name">Enter a name</string>
+    <string name="plans_err_amount">Enter a positive amount</string>
+    <string name="plans_err_day">Enter a day from 1 to 31</string>
+    <string name="plans_err_same_goal">Select two different goals</string>
+    <string name="plans_err_manual_exceeds">Manual repaid cannot exceed debt amount</string>
+    <string name="plans_err_counterparty">Enter a counterparty name</string>
+
+    <plurals name="goal_months">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <plurals name="plans_days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <plurals name="plans_days_overdue">
+        <item quantity="one">%1$d day overdue</item>
+        <item quantity="other">%1$d days overdue</item>
+    </plurals>
+</resources>

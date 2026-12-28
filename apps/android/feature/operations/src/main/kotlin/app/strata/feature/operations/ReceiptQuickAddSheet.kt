@@ -96,6 +96,7 @@ import app.strata.core.finance.FinanceTransaction
 import app.strata.core.finance.TransactionStatus
 import app.strata.core.finance.TransactionType
 import app.strata.core.model.AppLocale
+import app.strata.core.model.QuickAddPreset
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -124,6 +125,7 @@ private data class QuickAddFormState(
     val categoryId: String?,
     val goalId: String?,
     val debtId: String?,
+    val recurringPaymentId: String?,
     val addToDebts: Boolean,
     val debtCounterparty: String,
     val debtDueDate: LocalDate?,
@@ -147,14 +149,26 @@ private fun TransactionType.expectedDebtDirection(): DebtDirection? = when (this
 
 private fun initialFormState(
     editingTx: FinanceTransaction?,
+    preset: QuickAddPreset?,
     selectableAccounts: List<FinanceAccount>
 ): QuickAddFormState {
     val defaultAccountId = AccountSelection.pickDefaultAccount(selectableAccounts)?.id
-    val initialType = editingTx?.type ?: TransactionType.EXPENSE
-    val initialFrom = if (editingTx != null) editingTx.accountFromId else defaultAccountId
+    val initialType =
+        when {
+            editingTx != null -> editingTx.type
+            preset?.typeWireName != null -> TransactionType.fromWireName(preset.typeWireName)
+            else -> TransactionType.EXPENSE
+        }
+    val initialFrom =
+        when {
+            editingTx != null -> editingTx.accountFromId
+            preset?.accountFromId != null -> preset.accountFromId
+            else -> defaultAccountId
+        }
     val initialTo =
         when {
             editingTx != null -> editingTx.accountToId
+            preset?.accountToId != null -> preset.accountToId
             initialType == TransactionType.TRANSFER -> selectableAccounts.firstOrNull { it.id != initialFrom }?.id
             else -> null
         }
@@ -162,25 +176,33 @@ private fun initialFormState(
         editingTx?.occurredAt?.let { raw ->
             runCatching { Instant.parse(raw).atZone(ZoneId.systemDefault()).toLocalDateTime() }.getOrNull()
         } ?: LocalDateTime.now()
+    val initialAmountInput =
+        when {
+            editingTx != null -> QuickAddFormLogic.minorToEditableInput(editingTx.amountMinor)
+            preset?.amountMinor != null && preset.amountMinor!! > 0L ->
+                QuickAddFormLogic.minorToEditableInput(preset.amountMinor!!)
+            else -> ""
+        }
     return QuickAddFormState(
         txType = initialType,
         showExtendedTypes = !transactionTypeMeta(initialType).isPrimary,
         showCalc = false,
-        amountInput = editingTx?.let { QuickAddFormLogic.minorToEditableInput(it.amountMinor) }.orEmpty(),
+        amountInput = initialAmountInput,
         accountFromId = initialFrom,
         accountToId = initialTo,
-        categoryId = editingTx?.categoryId,
-        goalId = editingTx?.goalId,
-        debtId = editingTx?.debtId,
-        addToDebts = true,
+        categoryId = editingTx?.categoryId ?: preset?.categoryId,
+        goalId = editingTx?.goalId ?: preset?.goalId,
+        debtId = editingTx?.debtId ?: preset?.debtId,
+        recurringPaymentId = editingTx?.recurringPaymentId ?: preset?.recurringPaymentId,
+        addToDebts = editingTx == null && preset?.debtId == null && preset?.comment == null,
         debtCounterparty = "",
         debtDueDate = null,
         selectedDate = initialDt.toLocalDate(),
         selectedTime = initialDt.toLocalTime(),
-        comment = editingTx?.comment.orEmpty(),
+        comment = editingTx?.comment ?: preset?.comment.orEmpty(),
         isDraft =
         editingTx?.status == TransactionStatus.DRAFT ||
-            (editingTx == null && selectableAccounts.isEmpty()),
+            (editingTx == null && (preset?.isDraft == true || selectableAccounts.isEmpty())),
         validationError = null
     )
 }
@@ -238,6 +260,7 @@ fun ReceiptQuickAddSheet(
     baseCurrency: String,
     locale: AppLocale,
     editingTx: FinanceTransaction? = null,
+    preset: QuickAddPreset? = null,
     onDismiss: () -> Unit,
     onSubmit: (editingId: String?, input: TransactionDraftInput) -> Unit,
     onDelete: (FinanceTransaction) -> Unit,
@@ -250,7 +273,9 @@ fun ReceiptQuickAddSheet(
         remember(accounts) { AccountSelection.sortAccountsForSelector(accounts.filter { it.isActive }) }
     val activeGoals = remember(goals) { goals.filter { it.deletedAt == null && !it.isArchived } }
 
-    var form by remember(editingTx) { mutableStateOf(initialFormState(editingTx, selectableAccounts)) }
+    var form by remember(editingTx, preset) {
+        mutableStateOf(initialFormState(editingTx, preset, selectableAccounts))
+    }
     var swapRotationTarget by remember { mutableFloatStateOf(0f) }
     var activeDialog by remember { mutableStateOf<QuickAddDialogKind?>(null) }
 
@@ -306,7 +331,7 @@ fun ReceiptQuickAddSheet(
                         accountToId = if (form.txType == TransactionType.TRANSFER) form.accountToId else null,
                         goalId = form.goalId,
                         debtId = if (form.txType.isDebtType()) form.debtId else null,
-                        recurringPaymentId = editingTx?.recurringPaymentId,
+                        recurringPaymentId = form.recurringPaymentId,
                         comment = form.comment.trim(),
                         status = targetStatus,
                         createDebtCounterparty = counterparty,
