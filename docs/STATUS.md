@@ -37,6 +37,7 @@
   - **v1.3.0 — Native Android Overview Charts & Analytics (pure Compose `Canvas` KPIs, `Cashflow`/`Net Worth` trends, category donut + budget progress & Operations drill-down)** ✅ **Completed & Verified**.
   - **v1.4.0 — Multi-Currency Conversion in `Net Worth` (`BigInt`/`BigInteger` `roundDivJs`, `/api/v1/exchange-rates`, Web & Android lockstep + P1 stale Room cache fix)** ✅ **Completed & Verified**.
   - **v1.5.0 — Android Background Sync & Update Check (`WorkManager` 6/12/24h `DeltaSyncWorker`, 24h `UpdateCheckWorker`, Wi-Fi/battery constraints, sign-out cancel & Settings UI)** ✅ **Completed & Verified**.
+  - **v1.6.0 — Android Enhanced Overview (Web Hero `1A` credit coverage strip, primary star & savings rate badges, category icons & `Draft` badge in recent ops)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.

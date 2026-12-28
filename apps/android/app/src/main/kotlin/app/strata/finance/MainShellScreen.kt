@@ -18,11 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Settings
@@ -72,11 +70,7 @@ import app.strata.core.designsystem.StrataToastKind
 import app.strata.core.designsystem.rememberStrataToastState
 import app.strata.core.designsystem.toTokenKey
 import app.strata.core.finance.AmountCalculator
-import app.strata.core.finance.CurrencyConverter
-import app.strata.core.finance.ExchangeRatesConfig
-import app.strata.core.finance.FinanceAccount
 import app.strata.core.finance.FinanceTransaction
-import app.strata.core.finance.TransactionType
 import app.strata.core.model.AccentPalette
 import app.strata.core.model.AppLocale
 import app.strata.core.model.AppReleaseInfo
@@ -432,6 +426,7 @@ fun MainShellScreen(
                                 onPeriodModeChange = onOverviewPeriodModeChange,
                                 onShiftPeriod = onShiftOverviewPeriod,
                                 onOpenSettings = { showSettings = true },
+                                onOpenCapital = { selectedTab = StrataNavTab.CAPITAL },
                                 onCategoryClick = { catId ->
                                     operationsViewModel.focusCategoryForPeriod(
                                         categoryId = catId,
@@ -800,7 +795,8 @@ private fun HeroSummaryCard(
     accent: AccentPalette,
     locale: AppLocale,
     pendingCount: Int,
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onOpenCapital: () -> Unit = {}
 ) {
     val colors = StrataTheme.colors
     val stops = StrataTokens.accent(accent.toTokenKey(), colors.isDark).heroGradientStops.map { Color(it) }
@@ -922,83 +918,13 @@ private fun HeroSummaryCard(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccountPreviewRow(
-    account: FinanceAccount,
-    balanceMinor: Long,
-    currency: String,
-    baseCurrency: String = "RUB",
-    exchangeRates: ExchangeRatesConfig? = null,
-    locale: AppLocale
-) {
-    val colors = StrataTheme.colors
-    FrostedGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier =
-                Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(colors.bgElevated),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.AccountBalanceWallet,
-                    contentDescription = null,
-                    tint = colors.accentBrand,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = account.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = localizedAccountType(account.type.wireName),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textMuted
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                AmountText(
-                    text = MoneyFormatter.formatMinor(balanceMinor, currency, locale),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.textPrimary
-                )
-                if (!currency.equals(baseCurrency, ignoreCase = true)) {
-                    val conv =
-                        CurrencyConverter.convertMinorAmount(
-                            amountMinor = balanceMinor,
-                            fromCurrency = currency,
-                            toCurrency = baseCurrency,
-                            config = exchangeRates
-                        )
-                    if (conv.missingRate) {
-                        Text(
-                            text = stringResource(R.string.currency_no_rate),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.radarWarn
-                        )
-                    } else {
-                        AmountText(
-                            text = "≈ ${MoneyFormatter.formatMinor(conv.amountMinor, baseCurrency, locale)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textMuted
-                        )
-                    }
+                snapshot.creditSummary?.takeIf { it.hasCreditCards }?.let { summary ->
+                    HeroCreditCoverageStrip(
+                        creditSummary = summary,
+                        baseCurrency = snapshot.baseCurrency,
+                        locale = locale,
+                        onClick = onOpenCapital
+                    )
                 }
             }
         }
@@ -1096,8 +1022,11 @@ private fun OverviewTabContent(
     onPeriodModeChange: (OverviewPeriodMode) -> Unit,
     onShiftPeriod: (Int) -> Unit,
     onOpenSettings: () -> Unit = {},
+    onOpenCapital: () -> Unit = {},
     onCategoryClick: (String) -> Unit
 ) {
+    val categoryNames = remember(snapshot.categories) { snapshot.categories.associate { it.id to it.name } }
+    val accountNames = remember(snapshot.accounts) { snapshot.accounts.associate { it.id to it.name } }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
@@ -1118,7 +1047,8 @@ private fun OverviewTabContent(
                 accent = accent,
                 locale = locale,
                 pendingCount = pendingMutationsCount,
-                onOpenSettings = onOpenSettings
+                onOpenSettings = onOpenSettings,
+                onOpenCapital = onOpenCapital
             )
         }
         item(key = "overview_kpis") {
@@ -1175,7 +1105,9 @@ private fun OverviewTabContent(
                     currency = accountCurrencies[acc.id] ?: snapshot.baseCurrency,
                     baseCurrency = snapshot.baseCurrency,
                     exchangeRates = snapshot.exchangeRates,
-                    locale = locale
+                    radar = snapshot.savingsRadarByAccount[acc.id],
+                    locale = locale,
+                    onClick = onOpenCapital
                 )
             }
         }
@@ -1206,108 +1138,14 @@ private fun OverviewTabContent(
                     currency = tx.accountFromId?.let { accountCurrencies[it] } ?: snapshot.baseCurrency,
                     baseCurrency = snapshot.baseCurrency,
                     exchangeRates = snapshot.exchangeRates,
+                    categoryName = tx.categoryId?.let { categoryNames[it] },
+                    categoryIconKey = tx.categoryId?.let { snapshot.categoryIcons[it] },
+                    accountFromName = tx.accountFromId?.let { accountNames[it] },
+                    accountToName = tx.accountToId?.let { accountNames[it] },
                     locale = locale,
                     onClick = { onEditTransaction(tx) }
                 )
             }
         }
     }
-}
-
-@Composable
-private fun RecentTransactionRow(
-    tx: FinanceTransaction,
-    currency: String,
-    baseCurrency: String = "RUB",
-    exchangeRates: ExchangeRatesConfig? = null,
-    locale: AppLocale,
-    onClick: () -> Unit
-) {
-    val isPositive =
-        tx.type == TransactionType.INCOME ||
-            tx.type == TransactionType.PASSIVE_INCOME ||
-            tx.type == TransactionType.COMPENSATION
-    val signed = if (isPositive) tx.amountMinor else -tx.amountMinor
-    FrostedGlassCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick),
-        contentPadding = 14.dp
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = tx.comment.ifBlank {
-                        stringResource(app.strata.feature.operations.transactionTypeMeta(tx.type).labelRes)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = StrataTheme.colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${tx.occurredAt.take(10)} · ${localizedTxStatus(tx.status.wireName)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = StrataTheme.colors.textMuted
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                AmountText(
-                    text = MoneyFormatter.formatMinor(signed, currency, locale, showSign = true),
-                    color = if (isPositive) StrataTheme.colors.moneyIncome else StrataTheme.colors.moneyExpense,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                if (!currency.equals(baseCurrency, ignoreCase = true)) {
-                    val conv =
-                        CurrencyConverter.convertMinorAmount(
-                            amountMinor = signed,
-                            fromCurrency = currency,
-                            toCurrency = baseCurrency,
-                            config = exchangeRates
-                        )
-                    if (conv.missingRate) {
-                        Text(
-                            text = stringResource(R.string.currency_no_rate),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = StrataTheme.colors.radarWarn
-                        )
-                    } else {
-                        AmountText(
-                            text = "≈ ${MoneyFormatter.formatMinor(
-                                conv.amountMinor,
-                                baseCurrency,
-                                locale,
-                                showSign = true
-                            )}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = StrataTheme.colors.textMuted
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun localizedAccountType(wireName: String): String = when (wireName) {
-    "debit" -> stringResource(R.string.acc_type_debit)
-    "credit" -> stringResource(R.string.acc_type_credit)
-    "cash" -> stringResource(R.string.acc_type_cash)
-    "savings" -> stringResource(R.string.acc_type_savings)
-    "deposit" -> stringResource(R.string.acc_type_deposit)
-    else -> wireName
-}
-
-@Composable
-private fun localizedTxStatus(wireName: String): String = when (wireName) {
-    "confirmed" -> stringResource(R.string.tx_status_confirmed)
-    "draft" -> stringResource(R.string.tx_status_draft)
-    else -> wireName
 }

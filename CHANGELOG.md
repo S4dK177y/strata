@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.6.0] — Android Enhanced Overview (Web Hero `1A` Parity)
+### Added
+- **Хелперы покрытия кредитного долга (`OverviewAnalyticsMath.kt` + `OverviewAnalyticsMathTest`):** `computeCreditCoveragePercent(...)` (0–100% с защитой от нулевого долга и отрицательного буфера) и `formatShortDueDate(...)` (RU/EN краткая дата платежа).
+- **Полоса кредитного покрытия `1A` в `HeroSummaryCard` (`OverviewHeroAndRows.kt`):** доступный лимит, долг / общий лимит, цветная прогресс-рейка покрытия, статус (`Без долга` / `Покрыто` / `С накопительными` / `Нехватка`) и дата платежа (с маскированием `%` под **Privacy Blur**). Нажатие открывает `Capital`.
+
+### Changed
+- **Улучшенные строки счетов и операций на Обзоре Android (`OverviewHeroAndRows.kt`):** иконки по типу счёта, звезда основной карты (`★`), бейдж эффективной ставки накопительных счетов (переход в `Capital` по тапу), а также иконки категорий, цветовая точка типа операции, название счёта и бейдж `Черновик` в списке последних операций.
+- **Сквозное QA `v1.6.0`:** монорепозиторный гейт (`0 vulnerabilities`), Android checks + `ktlintCheck` + `detekt` + `OverviewAnalyticsMathTest`, подписанные ABI-split R8 APK (`10600002`/`10600003`/`10600000`, `SIGNATURE_OK`, `ZERO_GMS_OK`), живое визуальное QA на `pixel-dev-api36` (Hero `1A`: `Available 80,000.00 ₽`, `Debt 20,000.00 ₽`, `Covered w/ savings · 100%`, `Due 25 Jan`; Privacy Blur `••%`; звезда `Primary`, бейдж `16%`, иконка `Groceries` и бейдж `Draft`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+
 ## [1.5.0] — Android Background Sync & Update Check (`WorkManager`)
 ### Added
 - **Политика фоновой синхронизации (`BackgroundSyncPolicy.kt` + `BackgroundSyncPolicyTest`):** настраиваемый интервал (`6 ч` / `12 ч` / `24 ч`), ограничение по сети (`CONNECTED` / `UNMETERED` только по Wi-Fi), `requiresBatteryNotLow = true`, ограничение ретраев (`MAX_RETRY_ATTEMPTS = 3`) и мгновенный пропуск без бесконечных ретраев при `401`/`403` или отсутствии сессии.

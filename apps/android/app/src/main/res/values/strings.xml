@@ -165,4 +165,14 @@
     <string name="settings_bg_sync_wifi_desc">Skip background sync &amp; update checks on metered networks</string>
     <string name="settings_bg_sync_interval">Sync interval</string>
     <string name="settings_bg_sync_interval_hours">%1$dh</string>
+    <string name="hero_credit_available">Available</string>
+    <string name="hero_credit_debt_short">Debt</string>
+    <string name="hero_credit_limit_short">Limit</string>
+    <string name="hero_credit_no_debt">No debt</string>
+    <string name="hero_credit_covered">Covered · %1$s</string>
+    <string name="hero_credit_covered_savings">Covered w/ savings · %1$s</string>
+    <string name="hero_credit_shortfall">Shortfall · %1$s</string>
+    <string name="hero_credit_due">Due %1$s</string>
+    <string name="overview_draft_badge">Draft</string>
+    <string name="overview_primary_card">Primary</string>
 </resources>

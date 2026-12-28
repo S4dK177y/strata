@@ -80,4 +80,46 @@ class OverviewAnalyticsMathTest {
         assertEquals("0%", OverviewAnalyticsMath.formatSavingsRatePercent(Double.NaN))
         assertEquals("0%", OverviewAnalyticsMath.formatSavingsRatePercent(Double.POSITIVE_INFINITY))
     }
+
+    @Test
+    fun creditCoverageAndShortDueDateHandleEdgeCases() {
+        val base =
+            CreditCardSummary(
+                hasCreditCards = true,
+                totalLimitMinor = 100_000L,
+                totalAvailableMinor = 80_000L,
+                totalDebtMinor = 0L,
+                totalMinPaymentMinor = 0L,
+                liquidMinor = 0L,
+                savingsMinor = 0L,
+                totalOwnBufferMinor = 0L,
+                shortfallMinor = 0L,
+                coverageStatus = CreditCoverageStatus.NO_DEBT,
+                nextDueDate = "2027-01-25",
+                daysUntilDue = 28
+            )
+        assertEquals(100, OverviewAnalyticsMath.computeCreditCoveragePercent(base))
+        assertEquals(
+            100,
+            OverviewAnalyticsMath.computeCreditCoveragePercent(
+                base.copy(totalDebtMinor = 20_000L, totalOwnBufferMinor = 50_000L)
+            )
+        )
+        assertEquals(
+            40,
+            OverviewAnalyticsMath.computeCreditCoveragePercent(
+                base.copy(totalDebtMinor = 50_000L, totalOwnBufferMinor = 20_000L)
+            )
+        )
+        assertEquals(
+            0,
+            OverviewAnalyticsMath.computeCreditCoveragePercent(
+                base.copy(totalDebtMinor = 50_000L, totalOwnBufferMinor = -5_000L)
+            )
+        )
+
+        assertEquals("25 Jan", OverviewAnalyticsMath.formatShortDueDate("2027-01-25", isRussian = false))
+        assertEquals("25 янв", OverviewAnalyticsMath.formatShortDueDate("2027-01-25", isRussian = true))
+        assertEquals("invalid", OverviewAnalyticsMath.formatShortDueDate("invalid", isRussian = false))
+    }
 }

@@ -165,4 +165,14 @@
     <string name="settings_bg_sync_wifi_desc">Не запускать фоновый синк и проверку обновлений в мобильной сети</string>
     <string name="settings_bg_sync_interval">Интервал синхронизации</string>
     <string name="settings_bg_sync_interval_hours">%1$d ч</string>
+    <string name="hero_credit_available">Доступно</string>
+    <string name="hero_credit_debt_short">Долг</string>
+    <string name="hero_credit_limit_short">Лимит</string>
+    <string name="hero_credit_no_debt">Без долга</string>
+    <string name="hero_credit_covered">Покрыто · %1$s</string>
+    <string name="hero_credit_covered_savings">С накопит. · %1$s</string>
+    <string name="hero_credit_shortfall">Нехватка · %1$s</string>
+    <string name="hero_credit_due">Платёж %1$s</string>
+    <string name="overview_draft_badge">Черновик</string>
+    <string name="overview_primary_card">Основная</string>
 </resources>

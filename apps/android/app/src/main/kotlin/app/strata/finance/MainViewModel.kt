@@ -20,6 +20,7 @@ import app.strata.core.data.UserPreferences
 import app.strata.core.finance.AccountSelection
 import app.strata.core.finance.BalancesEngine
 import app.strata.core.finance.CategoryBreakdownItem
+import app.strata.core.finance.CreditCardSummary
 import app.strata.core.finance.CurrencyConversionOptions
 import app.strata.core.finance.CurrencyConverter
 import app.strata.core.finance.DebtsEngine
@@ -34,8 +35,10 @@ import app.strata.core.finance.FinanceSavingsRule
 import app.strata.core.finance.FinanceTransaction
 import app.strata.core.finance.MonthlySeriesPoint
 import app.strata.core.finance.PeriodSummary
+import app.strata.core.finance.PromoRadarInfo
 import app.strata.core.finance.RecurringEngine
 import app.strata.core.finance.SafeToSpendCreditMode
+import app.strata.core.finance.SavingsEngine
 import app.strata.core.model.AccentPalette
 import app.strata.core.model.AppLocale
 import app.strata.core.model.AppReleaseInfo
@@ -79,6 +82,8 @@ data class OverviewSnapshot(
     val netWorthMinor: Long = 0L,
     val safeToSpendMinor: Long = 0L,
     val creditDebtMinor: Long = 0L,
+    val creditSummary: CreditCardSummary? = null,
+    val savingsRadarByAccount: Map<String, PromoRadarInfo> = emptyMap(),
     val accounts: List<FinanceAccount> = emptyList(),
     val balances: Map<String, Long> = emptyMap(),
     val convertedBalances: Map<String, Long> = emptyMap(),
@@ -472,6 +477,17 @@ constructor(
             )
         val creditDebt =
             BalancesEngine.computeCreditCardDebt(convAccounts.convertedAccounts, convAccounts.convertedBalances)
+        val creditSummary =
+            BalancesEngine.computeCreditCardSummary(
+                convAccounts.convertedAccounts,
+                convAccounts.convertedBalances,
+                todayIso
+            )
+        val promoWarningDays = wrapped?.promoWarningDays ?: 14
+        val savingsRadarByAccount =
+            partB.savingsRules
+                .filter { it.deletedAt == null }
+                .associate { it.accountId to SavingsEngine.getPromoRadarStatus(it, todayIso, promoWarningDays) }
         val monthOrNull = if (period.mode == OverviewPeriodMode.YEAR) null else period.month
         val periodSummary = BalancesEngine.computePeriodSummary(convTxs.convertedTransactions, period.year, monthOrNull)
         val monthlySeries =
@@ -504,6 +520,8 @@ constructor(
             netWorthMinor = netWorth,
             safeToSpendMinor = safeToSpend,
             creditDebtMinor = creditDebt,
+            creditSummary = creditSummary,
+            savingsRadarByAccount = savingsRadarByAccount,
             accounts = sortedAccounts,
             balances = balances,
             convertedBalances = convAccounts.convertedBalances,

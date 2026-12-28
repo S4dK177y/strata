@@ -147,4 +147,25 @@ object OverviewAnalyticsMath {
             else -> "0%"
         }
     }
+
+    fun computeCreditCoveragePercent(summary: CreditCardSummary): Int {
+        if (summary.totalDebtMinor <= 0L) return 100
+        val buffer = summary.totalOwnBufferMinor.coerceAtLeast(0L)
+        return ((buffer * 100L) / summary.totalDebtMinor).coerceIn(0L, 100L).toInt()
+    }
+
+    private val EN_SHORT_MONTHS =
+        listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    private val RU_SHORT_MONTHS =
+        listOf("янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
+
+    fun formatShortDueDate(isoDate: String, isRussian: Boolean): String {
+        val parts = isoDate.take(10).split("-")
+        if (parts.size != 3) return isoDate
+        val month = parts[1].toIntOrNull() ?: return isoDate
+        val day = parts[2].toIntOrNull() ?: return isoDate
+        if (month !in 1..12 || day !in 1..31) return isoDate
+        val shortMonth = if (isRussian) RU_SHORT_MONTHS[month - 1] else EN_SHORT_MONTHS[month - 1]
+        return "$day $shortMonth"
+    }
 }
