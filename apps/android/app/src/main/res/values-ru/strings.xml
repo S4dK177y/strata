@@ -71,7 +71,18 @@
     <string name="settings_pin_len_error">PIN должен состоять ровно из 4 цифр</string>
     <string name="settings_pin_match_error">PIN-коды не совпадают</string>
     <string name="settings_updates_title">Обновления (GitHub Releases)</string>
+    <string name="settings_push_capture_title">Автоперехват пушей и СМС</string>
+    <string name="settings_push_capture_desc">Сбер, Альфа-Банк, ОТП · парсер и инспектор</string>
     <string name="settings_sign_out">Выйти из аккаунта</string>
+
+    <string name="tile_quick_add_label">Strata +</string>
+    <string name="overlay_sign_in_required">Войдите в Strata, чтобы добавить операцию</string>
+    <string name="shortcut_expense_short">Расход</string>
+    <string name="shortcut_expense_long">Добавить расход</string>
+    <string name="shortcut_income_short">Доход</string>
+    <string name="shortcut_income_long">Добавить доход</string>
+    <string name="shortcut_transfer_short">Перевод</string>
+    <string name="shortcut_transfer_long">Добавить перевод</string>
 
     <string name="updates_idle">Проверка подписанных APK-релизов напрямую из GitHub</string>
     <string name="updates_checking">Проверка GitHub Releases…</string>

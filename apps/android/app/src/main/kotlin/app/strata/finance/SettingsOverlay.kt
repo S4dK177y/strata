@@ -91,6 +91,7 @@ fun SettingsDialog(
     onCheckUpdates: () -> Unit,
     onDownloadUpdate: (AppReleaseInfo) -> Unit,
     onInstallApk: (File) -> Unit,
+    onOpenPushCapture: () -> Unit = {},
     onSignOut: () -> Unit
 ) {
     val colors = StrataTheme.colors
@@ -193,6 +194,43 @@ fun SettingsDialog(
                         onCheckedChange = onPrivacyBlurChange,
                         colors = strataSwitchColors()
                     )
+                }
+
+                HorizontalDivider(color = colors.borderSubtle)
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenPushCapture),
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.bgElevated,
+                    border = BorderStroke(1.dp, colors.borderSubtle)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsActive,
+                            contentDescription = null,
+                            tint = colors.accentBrand,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_push_capture_title),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_push_capture_desc),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
 
                 HorizontalDivider(color = colors.borderSubtle)

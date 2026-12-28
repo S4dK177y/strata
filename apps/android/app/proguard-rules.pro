@@ -16,6 +16,13 @@
 -keep class * extends androidx.room.RoomDatabase
 -keep class androidx.work.** { *; }
 
+# Glance Widgets, NotificationListener, BroadcastReceiver, TileService
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { *; }
+-keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
+-keep class * extends android.service.notification.NotificationListenerService { *; }
+-keep class * extends android.service.quicksettings.TileService { *; }
+-keep class app.strata.feature.pushcapture.DraftNotificationActionReceiver { *; }
+
 # OkHttp / Ktor
 -dontwarn okhttp3.**
 -dontwarn okio.**

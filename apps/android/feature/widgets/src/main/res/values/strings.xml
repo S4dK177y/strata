@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_compact_label">Strata · Safe-to-Spend (4×1)</string>
+    <string name="widget_compact_desc">Free balance, drafts count, Privacy toggle, and quick add buttons</string>
+    <string name="widget_dashboard_label">Strata · Dashboard (4×2)</string>
+    <string name="widget_dashboard_desc">Net Worth, Safe-to-Spend, credit bar, drafts badge, and quick add</string>
+    <string name="widget_safe_to_spend">Safe to spend</string>
+    <string name="widget_net_worth">Net worth</string>
+    <string name="widget_sign_in">Sign in</string>
+    <string name="widget_sign_in_prompt">Open Strata to sign in</string>
+    <string name="widget_privacy_on">Hidden</string>
+    <string name="widget_privacy_off">Shown</string>
+    <string name="widget_credit_avail">Credit: %1$s</string>
+    <string name="widget_credit_debt">Debt: %1$s</string>
+    <string name="widget_btn_expense">− Expense</string>
+    <string name="widget_btn_income">+ Income</string>
+    <string name="widget_btn_transfer">⇄ Transfer</string>
+    <plurals name="widget_drafts_badge">
+        <item quantity="one">%1$d draft</item>
+        <item quantity="other">%1$d drafts</item>
+    </plurals>
+</resources>

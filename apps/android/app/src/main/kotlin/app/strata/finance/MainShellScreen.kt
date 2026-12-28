@@ -1,5 +1,6 @@
 package app.strata.finance
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -92,6 +93,7 @@ import app.strata.feature.operations.ReceiptQuickAddSheet
 import app.strata.feature.plans.PlansScreen
 import app.strata.feature.plans.PlansViewModel
 import app.strata.feature.plans.R as PlansR
+import app.strata.feature.pushcapture.PushCaptureScreen
 import java.io.File
 
 private sealed interface QuickAddTarget {
@@ -128,6 +130,7 @@ fun MainShellScreen(
     onDownloadUpdate: (AppReleaseInfo) -> Unit,
     onInstallApk: (File) -> Unit,
     onSignOut: () -> Unit,
+    openDraftsToken: Int = 0,
     operationsViewModel: OperationsViewModel = hiltViewModel(),
     capitalViewModel: CapitalViewModel = hiltViewModel(),
     plansViewModel: PlansViewModel = hiltViewModel()
@@ -139,7 +142,15 @@ fun MainShellScreen(
     var quickAddTarget by remember { mutableStateOf<QuickAddTarget?>(null) }
     var showCreateAccountDialog by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showPushCapture by remember { mutableStateOf(false) }
     val toastState = rememberStrataToastState()
+
+    androidx.compose.runtime.LaunchedEffect(openDraftsToken) {
+        if (openDraftsToken > 0) {
+            selectedTab = StrataNavTab.OPERATIONS
+            operationsViewModel.setStatusFilter(app.strata.core.finance.TransactionStatus.DRAFT)
+        }
+    }
 
     val syncSuccessFmt = stringResource(R.string.sync_toast_ok)
     val syncFailMsg = stringResource(R.string.sync_toast_offline)
@@ -205,6 +216,16 @@ fun MainShellScreen(
                 }
             )
         }
+    }
+
+    if (showPushCapture) {
+        BackHandler { showPushCapture = false }
+        AuroraBackground {
+            Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                PushCaptureScreen(onBack = { showPushCapture = false })
+            }
+        }
+        return
     }
 
     AuroraBackground {
@@ -661,6 +682,10 @@ fun MainShellScreen(
             onCheckUpdates = onCheckUpdates,
             onDownloadUpdate = onDownloadUpdate,
             onInstallApk = onInstallApk,
+            onOpenPushCapture = {
+                showSettings = false
+                showPushCapture = true
+            },
             onSignOut = {
                 showSettings = false
                 onSignOut()

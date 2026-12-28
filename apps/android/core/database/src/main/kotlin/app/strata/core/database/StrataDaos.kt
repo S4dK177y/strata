@@ -44,6 +44,9 @@ interface SavingsRuleDao {
     @Query("SELECT * FROM savings_rules WHERE deleted_at IS NULL")
     fun observeActive(): Flow<List<SavingsRuleEntity>>
 
+    @Query("SELECT * FROM savings_rules WHERE deleted_at IS NULL")
+    suspend fun getActive(): List<SavingsRuleEntity>
+
     @Query("SELECT * FROM savings_rules WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): SavingsRuleEntity?
 
@@ -125,6 +128,9 @@ interface RecurringPaymentDao {
     @Query("SELECT * FROM recurring_payments WHERE deleted_at IS NULL ORDER BY day_of_month ASC, name ASC")
     fun observeActive(): Flow<List<RecurringPaymentEntity>>
 
+    @Query("SELECT * FROM recurring_payments WHERE deleted_at IS NULL ORDER BY day_of_month ASC, name ASC")
+    suspend fun getActive(): List<RecurringPaymentEntity>
+
     @Query("SELECT * FROM recurring_payments WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): RecurringPaymentEntity?
 
@@ -142,6 +148,9 @@ interface RecurringPaymentDao {
 interface RecurringPaymentMarkDao {
     @Query("SELECT * FROM recurring_payment_marks WHERE deleted_at IS NULL")
     fun observeActive(): Flow<List<RecurringPaymentMarkEntity>>
+
+    @Query("SELECT * FROM recurring_payment_marks WHERE deleted_at IS NULL")
+    suspend fun getActive(): List<RecurringPaymentMarkEntity>
 
     @Query("SELECT * FROM recurring_payment_marks WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): RecurringPaymentMarkEntity?
@@ -167,6 +176,9 @@ interface DebtDao {
     @Query("SELECT * FROM debts WHERE deleted_at IS NULL ORDER BY opened_at ASC")
     fun observeActive(): Flow<List<DebtEntity>>
 
+    @Query("SELECT * FROM debts WHERE deleted_at IS NULL ORDER BY opened_at ASC")
+    suspend fun getActive(): List<DebtEntity>
+
     @Query("SELECT * FROM debts WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): DebtEntity?
 
@@ -185,8 +197,14 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE deleted_at IS NULL ORDER BY occurred_at DESC, created_at DESC")
     fun observeActive(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions WHERE deleted_at IS NULL ORDER BY occurred_at DESC, created_at DESC")
+    suspend fun getActive(): List<TransactionEntity>
+
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): TransactionEntity?
+
+    @Query("SELECT * FROM transactions WHERE external_hash = :externalHash LIMIT 1")
+    suspend fun getByExternalHash(externalHash: String): TransactionEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: TransactionEntity)

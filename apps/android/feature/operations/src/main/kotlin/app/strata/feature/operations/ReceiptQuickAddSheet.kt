@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,9 +69,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -651,18 +651,31 @@ private fun ReceiptHeroSection(
                         modifier = Modifier.padding(end = 4.dp)
                     )
                 }
-                BasicTextField(
-                    value = form.amountInput,
-                    onValueChange = onAmountChange,
-                    singleLine = true,
-                    textStyle =
+                val amountTextStyle =
                     MaterialTheme.typography.displaySmall.copy(
                         fontSize = 34.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (form.amountInput.isNotBlank()) typeColor else colors.textPrimary,
                         textAlign = TextAlign.Center,
                         fontFeatureSettings = "tnum"
-                    ),
+                    )
+                val textMeasurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val measuredWidthDp =
+                    remember(form.amountInput, amountTextStyle, density) {
+                        val widthPx =
+                            textMeasurer.measure(
+                                text = form.amountInput.ifEmpty { "0" },
+                                style = amountTextStyle,
+                                maxLines = 1
+                            ).size.width
+                        with(density) { (widthPx.toDp() + 20.dp).coerceIn(52.dp, 260.dp) }
+                    }
+                BasicTextField(
+                    value = form.amountInput,
+                    onValueChange = onAmountChange,
+                    singleLine = true,
+                    textStyle = amountTextStyle,
                     cursorBrush = SolidColor(colors.accentBrand),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                     decorationBox = { inner ->
@@ -680,7 +693,7 @@ private fun ReceiptHeroSection(
                             inner()
                         }
                     },
-                    modifier = Modifier.width(IntrinsicSize.Min).widthIn(min = 48.dp, max = 240.dp)
+                    modifier = Modifier.width(measuredWidthDp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(

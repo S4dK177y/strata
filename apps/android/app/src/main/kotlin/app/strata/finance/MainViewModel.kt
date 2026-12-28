@@ -91,6 +91,7 @@ constructor(
     private val appLockManager: AppLockManager,
     private val preferencesStore: UpdatePreferencesStore,
     private val updateRepository: AppUpdateRepository,
+    private val widgetRefreshTrigger: app.strata.core.data.WidgetRefreshTrigger,
     private val json: Json
 ) : ViewModel() {
     val gateState: StateFlow<AuthGateState> = authRepository.gateState
@@ -182,6 +183,7 @@ constructor(
     fun setAccentPalette(accent: AccentPalette) {
         viewModelScope.launch {
             preferencesStore.setAccentPalette(accent)
+            runCatching { widgetRefreshTrigger.refreshAll() }
             if (gateState.value is AuthGateState.Authenticated) {
                 authRepository.updateProfilePreferences(accent = accent)
             }
@@ -191,6 +193,7 @@ constructor(
     fun setPrivacyBlur(enabled: Boolean) {
         viewModelScope.launch {
             preferencesStore.setPrivacyBlur(enabled)
+            runCatching { widgetRefreshTrigger.refreshAll() }
             if (gateState.value is AuthGateState.Authenticated) {
                 authRepository.updateProfilePreferences(privacyBlurDefault = enabled)
             }

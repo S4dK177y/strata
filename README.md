@@ -16,7 +16,7 @@
     <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
     <img src="https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-059669?style=flat-square&logo=supabase&logoColor=white" alt="Supabase Postgres + RLS" />
     <img src="https://img.shields.io/badge/API-Hono_OpenAPI_3.1-F59E0B?style=flat-square&logo=hono&logoColor=white" alt="Hono OpenAPI 3.1" />
-    <img src="https://img.shields.io/badge/Android-v0.13.0-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android v0.13.0" />
+    <img src="https://img.shields.io/badge/Android-v0.14.0-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android v0.14.0" />
     <img src="https://img.shields.io/badge/Tests-Vitest_%2B_Playwright-7C3AED?style=flat-square&logo=vitest&logoColor=white" alt="Vitest + Playwright" />
   </p>
 </div>
@@ -51,7 +51,7 @@
 | Пакет / каталог | Назначение | Документация |
 | :--- | :--- | :--- |
 | [`apps/web`](./apps/web) | Next.js 16 App Router (PWA, Tailwind CSS v4, RU/EN, Hono REST API) | [ARCHITECTURE.md](./docs/ARCHITECTURE.md) |
-| [`apps/android`](./apps/android) | Нативный Kotlin / Compose клиент (`12` модулей, Room v2, Delta Sync, Operations, Capital, Plans, Quick Add, `AndroidKeyStore`, App Lock, без GMS) | [ANDROID_PLAN.md](./docs/ANDROID_PLAN.md) |
+| [`apps/android`](./apps/android) | Нативный Kotlin / Compose клиент (`14` модулей, Room v2, Delta Sync, Operations, Capital, Plans, Push/SMS парсер Сбер/Альфа/ОТП, виджеты Glance, Quick Add Overlay, `AndroidKeyStore`, App Lock, без GMS) | [ANDROID_PLAN.md](./docs/ANDROID_PLAN.md) |
 | [`packages/design-tokens`](./packages/design-tokens) | Единые дизайн-токены (`tokens.json` → CSS, JS/TS, Kotlin Compose) | [DESIGN_SYSTEM.md](./docs/DESIGN_SYSTEM.md) |
 | [`packages/finance-core`](./packages/finance-core) | Чистая финансовая математика + Golden JSON Test Vectors | [DOMAIN_MATH.md](./docs/DOMAIN_MATH.md) |
 | [`packages/api-contract`](./packages/api-contract) | Zod v4 схемы и OpenAPI 3.1 контракт для Web и Android | [API_CONTRACT.md](./docs/API_CONTRACT.md) |
@@ -103,7 +103,8 @@ npm run test:e2e       # End-to-End тесты Playwright (360px / 768px / 1280p
 - [x] **Stage 3 — Native Android Core, Auth/MFA & Offline Sync (PR 11 · `v0.11.0`):** порт `:core:finance` (`golden-scenarios.json`), `Room v2` + `DeltaSyncEngine`, Auth/Invite/Onboarding, fail-closed 2FA TOTP и App Lock (биометрия + PIN).
 - [x] **Stage 3 — Native Android Operations Ledger & Full Quick Add (PR 12 · `v0.12.0`):** модуль `:feature:operations` (периоды, KPI + Cashflow Ratio, поиск/фильтры, группировка по датам, подтверждение черновиков, `swipe-to-delete` + `Undo`), полный `ReceiptQuickAddSheet` (все 11 типов, калькулятор, Swap переводов, создание долгов, черновики) и LWW-защищённый офлайн-синк.
 - [x] **Stage 3 — Native Android Capital & Plans (PR 13 · `v0.13.0`):** модули `:feature:capital` и `:feature:plans` (счета, порядок, `is_default`, кредитные метаданные, категории и бюджеты, правила доходности + Промо-радар + `accrue`, регулярные платежи, цели NPER + `goal_transfers`, 2-сторонний реестр долгов FIFO и офлайн-синк по 9 таблицам).
-- [ ] **Stage 3 — Native Android Superpowers & Parity (PR 14–16 → `v1.0.0`):** автоперехват пушей Сбер/Альфа/ОТП, виджеты Glance, `Stories`/`Wrapped`/`/admin` и проверка на Pixel 11 Pro.
+- [x] **Stage 3 — Native Android Auto-Capture & Widgets (PR 14 · `v0.14.0`):** автоперехват пушей/СМС (Сбер, Альфа, ОТП, OTP-фильтр, `external_hash` дедуп, интерактивный пуш, инспектор, тестер, `Restricted Settings`), `QuickAddOverlayActivity`, `Quick Settings Tile`, `App Shortcuts` и 2 виджета `Jetpack Glance` (`4×1`, `4×2`).
+- [ ] **Stage 3 — Native Android Parity Release (PR 15–16 → `v1.0.0`):** полные Настройки/2FA/Экспорт, `Stories`, `Yearly Wrapped`, стелс `/admin`, сквозной UX/код-аудит и проверка на Pixel 11 Pro.
 
 Подробный статус разработки ведётся в [`docs/STATUS.md`](./docs/STATUS.md), а история изменений — в [`CHANGELOG.md`](./CHANGELOG.md).
 

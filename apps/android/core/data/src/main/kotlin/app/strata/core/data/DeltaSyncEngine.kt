@@ -65,7 +65,8 @@ constructor(
     private val appMetaDao: AppMetaDao,
     private val cachedFeatureFlagDao: CachedFeatureFlagDao,
     private val cachedProfileDao: CachedProfileDao,
-    private val json: Json
+    private val json: Json,
+    private val widgetRefreshTrigger: WidgetRefreshTrigger = WidgetRefreshTrigger {}
 ) {
     private val syncMutex = Mutex()
     private val _syncState = MutableStateFlow<SyncRunState>(SyncRunState.Idle)
@@ -97,6 +98,7 @@ constructor(
 
             val nowMs = System.currentTimeMillis()
             appMetaDao.put(AppMetaEntity(META_LAST_SYNC_MS, nowMs.toString(), nowMs))
+            runCatching { widgetRefreshTrigger.refreshAll() }
             val ok = SyncRunState.Succeeded(pushedCount = pushed, pulledCount = pulled, atMs = nowMs)
             _syncState.value = ok
             Result.success(ok)
@@ -124,6 +126,7 @@ constructor(
                     appMetaDao.put(AppMetaEntity(META_LAST_ACCRUAL_DATE, todayUtc, nowMs))
                 }
                 appMetaDao.put(AppMetaEntity(META_LAST_SYNC_MS, nowMs.toString(), nowMs))
+                runCatching { widgetRefreshTrigger.refreshAll() }
                 _syncState.value = SyncRunState.Succeeded(pushedCount = pushed, pulledCount = pulled, atMs = nowMs)
                 Result.success(response)
             } catch (e: StrataApiException) {

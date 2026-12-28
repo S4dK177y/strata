@@ -1,10 +1,14 @@
 package app.strata.finance
 
+import android.content.Context
+import app.strata.core.data.WidgetRefreshTrigger
 import app.strata.core.security.StrataAppBuildInfo
 import app.strata.core.security.UserAgentProvider
+import app.strata.feature.widgets.StrataWidgetUpdater
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
@@ -25,4 +29,10 @@ object AppModule {
     @Provides
     @Singleton
     fun provideUserAgentProvider(buildInfo: StrataAppBuildInfo): UserAgentProvider = UserAgentProvider(buildInfo)
+
+    @Provides
+    @Singleton
+    fun provideWidgetRefreshTrigger(@ApplicationContext context: Context): WidgetRefreshTrigger = WidgetRefreshTrigger {
+        StrataWidgetUpdater.refreshAll(context)
+    }
 }

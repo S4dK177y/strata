@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -419,7 +419,13 @@ private fun DebtCard(
                                         text = {
                                             Text(stringResource(R.string.debt_reopen), color = colors.textPrimary)
                                         },
-                                        leadingIcon = { Icon(Icons.Rounded.Undo, null, tint = colors.textSecondary) },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.AutoMirrored.Rounded.Undo,
+                                                null,
+                                                tint = colors.textSecondary
+                                            )
+                                        },
                                         onClick = {
                                             menuOpen = false
                                             onReopen()

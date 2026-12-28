@@ -54,6 +54,7 @@ import app.strata.feature.auth.AuthScreen
 import app.strata.feature.auth.InviteGateScreen
 import app.strata.feature.auth.MfaVerifyScreen
 import app.strata.feature.auth.OnboardingScreen
+import app.strata.feature.widgets.StrataWidgetIntents
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 
@@ -61,6 +62,7 @@ import java.io.File
 class MainActivity : AppCompatActivity() {
     private val viewModel: MainViewModel by viewModels()
     private var needsNotificationPermission by mutableStateOf(false)
+    private var openDraftsToken by mutableStateOf(0)
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -71,6 +73,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         refreshNotificationPermissionState()
+        handleNavigationIntent(intent)
         viewModel.bootstrap()
 
         setContent {
@@ -190,7 +193,8 @@ class MainActivity : AppCompatActivity() {
                                     onCheckUpdates = viewModel::checkForUpdates,
                                     onDownloadUpdate = viewModel::downloadUpdate,
                                     onInstallApk = ::installVerifiedApk,
-                                    onSignOut = viewModel::signOut
+                                    onSignOut = viewModel::signOut,
+                                    openDraftsToken = openDraftsToken
                                 )
                             }
                         }
@@ -220,6 +224,18 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNavigationIntent(intent)
+    }
+
+    private fun handleNavigationIntent(intent: Intent?) {
+        if (intent?.action == StrataWidgetIntents.ACTION_OPEN_DRAFTS) {
+            openDraftsToken += 1
         }
     }
 

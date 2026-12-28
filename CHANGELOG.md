@@ -4,6 +4,21 @@
 
 ## [Unreleased]
 
+## [0.14.0] — PR 14: Android Push/SMS Auto-Capture, Quick Add Overlay, Tile, Shortcuts & Glance Widgets
+### Added
+- **`:feature:push-capture` (13-й модуль Android):** локальный on-device парсер банковских пушей и СМС в шторке для **Сбер**, **Альфа-Банк** и **ОТП Банк** (без `READ_SMS`, 0 байт наружу до синка), строгий предбуферный `OtpFilter` (не сохраняет OTP-коды даже в локальный журнал), дедупликация `external_hash = "apush:" + sha256(...|2min)` против дублей пуш+СМС, подбор счёта (`last4 → bank → default`) и категории по истории, интерактивный пуш Strata (`[✓ Подтвердить]` / `[✎ Изменить]` с учётом Privacy Blur), `PushInspectorBuffer` на 30 записей с 1-тап добавлением пакета, 2-шаговый мастер `Restricted Settings` (Android 13–16), живой тестер парсера и `26` unit-тестов (`BankNotificationParserTest`, `AccountCategoryMatcherTest`, `PushInspectorBufferTest`).
+- **`:feature:widgets` (14-й модуль Android):** 2 виджета **Jetpack Glance `1.2.0`** (`StrataCompactWidget` `4×1` и `StrataDashboardWidget` `4×2`) на токенах `StrataTokens` (`ColorProvider` Light/Dark + 5 акцентов), с отображением `Net Worth`, `Safe-to-Spend`, полосы кредитки, бейджа черновиков (`OPEN_DRAFTS` → Лента → `Черновики`), тумблером Privacy Blur прямо в виджете и кнопками `− Расход` / `+ Доход` / `⇄ Перевод`.
+- **Мгновенный ввод и системные интеграции (`:app`):** полупрозрачный `QuickAddOverlayActivity` (запуск `59–136 ms`, пресеты + редактирование черновиков, уважает `AppLock` и `FLAG_SECURE`), `QuickAddTileService` (плитка в шторке Android 10–16 с API 34+ `PendingIntent`) и 3 статических `App Shortcuts` (`quick_expense`, `quick_income`, `quick_transfer`).
+- **Синк-хуки и чистка:** `WidgetRefreshTrigger` после локальных мутаций, синка и смены Privacy Blur/акцента, атомарный `createPushDraftOffline` (`source = "android_push"`), `getByExternalHash` (без фильтра `deleted_at`) и устранены 3 deprecation-предупреждения `AutoMirrored` икон в `:feature:capital` и `:feature:plans`.
+
+### Fixed
+- **Парсер (`BankNotificationParser` / `AccountCategoryMatcher`):** добавлена поддержка сумм без точки после `р` (`640,50р`) и узкого неразрывного пробела `\u202F` перед `₽`, нормализация `ё → е` для дедупликации и матчинга (`Пятёрочка`), Unicode-границы слов для кириллицы, а также очистка висячих `·` и предлогов (`на`/`в`/`с`) в описании кэшбэка Альфы.
+- **Живое QA на подписанном R8 `app-x86_64-release.apk` (`v0.14.0`, `1400003`, cold start `475 ms`):**
+  - **`P1` (`ReceiptQuickAddSheet`):** заменён `Modifier.width(IntrinsicSize.Min)` на точный расчёт через `rememberTextMeasurer()` — исправлено обрезание `640.5` до `6` при редактировании операций.
+  - **`P1` (`QuickAddOverlayActivity`):** ожидание первой эмиссии `accounts` из Room перед показом `ReceiptQuickAddSheet` — теперь корректно автовыбираются `★ Sber Main` → `Alfa Daily` и не включается `Save as draft` для новых пресетов.
+  - **`P2` (`MainShellScreen` / `PushCaptureScreen`):** экран автоперехвата теперь заменяет `ShellTopBar` и док (нет утечки в accessibility-дерево), поддерживает `BackHandler` и `navigationBarsPadding()`.
+  - Проверены OTP-фильтр (`0/30`), дедупликация, интерактивный пуш, `OPEN_DRAFTS`, `Dark`/`Light`, `FLAG_SECURE`, 3 ярлыка, 2 виджет-провайдера, 1:1 синк `android_push` + `apush:` в Supabase и `0` крэшей в `logcat`.
+
 ## [0.13.0] — PR 13: Android Capital & Plans (Savings/Promo Radar, Recurring, Goals NPER, 2-Way FIFO Debts)
 ### Added
 - **`:feature:capital` (11-й модуль Android):** счета (5 типов, Unified Portfolio Allocation, порядок `sort_order`, основная карта `is_default` со звездой `Star`, кредитные метаданные, архив/soft-delete), категории и месячные бюджеты (`CategoryIconPickerSheet`, прогресс-бары по `BalancesEngine.computeCategoryBreakdown`), правила доходности и Промо-радар (`7/14/30` дней, автоначисление, ручной запуск `POST /api/v1/savings-rules/accrue` с мгновенным pull дельты и 1-тап «Зачислить проценты»).

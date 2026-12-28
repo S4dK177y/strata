@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_service_label">Strata Bank Push Capture</string>
+    <string name="push_channel_name">Captured bank drafts</string>
+    <string name="push_channel_desc">Local drafts parsed from Sber, Alfa-Bank, and OTP Bank notifications</string>
+    <string name="push_notif_title_amount">Draft: %1$s</string>
+    <string name="push_notif_title_hidden">New draft · %1$s</string>
+    <string name="push_notif_body_hidden">Amount hidden by Privacy Blur — tap to review</string>
+    <string name="push_action_confirm">Confirm</string>
+    <string name="push_action_edit">Edit</string>
+
+    <string name="push_back">Back</string>
+    <string name="push_screen_title">Push &amp; SMS auto-capture</string>
+    <string name="push_screen_subtitle">On-device parser for Sber, Alfa-Bank &amp; OTP</string>
+    <string name="push_status_active">Notification access active</string>
+    <string name="push_status_disabled">Notification access required</string>
+    <string name="push_badge_on_device">On-device</string>
+    <string name="push_privacy_note">No READ_SMS permission, 0 bytes leave the device before sync. OTP codes are rejected immediately and never logged.</string>
+    <string name="push_guide_title">Android 13–16 Restricted Settings guide</string>
+    <string name="push_guide_step1">1. Open App Info → tap ⋮ (top right) → Allow restricted settings.</string>
+    <string name="push_guide_step2">2. Open Notification Access → enable Strata Bank Push Capture.</string>
+    <string name="push_btn_app_info">App Info</string>
+    <string name="push_btn_notif_access">Access</string>
+
+    <string name="push_toggle_enabled">Auto-capture bank operations</string>
+    <string name="push_toggle_enabled_desc">Creates offline drafts with deduplication</string>
+    <string name="push_toggle_notify">Interactive draft notification</string>
+    <string name="push_toggle_notify_desc">Shows Confirm &amp; Edit actions</string>
+    <string name="push_supported_banks">Supported sources</string>
+    <string name="push_sms_badge">SMS in shade</string>
+    <string name="push_custom_packages">Custom bank packages</string>
+
+    <string name="push_tester_title">Parser tester</string>
+    <string name="push_tester_sender_label">Sender / Title</string>
+    <string name="push_tester_body_label">Notification text</string>
+    <string name="push_tester_preview">Test parse</string>
+    <string name="push_tester_create_draft">Create draft</string>
+    <string name="push_sample_sber">Sber</string>
+    <string name="push_sample_alfa">Alfa</string>
+    <string name="push_sample_otp">OTP</string>
+    <string name="push_sample_otp_code">OTP code</string>
+    <string name="push_result_otp_blocked">Blocked by OTP filter (not stored)</string>
+    <string name="push_result_parsed">Parsed successfully</string>
+    <string name="push_result_created">Draft created</string>
+    <string name="push_result_duplicate">Duplicate skipped (external_hash)</string>
+    <string name="push_result_declined">Declined operation skipped</string>
+    <string name="push_result_ignored">Non-transaction notification ignored</string>
+
+    <string name="push_inspector_title">Push Inspector (local only)</string>
+    <string name="push_inspector_clear">Clear</string>
+    <string name="push_inspector_empty">No bank notifications recorded yet. Incoming non-OTP notifications and tester runs appear here.</string>
+    <string name="push_add_package">Add package</string>
+    <string name="push_status_draft">Draft</string>
+    <string name="push_status_duplicate">Duplicate</string>
+    <string name="push_status_declined">Declined</string>
+    <string name="push_status_unknown_pkg">Unknown app</string>
+    <string name="push_status_ignored">Ignored</string>
+
+    <plurals name="push_inspector_count">
+        <item quantity="one">%1$d / %2$d entry in ring buffer</item>
+        <item quantity="other">%1$d / %2$d entries in ring buffer</item>
+    </plurals>
+</resources>

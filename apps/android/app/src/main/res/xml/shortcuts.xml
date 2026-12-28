@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_expense"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_input_add"
+        android:shortcutShortLabel="@string/shortcut_expense_short"
+        android:shortcutLongLabel="@string/shortcut_expense_long">
+        <intent
+            android:action="app.strata.finance.action.QUICK_ADD_OVERLAY"
+            android:targetPackage="app.strata.finance"
+            android:targetClass="app.strata.finance.QuickAddOverlayActivity">
+            <extra android:name="extra_preset_type" android:value="expense" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="quick_income"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_input_add"
+        android:shortcutShortLabel="@string/shortcut_income_short"
+        android:shortcutLongLabel="@string/shortcut_income_long">
+        <intent
+            android:action="app.strata.finance.action.QUICK_ADD_OVERLAY"
+            android:targetPackage="app.strata.finance"
+            android:targetClass="app.strata.finance.QuickAddOverlayActivity">
+            <extra android:name="extra_preset_type" android:value="income" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="quick_transfer"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_rotate"
+        android:shortcutShortLabel="@string/shortcut_transfer_short"
+        android:shortcutLongLabel="@string/shortcut_transfer_long">
+        <intent
+            android:action="app.strata.finance.action.QUICK_ADD_OVERLAY"
+            android:targetPackage="app.strata.finance"
+            android:targetClass="app.strata.finance.QuickAddOverlayActivity">
+            <extra android:name="extra_preset_type" android:value="transfer" />
+        </intent>
+    </shortcut>
+</shortcuts>

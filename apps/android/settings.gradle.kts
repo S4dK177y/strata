@@ -44,5 +44,7 @@ include(
     ":feature:auth",
     ":feature:operations",
     ":feature:capital",
-    ":feature:plans"
+    ":feature:plans",
+    ":feature:push-capture",
+    ":feature:widgets"
 )

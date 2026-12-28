@@ -175,6 +175,8 @@ dependencies {
     implementation(project(":feature:operations"))
     implementation(project(":feature:capital"))
     implementation(project(":feature:plans"))
+    implementation(project(":feature:push-capture"))
+    implementation(project(":feature:widgets"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

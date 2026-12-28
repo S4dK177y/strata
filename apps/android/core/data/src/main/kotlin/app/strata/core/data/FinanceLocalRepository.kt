@@ -69,7 +69,8 @@ class FinanceLocalRepository
 @Inject
 constructor(
     @param:ApplicationContext private val context: Context,
-    private val database: StrataDatabase
+    private val database: StrataDatabase,
+    private val widgetRefreshTrigger: WidgetRefreshTrigger = WidgetRefreshTrigger {}
 ) {
     val accountEntities: Flow<List<AccountEntity>> = database.accountDao().observeActive()
 
@@ -160,6 +161,7 @@ constructor(
             )
         }
         DeltaSyncWorker.enqueueImmediate(context)
+        runCatching { widgetRefreshTrigger.refreshAll() }
         return id
     }
 
@@ -196,7 +198,7 @@ constructor(
 
         val debtEntity =
             if (shouldCreateDebt) {
-                val counterparty = input.createDebtCounterparty!!.trim()
+                val counterparty = input.createDebtCounterparty.trim()
                 DebtEntity(
                     id = UUID.randomUUID().toString(),
                     userId = userId,
@@ -281,6 +283,72 @@ constructor(
             )
         }
         DeltaSyncWorker.enqueueImmediate(context)
+        runCatching { widgetRefreshTrigger.refreshAll() }
+        return txId
+    }
+
+    suspend fun getTransactionEntityById(id: String): TransactionEntity? = database.transactionDao().getById(id)
+
+    suspend fun existsByExternalHash(hash: String): Boolean = database.transactionDao().getByExternalHash(hash) != null
+
+    suspend fun createPushDraftOffline(
+        userId: String,
+        occurredAt: String,
+        type: TransactionType,
+        amountMinor: Long,
+        accountFromId: String?,
+        categoryId: String?,
+        comment: String,
+        externalHash: String
+    ): String? {
+        if (amountMinor <= 0L || externalHash.isBlank()) return null
+        val nowIso = Instant.now().toString()
+        val txId = UUID.randomUUID().toString()
+        val createdAtMs = System.currentTimeMillis()
+        val inserted =
+            database.withTransaction {
+                if (database.transactionDao().getByExternalHash(externalHash) != null) {
+                    return@withTransaction false
+                }
+                val txEntity =
+                    TransactionEntity(
+                        id = txId,
+                        userId = userId,
+                        occurredAt = occurredAt,
+                        type = type.wireName,
+                        amountMinor = amountMinor,
+                        categoryId = if (type.allowsCategory()) categoryId?.takeIf { it.isNotBlank() } else null,
+                        accountFromId = accountFromId?.takeIf { it.isNotBlank() },
+                        accountToId = null,
+                        goalId = null,
+                        debtId = null,
+                        recurringPaymentId = null,
+                        comment = comment.trim(),
+                        status = TransactionStatus.DRAFT.wireName,
+                        source = "android_push",
+                        externalHash = externalHash,
+                        createdAt = nowIso,
+                        updatedAt = nowIso,
+                        deletedAt = null
+                    )
+                val payload = encodeTransactionPayload(txEntity)
+                database.transactionDao().upsert(txEntity)
+                database.pendingMutationDao().upsert(
+                    PendingMutationEntity(
+                        id = "transactions:$txId",
+                        entity = "transactions",
+                        entityId = txId,
+                        operation = "upsert",
+                        payloadJson = payload,
+                        updatedAt = nowIso,
+                        createdAtMs = createdAtMs
+                    )
+                )
+                true
+            }
+        if (!inserted) return null
+        DeltaSyncWorker.enqueueImmediate(context)
+        runCatching { widgetRefreshTrigger.refreshAll() }
         return txId
     }
 
@@ -330,6 +398,7 @@ constructor(
             )
         }
         DeltaSyncWorker.enqueueImmediate(context)
+        runCatching { widgetRefreshTrigger.refreshAll() }
         return true
     }
 
@@ -371,6 +440,7 @@ constructor(
             )
         }
         DeltaSyncWorker.enqueueImmediate(context)
+        runCatching { widgetRefreshTrigger.refreshAll() }
         return true
     }
 
@@ -393,6 +463,7 @@ constructor(
             )
         }
         DeltaSyncWorker.enqueueImmediate(context)
+        runCatching { widgetRefreshTrigger.refreshAll() }
         return existing
     }
 
@@ -421,5 +492,6 @@ constructor(
             )
         }
         DeltaSyncWorker.enqueueImmediate(context)
+        runCatching { widgetRefreshTrigger.refreshAll() }
     }
 }

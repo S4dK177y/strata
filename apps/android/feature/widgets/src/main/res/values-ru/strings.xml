@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_compact_label">Strata · Свободно (4×1)</string>
+    <string name="widget_compact_desc">Свободный остаток, черновики, Privacy Blur и быстрые кнопки</string>
+    <string name="widget_dashboard_label">Strata · Дашборд (4×2)</string>
+    <string name="widget_dashboard_desc">Чистый капитал, свободно, кредитка, черновики и быстрый ввод</string>
+    <string name="widget_safe_to_spend">Свободно</string>
+    <string name="widget_net_worth">Капитал</string>
+    <string name="widget_sign_in">Войти</string>
+    <string name="widget_sign_in_prompt">Откройте Strata для входа</string>
+    <string name="widget_privacy_on">Скрыто</string>
+    <string name="widget_privacy_off">Видно</string>
+    <string name="widget_credit_avail">Лимит: %1$s</string>
+    <string name="widget_credit_debt">Долг: %1$s</string>
+    <string name="widget_btn_expense">− Расход</string>
+    <string name="widget_btn_income">+ Доход</string>
+    <string name="widget_btn_transfer">⇄ Перевод</string>
+    <plurals name="widget_drafts_badge">
+        <item quantity="one">%1$d черновик</item>
+        <item quantity="few">%1$d черновика</item>
+        <item quantity="many">%1$d черновиков</item>
+        <item quantity="other">%1$d черновика</item>
+    </plurals>
+</resources>

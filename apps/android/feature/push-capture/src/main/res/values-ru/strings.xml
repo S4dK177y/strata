@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_service_label">Strata · Автоперехват пушей</string>
+    <string name="push_channel_name">Черновики из банков</string>
+    <string name="push_channel_desc">Локальные черновики из уведомлений Сбер, Альфа-Банк и ОТП Банк</string>
+    <string name="push_notif_title_amount">Черновик: %1$s</string>
+    <string name="push_notif_title_hidden">Новый черновик · %1$s</string>
+    <string name="push_notif_body_hidden">Сумма скрыта режимом Privacy Blur — нажмите для проверки</string>
+    <string name="push_action_confirm">Подтвердить</string>
+    <string name="push_action_edit">Изменить</string>
+
+    <string name="push_back">Назад</string>
+    <string name="push_screen_title">Автоперехват пушей и СМС</string>
+    <string name="push_screen_subtitle">Локальный парсер Сбер, Альфа-Банк и ОТП</string>
+    <string name="push_status_active">Доступ к уведомлениям включён</string>
+    <string name="push_status_disabled">Нужен доступ к уведомлениям</string>
+    <string name="push_badge_on_device">Локально</string>
+    <string name="push_privacy_note">Без READ_SMS, 0 байт наружу до синка. Коды подтверждения (OTP) отбрасываются мгновенно и не попадают в журнал.</string>
+    <string name="push_guide_title">Мастер Restricted Settings (Android 13–16)</string>
+    <string name="push_guide_step1">1. Откройте «О приложении» → меню ⋮ (вверху справа) → «Разрешить ограниченные настройки».</string>
+    <string name="push_guide_step2">2. Откройте «Доступ к уведомлениям» → включите «Strata · Автоперехват пушей».</string>
+    <string name="push_btn_app_info">О приложении</string>
+    <string name="push_btn_notif_access">Доступ</string>
+
+    <string name="push_toggle_enabled">Перехватывать операции</string>
+    <string name="push_toggle_enabled_desc">Создаёт офлайн-черновики с дедупликацией</string>
+    <string name="push_toggle_notify">Интерактивный пуш о черновике</string>
+    <string name="push_toggle_notify_desc">Кнопки «Подтвердить» и «Изменить»</string>
+    <string name="push_supported_banks">Поддерживаемые источники</string>
+    <string name="push_sms_badge">СМС в шторке</string>
+    <string name="push_custom_packages">Дополнительные пакеты банков</string>
+
+    <string name="push_tester_title">Тестер парсера</string>
+    <string name="push_tester_sender_label">Отправитель / заголовок</string>
+    <string name="push_tester_body_label">Текст уведомления</string>
+    <string name="push_tester_preview">Проверить</string>
+    <string name="push_tester_create_draft">Создать черновик</string>
+    <string name="push_sample_sber">Сбер</string>
+    <string name="push_sample_alfa">Альфа</string>
+    <string name="push_sample_otp">ОТП</string>
+    <string name="push_sample_otp_code">OTP-код</string>
+    <string name="push_result_otp_blocked">Заблокировано фильтром OTP (не сохранено)</string>
+    <string name="push_result_parsed">Успешно распознано</string>
+    <string name="push_result_created">Черновик создан</string>
+    <string name="push_result_duplicate">Дубликат пропущен (external_hash)</string>
+    <string name="push_result_declined">Отклонённая операция пропущена</string>
+    <string name="push_result_ignored">Не является операцией</string>
+
+    <string name="push_inspector_title">Инспектор пушей (только локально)</string>
+    <string name="push_inspector_clear">Очистить</string>
+    <string name="push_inspector_empty">Пока нет записей. Входящие не-OTP уведомления банков и тесты появятся здесь.</string>
+    <string name="push_add_package">Добавить пакет</string>
+    <string name="push_status_draft">Черновик</string>
+    <string name="push_status_duplicate">Дубликат</string>
+    <string name="push_status_declined">Отказ</string>
+    <string name="push_status_unknown_pkg">Неизвестное прил.</string>
+    <string name="push_status_ignored">Пропущено</string>
+
+    <plurals name="push_inspector_count">
+        <item quantity="one">%1$d / %2$d запись в буфере</item>
+        <item quantity="few">%1$d / %2$d записи в буфере</item>
+        <item quantity="many">%1$d / %2$d записей в буфере</item>
+        <item quantity="other">%1$d / %2$d записи в буфере</item>
+    </plurals>
+</resources>

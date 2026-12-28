@@ -71,7 +71,18 @@
     <string name="settings_pin_len_error">PIN must be exactly 4 digits</string>
     <string name="settings_pin_match_error">PINs do not match</string>
     <string name="settings_updates_title">Updates (GitHub Releases)</string>
+    <string name="settings_push_capture_title">Push &amp; SMS auto-capture</string>
+    <string name="settings_push_capture_desc">Sber, Alfa-Bank, OTP · local parser &amp; inspector</string>
     <string name="settings_sign_out">Sign out</string>
+
+    <string name="tile_quick_add_label">Strata +</string>
+    <string name="overlay_sign_in_required">Sign in to Strata to add operations</string>
+    <string name="shortcut_expense_short">Expense</string>
+    <string name="shortcut_expense_long">Add expense</string>
+    <string name="shortcut_income_short">Income</string>
+    <string name="shortcut_income_long">Add income</string>
+    <string name="shortcut_transfer_short">Transfer</string>
+    <string name="shortcut_transfer_long">Add transfer</string>
 
     <string name="updates_idle">Check for signed APK releases directly from GitHub</string>
     <string name="updates_checking">Checking GitHub Releases…</string>
