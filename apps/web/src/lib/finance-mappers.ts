@@ -26,6 +26,7 @@ export function toCoreAccount(row: ApiAccount): CoreAccount {
     id: row.id,
     name: row.name,
     type: row.type,
+    currency: row.currency,
     initialBalanceMinor: row.initial_balance_minor,
     creditLimitMinor: row.credit_limit_minor,
     isActive: row.is_active,

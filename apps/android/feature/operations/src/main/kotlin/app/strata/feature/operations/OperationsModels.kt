@@ -1,6 +1,9 @@
 package app.strata.feature.operations
 
 import app.strata.core.finance.BalancesEngine
+import app.strata.core.finance.CurrencyConverter
+import app.strata.core.finance.ExchangeRatesConfig
+import app.strata.core.finance.FinanceAccount
 import app.strata.core.finance.FinanceTransaction
 import app.strata.core.finance.PeriodSummary
 import app.strata.core.finance.TransactionStatus
@@ -52,7 +55,8 @@ data class OperationsLedgerProjection(
     val expensePct: Int = 0,
     val dayGroups: List<DayTransactionGroup> = emptyList(),
     val activeAdvancedCount: Int = 0,
-    val hasActiveFilters: Boolean = false
+    val hasActiveFilters: Boolean = false,
+    val missingCurrencies: List<String> = emptyList()
 )
 
 object OperationsFilterEngine {
@@ -127,7 +131,10 @@ object OperationsFilterEngine {
         categoryNames: Map<String, String>,
         accountNames: Map<String, String>,
         typeLabels: Map<TransactionType, String>,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        accounts: List<FinanceAccount> = emptyList(),
+        baseCurrency: String = "RUB",
+        exchangeRates: ExchangeRatesConfig? = null
     ): OperationsLedgerProjection {
         val activeTxs = transactions.filter { it.deletedAt == null }
         val periodTxs = activeTxs.filter { matchesPeriod(it, state) }
@@ -154,12 +161,20 @@ object OperationsFilterEngine {
                         )
                 }.sortedWith(compareByDescending<FinanceTransaction> { it.occurredAt }.thenBy { it.id })
 
+        val convResult =
+            if (accounts.isNotEmpty()) {
+                CurrencyConverter.convertTransactionsToBase(filtered, accounts, baseCurrency, exchangeRates)
+            } else {
+                null
+            }
+        val flowFiltered = convResult?.convertedTransactions ?: filtered
+
         val summary =
             when (state.periodMode) {
-                OperationsPeriodMode.ALL_TIME -> BalancesEngine.computeAllTimePeriodSummary(filtered)
-                OperationsPeriodMode.YEAR -> BalancesEngine.computePeriodSummary(filtered, state.periodYear, null)
+                OperationsPeriodMode.ALL_TIME -> BalancesEngine.computeAllTimePeriodSummary(flowFiltered)
+                OperationsPeriodMode.YEAR -> BalancesEngine.computePeriodSummary(flowFiltered, state.periodYear, null)
                 OperationsPeriodMode.MONTH ->
-                    BalancesEngine.computePeriodSummary(filtered, state.periodYear, state.periodMonth)
+                    BalancesEngine.computePeriodSummary(flowFiltered, state.periodYear, state.periodMonth)
             }
 
         val totalFlow = summary.totalIncomeMinor + summary.netExpenseMinor
@@ -172,7 +187,7 @@ object OperationsFilterEngine {
             }
         val expensePct = if (hasCashflowData) max(0, 100 - incomePct) else 0
 
-        val groups = groupByDay(filtered, zoneId)
+        val groups = groupByDay(filtered, zoneId, accounts, baseCurrency, exchangeRates)
         val activeAdvancedCount =
             listOfNotNull(
                 state.typeFilter,
@@ -195,11 +210,19 @@ object OperationsFilterEngine {
             expensePct = expensePct,
             dayGroups = groups,
             activeAdvancedCount = activeAdvancedCount,
-            hasActiveFilters = hasActiveFilters
+            hasActiveFilters = hasActiveFilters,
+            missingCurrencies = convResult?.missingCurrencies.orEmpty()
         )
     }
 
-    private fun groupByDay(transactions: List<FinanceTransaction>, zoneId: ZoneId): List<DayTransactionGroup> {
+    private fun groupByDay(
+        transactions: List<FinanceTransaction>,
+        zoneId: ZoneId,
+        accounts: List<FinanceAccount>,
+        baseCurrency: String,
+        exchangeRates: ExchangeRatesConfig?
+    ): List<DayTransactionGroup> {
+        val accountCurrencyById = accounts.associate { it.id to it.currency }
         val grouped = LinkedHashMap<String, MutableList<FinanceTransaction>>()
         for (tx in transactions) {
             val key = localDateKey(tx.occurredAt, zoneId)
@@ -209,12 +232,24 @@ object OperationsFilterEngine {
             var dayNet = 0L
             for (tx in items) {
                 if (tx.status != TransactionStatus.CONFIRMED) continue
+                val srcCurrency = tx.accountFromId?.let { accountCurrencyById[it] } ?: baseCurrency
+                val convMinor =
+                    if (accounts.isNotEmpty() && !srcCurrency.equals(baseCurrency, ignoreCase = true)) {
+                        CurrencyConverter.convertMinorAmount(
+                            tx.amountMinor,
+                            srcCurrency,
+                            baseCurrency,
+                            exchangeRates
+                        ).amountMinor
+                    } else {
+                        tx.amountMinor
+                    }
                 dayNet +=
                     when (tx.type) {
                         TransactionType.INCOME,
                         TransactionType.PASSIVE_INCOME,
-                        TransactionType.COMPENSATION -> tx.amountMinor
-                        TransactionType.EXPENSE -> -tx.amountMinor
+                        TransactionType.COMPENSATION -> convMinor
+                        TransactionType.EXPENSE -> -convMinor
                         else -> 0L
                     }
             }

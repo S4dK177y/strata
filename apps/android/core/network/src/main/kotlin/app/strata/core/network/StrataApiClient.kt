@@ -45,6 +45,17 @@ constructor(
 
     suspend fun patchMe(patch: ProfilePatchRequestDto): MeResponseDto = authedPatch("/api/v1/me", patch)
 
+    suspend fun getExchangeRates(baseCurrency: String? = null): ExchangeRatesResponseDto =
+        executeAuthedWithRetry { token ->
+            httpClient.get("${baseUrl()}/api/v1/exchange-rates") {
+                expectSuccess = false
+                header(HttpHeaders.Authorization, "Bearer $token")
+                if (!baseCurrency.isNullOrBlank()) {
+                    parameter("base", baseCurrency.trim().uppercase())
+                }
+            }
+        }
+
     suspend fun getFeatureFlags(): FeatureFlagsResponseDto {
         val token = sessionCoordinator.getValidAccessToken()
         val response =

@@ -1156,6 +1156,30 @@
       "savedToast": "Коэффициенты Wrapped сохранены."
     }
   },
+  "currency": {
+    "missingRatesBanner": "Нет курса для: {currencies}",
+    "missingRatesAction": "Задать курсы",
+    "noRate": "Нет курса",
+    "approxPrefix": "≈",
+    "cardTitle": "Курсы валют",
+    "cardSubtitle": "Пересчёт мультивалютных счетов в базовую валюту ({base}). Ручные курсы имеют приоритет.",
+    "refreshButton": "Обновить курсы",
+    "refreshing": "Обновляем…",
+    "saveOverrides": "Сохранить курсы",
+    "saving": "Сохраняем…",
+    "updatedAt": "Обновлено: {time}",
+    "neverUpdated": "Рыночные курсы ещё не загружались",
+    "sourceAuto": "Авто ({source})",
+    "sourceManual": "Вручную",
+    "sourceMissing": "Нет курса",
+    "overridePlaceholder": "Свой курс",
+    "resetOverride": "Сбросить",
+    "invalidRate": "Введите положительный курс (например, 92.50).",
+    "refreshedToast": "Курсы валют обновлены.",
+    "refreshFailedToast": "Не удалось загрузить курсы. Можно задать их вручную.",
+    "savedToast": "Ручные курсы сохранены.",
+    "pairHint": "1 {code} = {value} {base}"
+  },
   "errors": {
     "generic": "Что-то пошло не так. Попробуйте ещё раз.",
     "invalidCredentials": "Неверный email или пароль.",

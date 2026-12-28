@@ -16,7 +16,10 @@ import app.strata.core.data.UserPreferences
 import app.strata.core.finance.AccountSelection
 import app.strata.core.finance.BalancesEngine
 import app.strata.core.finance.CategoryBreakdownItem
+import app.strata.core.finance.CurrencyConversionOptions
+import app.strata.core.finance.CurrencyConverter
 import app.strata.core.finance.DebtsEngine
+import app.strata.core.finance.ExchangeRatesConfig
 import app.strata.core.finance.FinanceAccount
 import app.strata.core.finance.FinanceCategory
 import app.strata.core.finance.FinanceDebt
@@ -73,6 +76,9 @@ data class OverviewSnapshot(
     val creditDebtMinor: Long = 0L,
     val accounts: List<FinanceAccount> = emptyList(),
     val balances: Map<String, Long> = emptyMap(),
+    val convertedBalances: Map<String, Long> = emptyMap(),
+    val exchangeRates: ExchangeRatesConfig? = null,
+    val missingRateCurrencies: List<String> = emptyList(),
     val categories: List<FinanceCategory> = emptyList(),
     val categoryIcons: Map<String, String?> = emptyMap(),
     val periodState: OverviewPeriodState = OverviewPeriodState(),
@@ -386,6 +392,32 @@ constructor(
         val creditMode = SafeToSpendCreditMode.fromWireName(wrapped?.safeToSpendCreditMode)
         val sortedAccounts = AccountSelection.sortAccountsForSelector(partA.accounts)
         val balances = BalancesEngine.computeAllAccountBalances(sortedAccounts, partA.transactions)
+        val baseCurrency = profile?.baseCurrency ?: "RUB"
+        val exchangeRates =
+            wrapped?.exchangeRates?.let { r ->
+                ExchangeRatesConfig(
+                    baseCurrency = r.baseCurrency,
+                    ratesMicro = r.ratesMicro,
+                    manualOverridesMicro = r.manualOverridesMicro,
+                    updatedAt = r.updatedAt,
+                    source = r.source
+                )
+            }
+        val convAccounts =
+            CurrencyConverter.convertAccountBalancesToBase(
+                accounts = sortedAccounts,
+                nativeBalances = balances,
+                baseCurrency = baseCurrency,
+                config = exchangeRates
+            )
+        val convTxs =
+            CurrencyConverter.convertTransactionsToBase(
+                transactions = partA.transactions,
+                accounts = sortedAccounts,
+                baseCurrency = baseCurrency,
+                config = exchangeRates
+            )
+        val missingCurrencies = (convAccounts.missingCurrencies + convTxs.missingCurrencies).distinct().sorted()
         val today = LocalDate.now()
         val todayIso = today.toString()
         val debtsLedger = DebtsEngine.computeDebtsLedger(partA.debts, partA.transactions, asOfDate = todayIso)
@@ -401,24 +433,36 @@ constructor(
 
         val netWorth =
             BalancesEngine.computeNetWorth(
-                accounts = sortedAccounts,
-                balances = balances,
+                accounts = convAccounts.convertedAccounts,
+                balances = convAccounts.convertedBalances,
                 totalBorrowedRemainingMinor = debtsLedger.totalBorrowedRemainingMinor
             )
         val safeToSpend =
             BalancesEngine.computeSafeToSpend(
-                accounts = sortedAccounts,
-                balances = balances,
+                accounts = convAccounts.convertedAccounts,
+                balances = convAccounts.convertedBalances,
                 unpaidActiveRecurringMinor = recurringSummary.unpaidActiveRecurringMinor,
                 creditMode = creditMode
             )
-        val creditDebt = BalancesEngine.computeCreditCardDebt(sortedAccounts, balances)
+        val creditDebt =
+            BalancesEngine.computeCreditCardDebt(convAccounts.convertedAccounts, convAccounts.convertedBalances)
         val monthOrNull = if (period.mode == OverviewPeriodMode.YEAR) null else period.month
-        val periodSummary = BalancesEngine.computePeriodSummary(partA.transactions, period.year, monthOrNull)
+        val periodSummary = BalancesEngine.computePeriodSummary(convTxs.convertedTransactions, period.year, monthOrNull)
         val monthlySeries =
-            BalancesEngine.computeMonthlySeries(sortedAccounts, partA.transactions, partA.debts, period.year)
+            BalancesEngine.computeMonthlySeries(
+                accounts = sortedAccounts,
+                transactions = partA.transactions,
+                debts = partA.debts,
+                year = period.year,
+                currencyOptions = CurrencyConversionOptions(baseCurrency = baseCurrency, exchangeRates = exchangeRates)
+            )
         val categoryBreakdown =
-            BalancesEngine.computeCategoryBreakdown(partA.categories, partA.transactions, period.year, monthOrNull)
+            BalancesEngine.computeCategoryBreakdown(
+                partA.categories,
+                convTxs.convertedTransactions,
+                period.year,
+                monthOrNull
+            )
                 .filter { it.netSpentMinor > 0L || it.periodLimitMinor != null }
                 .sortedByDescending { it.netSpentMinor }
 
@@ -430,12 +474,15 @@ constructor(
             wrappedSettings = wrapped ?: WrappedSettingsDto(),
             displayName = profile?.displayName.orEmpty(),
             email = profile?.email,
-            baseCurrency = profile?.baseCurrency ?: "RUB",
+            baseCurrency = baseCurrency,
             netWorthMinor = netWorth,
             safeToSpendMinor = safeToSpend,
             creditDebtMinor = creditDebt,
             accounts = sortedAccounts,
             balances = balances,
+            convertedBalances = convAccounts.convertedBalances,
+            exchangeRates = exchangeRates,
+            missingRateCurrencies = missingCurrencies,
             categories = partA.categories,
             categoryIcons = partB.categoryIcons,
             periodState = period,

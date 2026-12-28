@@ -184,7 +184,8 @@ data class FinanceAccount(
     val creditGraceEndDate: String? = null,
     val creditMinPaymentMinor: Long? = null,
     val createdAt: String? = null,
-    val deletedAt: String? = null
+    val deletedAt: String? = null,
+    val currency: String = "RUB"
 )
 
 @Serializable

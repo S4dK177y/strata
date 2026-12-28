@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [1.4.0] — Multi-Currency Conversion in Net Worth (`Web ⇄ Android`)
+### Added
+- **Единая целочисленная конвертация валют (`@strata/finance-core/src/currency.ts` + Android `CurrencyConverter.kt`):** точный расчёт через `BigInt`/`BigInteger` с округлением `roundDivJs` (`floor((2n + d) / (2d))`), масштаб `EXCHANGE_RATE_SCALE = 1_000_000`, кросс-курсы при смене базовой валюты, приоритет ручных курсов (`manualOverridesMicro`) и безопасный fallback при отсутствии курса (`missingCurrencies`).
+- **REST API `GET /api/v1/exchange-rates`:** бесплатный серверный кэш (6 ч) на `open.er-api.com` с резервом `cbr-xml-daily.ru`, хранение снапшота и ручных курсов в `profiles.wrapped_settings.exchangeRates` без разрушающих миграций БД и Room.
+- **Синхронный UI Web + Android:** карточка управления курсами в Настройках, автоматический пересчёт `Net Worth`, `Safe-to-Spend`, кредитных лимитов, графиков `Cashflow`/`Net Worth`, `Capital`, `Operations` и виджетов Android; бейдж отсутствующего курса и эквивалент `≈` в базовой валюте под полной защитой **Privacy Blur**.
+
 ## [1.3.0] — Native Android Overview Charts & Analytics (`:core:finance` + `:app`)
 ### Added
 - **Аналитическая математика графиков (`OverviewAnalyticsMath.kt` + `OverviewAnalyticsMathTest`):** чистое форматирование осей (`0`, `12,5 тыс`/`12.5k`, `1,2 млн`/`1.2M`, `5 млрд`), устойчивые границы `Cashflow` и `Net Worth` (защита от деления на ноль при 1 точке или равных значениях), `buildDonutSlices(...)` (`360°`, объединение хвоста в «Другое») и `formatSavingsRatePercent`.

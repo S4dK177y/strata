@@ -6,6 +6,7 @@ import { createAdminRouter } from "./routes/admin";
 import { createAdminStoriesRouter } from "./routes/admin-stories";
 import { createCategoriesRouter } from "./routes/categories";
 import { createDebtsRouter } from "./routes/debts";
+import { createExchangeRatesRouter } from "./routes/exchange-rates";
 import { createExportRouter } from "./routes/export";
 import { createFeatureFlagsRouter } from "./routes/feature-flags";
 import { createGoalsRouter } from "./routes/goals";
@@ -109,6 +110,7 @@ export function createApiApp(deps: ApiDependencies = defaultDeps) {
   app.route("/", createGoalsRouter(deps));
   app.route("/", createDebtsRouter(deps));
   app.route("/", createSyncRouter(deps));
+  app.route("/", createExchangeRatesRouter(deps));
   app.route("/", createExportRouter(deps));
   app.route("/", createStoriesRouter(deps));
   app.route("/", createWrappedRouter(deps));

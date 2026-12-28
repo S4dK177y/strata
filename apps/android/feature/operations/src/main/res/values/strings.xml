@@ -112,4 +112,6 @@
     <string name="qa_err_transfer_accounts">Select both source and destination accounts</string>
     <string name="qa_err_same_transfer">Source and destination accounts must differ</string>
     <string name="qa_err_counterparty">Enter a counterparty or comment for the debt</string>
+    <string name="ops_missing_rates_banner">Missing rate for: %1$s</string>
+    <string name="ops_no_rate">No rate</string>
 </resources>

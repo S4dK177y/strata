@@ -68,10 +68,13 @@ import androidx.compose.ui.unit.dp
 import app.strata.core.designsystem.AmountText
 import app.strata.core.designsystem.FrostedGlassCard
 import app.strata.core.designsystem.MoneyFormatter
+import app.strata.core.designsystem.StrataBadge
 import app.strata.core.designsystem.StrataPrimaryButton
 import app.strata.core.designsystem.StrataSecondaryButton
 import app.strata.core.designsystem.StrataSegmentedPill
 import app.strata.core.designsystem.StrataTheme
+import app.strata.core.finance.CurrencyConverter
+import app.strata.core.finance.ExchangeRatesConfig
 import app.strata.core.finance.FinanceTransaction
 import app.strata.core.finance.TransactionStatus
 import app.strata.core.finance.TransactionType
@@ -112,13 +115,25 @@ fun OperationsScreen(
     val debtNames = remember(uiState.debts) { uiState.debts.associate { it.id to it.counterparty } }
 
     val projection =
-        remember(uiState.transactions, uiState.filterState, categoryNames, accountNames, typeLabels) {
+        remember(
+            uiState.transactions,
+            uiState.filterState,
+            uiState.accounts,
+            uiState.exchangeRates,
+            baseCurrency,
+            categoryNames,
+            accountNames,
+            typeLabels
+        ) {
             OperationsFilterEngine.project(
                 transactions = uiState.transactions,
                 state = uiState.filterState,
                 categoryNames = categoryNames,
                 accountNames = accountNames,
-                typeLabels = typeLabels
+                typeLabels = typeLabels,
+                accounts = uiState.accounts,
+                baseCurrency = baseCurrency,
+                exchangeRates = uiState.exchangeRates
             )
         }
 
@@ -148,6 +163,17 @@ fun OperationsScreen(
                 onPeriodModeChange = onPeriodModeChange,
                 onShiftPeriod = onShiftPeriod
             )
+            if (projection.missingCurrencies.isNotEmpty()) {
+                StrataBadge(
+                    text = stringResource(
+                        R.string.ops_missing_rates_banner,
+                        projection.missingCurrencies.joinToString(", ")
+                    ),
+                    containerColor = StrataTheme.colors.radarWarn.copy(alpha = 0.16f),
+                    contentColor = StrataTheme.colors.radarWarn,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
         }
 
         item(key = "ops_search_filters") {
@@ -202,6 +228,8 @@ fun OperationsScreen(
                     SwipeableTransactionRow(
                         tx = tx,
                         currency = txCurrency,
+                        baseCurrency = baseCurrency,
+                        exchangeRates = uiState.exchangeRates,
                         locale = locale,
                         typeLabel = typeLabels[tx.type] ?: tx.type.wireName,
                         categoryName = tx.categoryId?.let { categoryNames[it] },
@@ -833,6 +861,8 @@ private fun DayGroupHeader(dateKey: String, dayNetMinor: Long, baseCurrency: Str
 private fun SwipeableTransactionRow(
     tx: FinanceTransaction,
     currency: String,
+    baseCurrency: String = "RUB",
+    exchangeRates: ExchangeRatesConfig? = null,
     locale: AppLocale,
     typeLabel: String,
     categoryName: String?,
@@ -972,6 +1002,36 @@ private fun SwipeableTransactionRow(
                             color = amountColor,
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
                         )
+                        if (!currency.equals(baseCurrency, ignoreCase = true)) {
+                            val conv =
+                                CurrencyConverter.convertMinorAmount(
+                                    amountMinor = signedMinor,
+                                    fromCurrency = currency,
+                                    toCurrency = baseCurrency,
+                                    config = exchangeRates
+                                )
+                            if (conv.missingRate) {
+                                Text(
+                                    text = stringResource(R.string.ops_no_rate),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.radarWarn
+                                )
+                            } else {
+                                AmountText(
+                                    text =
+                                    "≈ ${
+                                        MoneyFormatter.formatMinor(
+                                            conv.amountMinor,
+                                            baseCurrency,
+                                            locale,
+                                            showSign = meta.sign == "+"
+                                        )
+                                    }",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textMuted
+                                )
+                            }
+                        }
                         if (timeText.isNotEmpty()) {
                             Text(
                                 text = timeText,

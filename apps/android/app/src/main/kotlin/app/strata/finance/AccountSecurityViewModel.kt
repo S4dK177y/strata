@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.strata.core.data.AccountSecurityRepository
 import app.strata.core.finance.SafeToSpendCreditMode
 import app.strata.core.network.ActiveSessionDto
+import app.strata.core.network.ExchangeRatesSettingsDto
 import app.strata.core.network.GoTrueEnrollTotpResponseDto
 import app.strata.core.network.WrappedSettingsDto
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -71,6 +72,44 @@ constructor(private val repo: AccountSecurityRepository) : ViewModel() {
                         workHoursPerMonth = next.workHoursPerMonth
                     )
                 }.map { }
+            onDone(res)
+        }
+    }
+
+    fun refreshExchangeRates(
+        baseCurrency: String,
+        currentOverrides: Map<String, Long>,
+        onDone: (Result<ExchangeRatesSettingsDto>) -> Unit
+    ) {
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null) }
+            val fetched = repo.fetchLiveExchangeRates(baseCurrency)
+            if (fetched.isFailure) {
+                val err = fetched.exceptionOrNull()
+                _state.update { it.copy(busy = false, error = err?.message) }
+                onDone(Result.failure(err ?: IllegalStateException("Failed to fetch rates")))
+                return@launch
+            }
+            val data = fetched.getOrThrow()
+            val next =
+                ExchangeRatesSettingsDto(
+                    baseCurrency = data.baseCurrency,
+                    ratesMicro = data.ratesMicro,
+                    manualOverridesMicro = currentOverrides,
+                    updatedAt = data.updatedAt,
+                    source = data.source
+                )
+            val saved = repo.saveExchangeRates(next)
+            _state.update { it.copy(busy = false, error = saved.exceptionOrNull()?.message) }
+            onDone(saved.map { next })
+        }
+    }
+
+    fun saveExchangeRates(next: ExchangeRatesSettingsDto, onDone: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null) }
+            val res = repo.saveExchangeRates(next)
+            _state.update { it.copy(busy = false, error = res.exceptionOrNull()?.message) }
             onDone(res)
         }
     }

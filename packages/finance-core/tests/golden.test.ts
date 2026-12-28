@@ -18,14 +18,23 @@ import {
   computeSavingsForecast,
   computeSavingsPortfolioSummary,
   computeYearlyWrapped,
+  convertAccountBalancesToBase,
+  convertMinorAmount,
+  convertTransactionsToBase,
   evaluateRecurringPayments,
+  formatRateFromMicro,
   getDaysInMonth,
   getDueSavingsAccrualPeriod,
   getMonthlyEquivalentMinor,
   getPreviousPeriodKey,
+  parseRateToMicro,
+  rebaseExchangeRates,
+  resolveEffectiveRateMicro,
+  roundDivJs,
   type Account,
   type Category,
   type Debt,
+  type ExchangeRatesConfig,
   type Goal,
   type GoalTransfer,
   type RecurringPayment,
@@ -692,5 +701,69 @@ describe("Strata Golden Test Vectors", () => {
     expect(unnamed.isFromTransaction).toBe(true);
     expect(unnamed.counterparty).toBe("");
     expect(unnamed.remainingMinor).toBe(100000);
+  });
+
+  it("matches golden multi-currency conversion, roundDivJs, rebasing, and missing-rate vectors", () => {
+    const mc = golden.expected.multiCurrency;
+    const cfg = mc.config as ExchangeRatesConfig;
+
+    for (const c of mc.conversions) {
+      const res = convertMinorAmount(c.amountMinor, c.from, c.to, cfg);
+      expect(res.amountMinor).toBe(c.expectedMinor);
+      expect(res.missingRate).toBe(c.missingRate);
+    }
+
+    for (const r of mc.roundDivJsCases) {
+      expect(roundDivJs(BigInt(r.numerator), BigInt(r.denominator)).toString()).toBe(r.expected);
+    }
+
+    expect(resolveEffectiveRateMicro("USD", "RUB", cfg)).toBe(90_000_000);
+    expect(resolveEffectiveRateMicro("GBP", "RUB", cfg)).toBeNull();
+
+    const rebased = rebaseExchangeRates(cfg, "USD");
+    expect(rebased.baseCurrency).toBe("USD");
+    expect(rebased.ratesMicro.RUB).toBe(mc.rebaseToUsd.expectedRubRateMicro);
+    expect(rebased.ratesMicro.EUR).toBe(mc.rebaseToUsd.expectedEurRateMicro);
+
+    expect(parseRateToMicro("92,50")).toBe(92_500_000);
+    expect(parseRateToMicro("0.185")).toBe(185_000);
+    expect(parseRateToMicro("abc")).toBeNull();
+    expect(formatRateFromMicro(92_500_000)).toBe("92.5");
+    expect(formatRateFromMicro(185_000)).toBe("0.185");
+
+    const multiAccounts: Account[] = [
+      { id: "a-rub", name: "RUB", type: "debit", currency: "RUB", initialBalanceMinor: 1000000, creditLimitMinor: 0, isActive: true },
+      { id: "a-usd", name: "USD", type: "debit", currency: "USD", initialBalanceMinor: 10000, creditLimitMinor: 0, isActive: true },
+      { id: "a-gbp", name: "GBP", type: "debit", currency: "GBP", initialBalanceMinor: 5000, creditLimitMinor: 0, isActive: true },
+    ];
+    const native = computeAllAccountBalances(multiAccounts, []);
+    const conv = convertAccountBalancesToBase(multiAccounts, native, "RUB", cfg);
+    expect(conv.convertedBalances["a-rub"]).toBe(1000000);
+    expect(conv.convertedBalances["a-usd"]).toBe(900000);
+    expect(conv.convertedBalances["a-gbp"]).toBe(0);
+    expect(conv.missingCurrencies).toEqual(["GBP"]);
+    expect(computeNetWorth(conv.convertedAccounts, conv.convertedBalances, 0)).toBe(1900000);
+
+    const txConv = convertTransactionsToBase(
+      [
+        {
+          id: "tx-usd",
+          occurredAt: "2026-12-01T10:00:00Z",
+          type: "expense",
+          amountMinor: 2000,
+          categoryId: null,
+          accountFromId: "a-usd",
+          accountToId: null,
+          goalId: null,
+          comment: "USD coffee",
+          status: "confirmed",
+        },
+      ],
+      multiAccounts,
+      "RUB",
+      cfg,
+    );
+    expect(txConv.convertedTransactions[0]?.amountMinor).toBe(180000);
+    expect(txConv.missingCurrencies).toEqual([]);
   });
 });

@@ -147,4 +147,6 @@
         <item quantity="one">%1$d account</item>
         <item quantity="other">%1$d accounts</item>
     </plurals>
+    <string name="cap_missing_rates_banner">Missing rate for: %1$s</string>
+    <string name="cap_no_rate">No rate</string>
 </resources>

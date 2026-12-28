@@ -19,6 +19,7 @@ import { ActiveSessionsCard } from "@/components/settings/active-sessions-card";
 import { ChangeEmailDialog } from "@/components/settings/change-email-dialog";
 import { DangerZoneCard } from "@/components/settings/danger-zone-card";
 import { DataExportCard } from "@/components/settings/data-export-card";
+import { ExchangeRatesCard } from "@/components/settings/exchange-rates-card";
 import { TotpSecurityCard } from "@/components/settings/totp-security-card";
 import { AccentSwitcher } from "@/components/ui/accent-switcher";
 import { Button } from "@/components/ui/button";
@@ -317,6 +318,12 @@ export function SettingsClient({
           </Button>
         </Card>
       </form>
+
+      <ExchangeRatesCard
+        key={`${baseCurrency}:${profile.wrapped_settings?.exchangeRates?.updatedAt ?? ""}:${JSON.stringify(profile.wrapped_settings?.exchangeRates?.manualOverridesMicro ?? {})}`}
+        baseCurrency={baseCurrency}
+        initialRates={profile.wrapped_settings?.exchangeRates}
+      />
 
       <DataExportCard />
 

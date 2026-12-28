@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.strata.core.data.FinanceLocalRepository
 import app.strata.core.data.TransactionDraftInput
+import app.strata.core.data.toExchangeRatesConfig
 import app.strata.core.database.TransactionEntity
 import app.strata.core.finance.AccountSelection
 import app.strata.core.finance.BalancesEngine
+import app.strata.core.finance.ExchangeRatesConfig
 import app.strata.core.finance.FinanceAccount
 import app.strata.core.finance.FinanceCategory
 import app.strata.core.finance.FinanceDebt
@@ -34,7 +36,8 @@ data class OperationsUiState(
     val categoryIcons: Map<String, String?> = emptyMap(),
     val goals: List<FinanceGoal> = emptyList(),
     val debts: List<FinanceDebt> = emptyList(),
-    val transactions: List<FinanceTransaction> = emptyList()
+    val transactions: List<FinanceTransaction> = emptyList(),
+    val exchangeRates: ExchangeRatesConfig? = null
 )
 
 private data class OpsDataPartA(
@@ -47,7 +50,8 @@ private data class OpsDataPartA(
 private data class OpsDataPartB(
     val goals: List<FinanceGoal>,
     val debts: List<FinanceDebt>,
-    val transactions: List<FinanceTransaction>
+    val transactions: List<FinanceTransaction>,
+    val exchangeRates: ExchangeRatesConfig?
 )
 
 @HiltViewModel
@@ -76,9 +80,15 @@ constructor(private val financeRepository: FinanceLocalRepository) : ViewModel()
         combine(
             financeRepository.goals,
             financeRepository.debts,
-            financeRepository.transactions
-        ) { goals, debts, txs ->
-            OpsDataPartB(goals = goals, debts = debts, transactions = txs)
+            financeRepository.transactions,
+            financeRepository.cachedProfile
+        ) { goals, debts, txs, profile ->
+            OpsDataPartB(
+                goals = goals,
+                debts = debts,
+                transactions = txs,
+                exchangeRates = profile?.toExchangeRatesConfig()
+            )
         }
 
     val uiState: StateFlow<OperationsUiState> =
@@ -93,7 +103,8 @@ constructor(private val financeRepository: FinanceLocalRepository) : ViewModel()
                 categoryIcons = partA.categoryIcons,
                 goals = partB.goals,
                 debts = partB.debts,
-                transactions = partB.transactions
+                transactions = partB.transactions,
+                exchangeRates = partB.exchangeRates
             )
         }.stateIn(
             scope = viewModelScope,

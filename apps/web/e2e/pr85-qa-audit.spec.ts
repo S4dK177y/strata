@@ -280,9 +280,9 @@ test.describe("PR 8.5 Real-World QA Audit & Regressions", () => {
 
     // 4. Verify Overview shows Primary star & Credit Card coverage/due strip + Quick Add updates without reload
     await page.goto("/");
-    await expect(page.locator('[data-tour="hero-balance"]')).toBeVisible();
-    await expect(page.getByText(/Покрыто|Covered/i)).toBeVisible();
-    await expect(page.getByText(/Платёж|Due/i)).toBeVisible();
+    await expect(page.locator('main [data-tour="hero-balance"]')).toBeVisible();
+    await expect(page.locator("main").getByText(/Покрыто|Covered/i).first()).toBeVisible();
+    await expect(page.locator("main").getByText(/Платёж|Due/i).first()).toBeVisible();
 
     // Open Quick Add and verify primary account is preselected
     await page.locator('[data-tour="quick-add"]:visible').first().click();
@@ -300,14 +300,15 @@ test.describe("PR 8.5 Real-World QA Audit & Regressions", () => {
 
     // Navigate to /plans?tab=debts WITHOUT reload and verify BOTH new debt_given AND legacy unlinked debt_given show!
     await page.goto("/plans?tab=debts");
-    await expect(page.getByText("Тестовый Антон", { exact: true })).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("Legacy Игорь", { exact: true })).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText(/Из операции|From operation/i)).toBeVisible();
+    const plansMain = page.locator("main");
+    await expect(plansMain.getByText("Тестовый Антон", { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+    await expect(plansMain.getByText("Legacy Игорь", { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+    await expect(plansMain.getByText(/Из операции|From operation/i).first()).toBeVisible();
 
     // Promote legacy unlinked debt_given -> explicit debt
-    await page.getByRole("button", { name: /Оформить как долг|Save as debt/i }).click();
-    await expect(page.getByText(/Из операции|From operation/i)).toHaveCount(0, { timeout: 10_000 });
-    await expect(page.getByText("Legacy Игорь", { exact: true })).toBeVisible();
+    await plansMain.getByRole("button", { name: /Оформить как долг|Save as debt/i }).first().click();
+    await expect(plansMain.getByText(/Из операции|From operation/i)).toHaveCount(0, { timeout: 10_000 });
+    await expect(plansMain.getByText("Legacy Игорь", { exact: true }).first()).toBeVisible();
 
     // 5. Verify Capital balance stays accurate across multi-month history after Quick Add (Bug #5)
     await page.goto("/capital");
@@ -333,8 +334,8 @@ test.describe("PR 8.5 Real-World QA Audit & Regressions", () => {
     // Debit 1: 76,500 + Debit 2: 8,250 = 84,750 ₽ liquid; Savings: 100,000; Credit debt: 5,000 (min payment: 1,500)
     // Net Worth = 84,750 + 100,000 - 5,000 = 179,750 ₽ in ALL modes
     await page.goto("/");
-    await expect(page.locator('[data-tour="hero-balance"]')).toContainText(/179\s?750/);
-    await expect(page.locator('[data-tour="hero-balance"]')).toContainText(/84\s?750/);
+    await expect(page.locator('main [data-tour="hero-balance"]')).toContainText(/179\s?750/);
+    await expect(page.locator('main [data-tour="hero-balance"]')).toContainText(/84\s?750/);
 
     await page.evaluate(async () => {
       await fetch("/api/v1/me", {
@@ -344,8 +345,8 @@ test.describe("PR 8.5 Real-World QA Audit & Regressions", () => {
       });
     });
     await page.goto("/");
-    await expect(page.locator('[data-tour="hero-balance"]')).toContainText(/179\s?750/);
-    await expect(page.locator('[data-tour="hero-balance"]')).toContainText(/83\s?250/);
+    await expect(page.locator('main [data-tour="hero-balance"]')).toContainText(/179\s?750/);
+    await expect(page.locator('main [data-tour="hero-balance"]')).toContainText(/83\s?250/);
 
     await page.evaluate(async () => {
       await fetch("/api/v1/me", {
@@ -355,8 +356,8 @@ test.describe("PR 8.5 Real-World QA Audit & Regressions", () => {
       });
     });
     await page.goto("/");
-    await expect(page.locator('[data-tour="hero-balance"]')).toContainText(/179\s?750/);
-    await expect(page.locator('[data-tour="hero-balance"]')).toContainText(/79\s?750/);
+    await expect(page.locator('main [data-tour="hero-balance"]')).toContainText(/179\s?750/);
+    await expect(page.locator('main [data-tour="hero-balance"]')).toContainText(/79\s?750/);
 
     // Reset back to default exclude_credit
     await page.evaluate(async () => {

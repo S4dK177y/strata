@@ -90,6 +90,7 @@ export default async function OperationsPage({
     <div className="strata-page-enter">
       <OperationsClient
         baseCurrency={gate.profile.base_currency}
+        exchangeRates={gate.profile.wrapped_settings?.exchangeRates ?? null}
         accounts={accounts}
         categories={categories}
         initialTransactions={initialTransactions}

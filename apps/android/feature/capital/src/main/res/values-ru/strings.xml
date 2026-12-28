@@ -151,4 +151,6 @@
         <item quantity="many">%1$d счетов</item>
         <item quantity="other">%1$d счёта</item>
     </plurals>
+    <string name="cap_missing_rates_banner">Нет курса для: %1$s</string>
+    <string name="cap_no_rate">Нет курса</string>
 </resources>

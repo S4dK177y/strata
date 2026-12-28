@@ -23,8 +23,16 @@ export interface ApiEnv {
   };
 }
 
+export interface FetchExchangeRatesResult {
+  base_currency: string;
+  rates_micro: Record<string, number>;
+  updated_at: string;
+  source: "open_er_api" | "cbr_daily" | "cache";
+}
+
 export interface ApiDependencies {
   resolveAuth: (request: Request) => Promise<RequestAuthContext | null>;
   getPublicClient: () => AppSupabaseClient | null;
   getServiceClient?: () => AppSupabaseClient | null;
+  fetchExchangeRates?: (baseCurrency: string) => Promise<FetchExchangeRatesResult>;
 }

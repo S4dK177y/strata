@@ -1156,6 +1156,30 @@
       "savedToast": "Wrapped settings saved."
     }
   },
+  "currency": {
+    "missingRatesBanner": "Missing rate for: {currencies}",
+    "missingRatesAction": "Set rates",
+    "noRate": "No rate",
+    "approxPrefix": "≈",
+    "cardTitle": "Exchange rates",
+    "cardSubtitle": "Converts multi-currency accounts into base currency ({base}). Manual overrides take priority.",
+    "refreshButton": "Refresh rates",
+    "refreshing": "Refreshing…",
+    "saveOverrides": "Save rates",
+    "saving": "Saving…",
+    "updatedAt": "Updated: {time}",
+    "neverUpdated": "Market rates not fetched yet",
+    "sourceAuto": "Auto ({source})",
+    "sourceManual": "Manual",
+    "sourceMissing": "Missing",
+    "overridePlaceholder": "Custom rate",
+    "resetOverride": "Reset",
+    "invalidRate": "Enter a positive rate (e.g. 92.50).",
+    "refreshedToast": "Exchange rates refreshed.",
+    "refreshFailedToast": "Could not load live rates. You can set manual overrides.",
+    "savedToast": "Manual rates saved.",
+    "pairHint": "1 {code} = {value} {base}"
+  },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "invalidCredentials": "Invalid email or password.",

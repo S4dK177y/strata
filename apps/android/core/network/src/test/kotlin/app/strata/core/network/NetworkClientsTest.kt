@@ -214,4 +214,36 @@ class NetworkClientsTest {
         )
         assertEquals("DUPLICATE_TRANSACTION", dupErr.error)
     }
+
+    @Test
+    fun `ExchangeRatesResponseDto and WrappedSettingsDto roundtrip cleanly`() {
+        val strictJson =
+            Json {
+                encodeDefaults = false
+                ignoreUnknownKeys = true
+            }
+        val rawResp =
+            """{"base_currency":"RUB","rates_micro":{"RUB":1000000,"USD":92500000,"EUR":100000000},""" +
+                """"updated_at":"2026-12-28T11:00:00.000Z","source":"open_er_api"}"""
+        val resp = strictJson.decodeFromString<ExchangeRatesResponseDto>(rawResp)
+        assertEquals("RUB", resp.baseCurrency)
+        assertEquals(92_500_000L, resp.ratesMicro["USD"])
+        assertEquals("open_er_api", resp.source)
+
+        val wrapped =
+            WrappedSettingsDto(
+                exchangeRates =
+                ExchangeRatesSettingsDto(
+                    baseCurrency = "RUB",
+                    ratesMicro = resp.ratesMicro,
+                    manualOverridesMicro = mapOf("USD" to 90_000_000L),
+                    updatedAt = resp.updatedAt,
+                    source = resp.source
+                )
+            )
+        val encoded = strictJson.encodeToString(WrappedSettingsDto.serializer(), wrapped)
+        val decoded = strictJson.decodeFromString<WrappedSettingsDto>(encoded)
+        assertEquals(90_000_000L, decoded.exchangeRates?.manualOverridesMicro?.get("USD"))
+        assertEquals(100_000_000L, decoded.exchangeRates?.ratesMicro?.get("EUR"))
+    }
 }

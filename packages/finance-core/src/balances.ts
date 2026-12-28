@@ -1,3 +1,8 @@
+import {
+  convertAccountBalancesToBase,
+  convertTransactionsToBase,
+  type CurrencyConversionOptions,
+} from "./currency";
 import type { Account, Category, Debt, SafeToSpendCreditMode, Transaction } from "./types";
 
 export function isConfirmedActiveTx(tx: Transaction): boolean {
@@ -403,11 +408,20 @@ export function computeMonthlySeries(
   transactions: Transaction[],
   debts: Debt[],
   year: number,
+  currencyOptions?: CurrencyConversionOptions,
 ): MonthlySeriesPoint[] {
   const points: MonthlySeriesPoint[] = [];
+  const flowTransactions = currencyOptions
+    ? convertTransactionsToBase(
+        transactions,
+        accounts,
+        currencyOptions.baseCurrency,
+        currencyOptions.exchangeRates,
+      ).convertedTransactions
+    : transactions;
 
   for (let m = 1; m <= 12; m += 1) {
-    const summary = computePeriodSummary(transactions, year, m);
+    const summary = computePeriodSummary(flowTransactions, year, m);
     const eomKey = `${year}-${String(m).padStart(2, "0")}-31`;
 
     let hasAnyTxInMonth = false;
@@ -441,7 +455,21 @@ export function computeMonthlySeries(
         }
       }
       const borrowedRemainingEom = Math.max(0, borrowedInitial - borrowedRepaidUpToEom);
-      netWorthMinor = computeNetWorth(accounts, balancesEom, borrowedRemainingEom);
+      if (currencyOptions) {
+        const convEom = convertAccountBalancesToBase(
+          accounts,
+          balancesEom,
+          currencyOptions.baseCurrency,
+          currencyOptions.exchangeRates,
+        );
+        netWorthMinor = computeNetWorth(
+          convEom.convertedAccounts,
+          convEom.convertedBalances,
+          borrowedRemainingEom,
+        );
+      } else {
+        netWorthMinor = computeNetWorth(accounts, balancesEom, borrowedRemainingEom);
+      }
     }
 
     points.push({

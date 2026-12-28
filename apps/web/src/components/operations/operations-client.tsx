@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
   Check,
@@ -13,7 +14,12 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
-import { computePeriodSummary } from "@strata/finance-core";
+import {
+  computePeriodSummary,
+  convertMinorAmount,
+  convertTransactionsToBase,
+  type ExchangeRatesConfig,
+} from "@strata/finance-core";
 import type {
   Account,
   Category,
@@ -40,12 +46,13 @@ import {
   TRANSACTION_TYPE_META,
 } from "@/lib/category-icons";
 import { apiFetch } from "@/lib/client-fetch";
-import { toCoreTransaction } from "@/lib/finance-mappers";
+import { toCoreAccount, toCoreTransaction } from "@/lib/finance-mappers";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 interface OperationsClientProps {
   baseCurrency: string;
+  exchangeRates?: ExchangeRatesConfig | null;
   accounts: Account[];
   categories: Category[];
   initialTransactions: Transaction[];
@@ -76,6 +83,7 @@ function getLocalDateKey(iso: string): string {
 
 export function OperationsClient({
   baseCurrency,
+  exchangeRates = null,
   accounts,
   categories,
   initialTransactions,
@@ -198,8 +206,19 @@ export function OperationsClient({
     });
   }, [registerOnMutated, fetchTransactions]);
 
+  const convertedTxState = useMemo(
+    () =>
+      convertTransactionsToBase(
+        transactions.map(toCoreTransaction),
+        accounts.map(toCoreAccount),
+        baseCurrency,
+        exchangeRates
+      ),
+    [transactions, accounts, baseCurrency, exchangeRates]
+  );
+
   const periodSummary = useMemo(() => {
-    const coreTxs = transactions.map(toCoreTransaction);
+    const coreTxs = convertedTxState.convertedTransactions;
     if (allTime) {
       let activeIncomeMinor = 0;
       let passiveIncomeMinor = 0;
@@ -218,7 +237,7 @@ export function OperationsClient({
       return { totalIncomeMinor, netExpenseMinor, netBalanceMinor, compensationMinor };
     }
     return computePeriodSummary(coreTxs, periodYear, periodMonth);
-  }, [transactions, allTime, periodYear, periodMonth]);
+  }, [convertedTxState.convertedTransactions, allTime, periodYear, periodMonth]);
 
   const cashflowRatio = useMemo(() => {
     const totalFlow = periodSummary.totalIncomeMinor + periodSummary.netExpenseMinor;
@@ -271,16 +290,25 @@ export function OperationsClient({
 
       group.items.push(tx);
       if (tx.status === "confirmed") {
+        const srcCurrency =
+          (tx.account_from_id ? accountMap.get(tx.account_from_id)?.currency : undefined) ??
+          baseCurrency;
+        const convAmt = convertMinorAmount(
+          tx.amount_minor,
+          srcCurrency,
+          baseCurrency,
+          exchangeRates
+        ).amountMinor;
         if (tx.type === "income" || tx.type === "passive_income" || tx.type === "compensation") {
-          group.dayNetMinor += tx.amount_minor;
+          group.dayNetMinor += convAmt;
         } else if (tx.type === "expense") {
-          group.dayNetMinor -= tx.amount_minor;
+          group.dayNetMinor -= convAmt;
         }
       }
     }
 
     return groups;
-  }, [transactions, locale, t.transactions.today, t.transactions.yesterday]);
+  }, [transactions, accountMap, baseCurrency, exchangeRates, locale, t.transactions.today, t.transactions.yesterday]);
 
   const periodLabel = useMemo(() => {
     if (allTime) return t.transactions.filters.allTime;
@@ -481,6 +509,23 @@ export function OperationsClient({
             {t.transactions.filters.allTime}
           </button>
         </div>
+
+        {convertedTxState.missingCurrencies.length > 0 ? (
+          <Link
+            href="/settings#exchange-rates"
+            className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--strata-status-warn)]/40 bg-[var(--strata-status-warn)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--strata-text-primary)] transition hover:bg-[var(--strata-status-warn)]/20"
+          >
+            <span>
+              {t.currency.missingRatesBanner.replace(
+                "{currencies}",
+                convertedTxState.missingCurrencies.join(", ")
+              )}
+            </span>
+            <span className="underline decoration-dotted">
+              {t.currency.missingRatesAction}
+            </span>
+          </Link>
+        ) : null}
 
         {/* Mobile (< sm): Full-width Period Saldo + 2 Spacious Income/Expense Tiles (Zero Truncation) */}
         <div className="space-y-2.5 sm:hidden">
@@ -883,14 +928,45 @@ export function OperationsClient({
                         <button
                           type="button"
                           onClick={() => openQuickAdd({ transaction: tx })}
-                          className="cursor-pointer whitespace-nowrap text-right text-sm font-bold sm:text-base"
-                          style={{ color: meta.colorVar }}
+                          className="cursor-pointer whitespace-nowrap text-right"
                         >
-                          <AmountText
-                            minor={signedMinor}
-                            currency={displayCurrency}
-                            showSign={meta.sign === "+"}
-                          />
+                          <div
+                            className="text-sm font-bold sm:text-base"
+                            style={{ color: meta.colorVar }}
+                          >
+                            <AmountText
+                              minor={signedMinor}
+                              currency={displayCurrency}
+                              showSign={meta.sign === "+"}
+                            />
+                          </div>
+                          {displayCurrency.toUpperCase() !== baseCurrency.toUpperCase() ? (
+                            (() => {
+                              const conv = convertMinorAmount(
+                                signedMinor,
+                                displayCurrency,
+                                baseCurrency,
+                                exchangeRates
+                              );
+                              if (conv.missingRate) {
+                                return (
+                                  <div className="mt-0.5 text-[11px] font-medium text-[var(--strata-status-warn)]">
+                                    {t.currency.noRate}
+                                  </div>
+                                );
+                              }
+                              return (
+                                <div className="mt-0.5 text-[11px] font-medium text-[var(--strata-text-muted)]">
+                                  {t.currency.approxPrefix}{" "}
+                                  <AmountText
+                                    minor={conv.amountMinor}
+                                    currency={baseCurrency}
+                                    showSign={meta.sign === "+"}
+                                  />
+                                </div>
+                              );
+                            })()
+                          ) : null}
                         </button>
                       </div>
                     </div>

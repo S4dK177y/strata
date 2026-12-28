@@ -14,3 +14,4 @@ export * from "./admin";
 export * from "./stories";
 export * from "./wrapped";
 export * from "./export";
+export * from "./exchange-rates";

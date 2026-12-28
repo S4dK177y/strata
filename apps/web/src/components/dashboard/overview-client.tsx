@@ -48,6 +48,9 @@ import {
   computePeriodSummary,
   computeSafeToSpend,
   computeSavingsPortfolioSummary,
+  convertAccountBalancesToBase,
+  convertMinorAmount,
+  convertTransactionsToBase,
   evaluateRecurringPayments,
 } from "@strata/finance-core";
 import { CashflowTrendChart } from "@/components/dashboard/cashflow-trend-chart";
@@ -246,10 +249,27 @@ export function OverviewClient({
     const coreMarks = recurringMarks.map(toCoreRecurringPaymentMark);
 
     const balances = computeAllAccountBalances(coreAccounts, coreTxs);
-    const debtLedger = computeDebtsLedger(coreDebts, coreTxs, asOfDate);
-    const netWorth = computeNetWorth(
+    const exchangeRates = profile.wrapped_settings?.exchangeRates ?? null;
+    const convAccounts = convertAccountBalancesToBase(
       coreAccounts,
       balances,
+      profile.base_currency,
+      exchangeRates
+    );
+    const convTxs = convertTransactionsToBase(
+      coreTxs,
+      coreAccounts,
+      profile.base_currency,
+      exchangeRates
+    );
+    const missingCurrencies = Array.from(
+      new Set([...convAccounts.missingCurrencies, ...convTxs.missingCurrencies])
+    ).sort();
+
+    const debtLedger = computeDebtsLedger(coreDebts, coreTxs, asOfDate);
+    const netWorth = computeNetWorth(
+      convAccounts.convertedAccounts,
+      convAccounts.convertedBalances,
       debtLedger.totalBorrowedRemainingMinor
     );
     const recurringSummary = evaluateRecurringPayments({
@@ -261,32 +281,46 @@ export function OverviewClient({
       asOfDate,
     });
     const savingsSummary = computeSavingsPortfolioSummary(
-      coreAccounts,
+      convAccounts.convertedAccounts,
       coreRules,
-      balances,
+      convAccounts.convertedBalances,
       asOfDate,
       promoWarningDays
     );
     const creditMode = profile.wrapped_settings?.safeToSpendCreditMode ?? "exclude_credit";
     const safeToSpend = computeSafeToSpend(
-      coreAccounts,
-      balances,
+      convAccounts.convertedAccounts,
+      convAccounts.convertedBalances,
       recurringSummary.unpaidActiveRecurringMinor,
       creditMode
     );
-    const creditSummary = computeCreditCardSummary(coreAccounts, balances, asOfDate);
+    const creditSummary = computeCreditCardSummary(
+      convAccounts.convertedAccounts,
+      convAccounts.convertedBalances,
+      asOfDate
+    );
     const monthFilter = periodMode === "month" ? selectedMonth : null;
-    const periodSummary = computePeriodSummary(coreTxs, selectedYear, monthFilter);
-    const categoryBreakdown = computeCategoryBreakdown(
-      coreCats,
-      coreTxs,
+    const periodSummary = computePeriodSummary(
+      convTxs.convertedTransactions,
       selectedYear,
       monthFilter
     );
-    const monthlySeries = computeMonthlySeries(coreAccounts, coreTxs, coreDebts, selectedYear);
+    const categoryBreakdown = computeCategoryBreakdown(
+      coreCats,
+      convTxs.convertedTransactions,
+      selectedYear,
+      monthFilter
+    );
+    const monthlySeries = computeMonthlySeries(coreAccounts, coreTxs, coreDebts, selectedYear, {
+      baseCurrency: profile.base_currency,
+      exchangeRates,
+    });
 
     return {
       balances,
+      convertedBalances: convAccounts.convertedBalances,
+      missingCurrencies,
+      exchangeRates,
       netWorth,
       safeToSpend,
       creditMode,
@@ -313,6 +347,8 @@ export function OverviewClient({
     savingsRules,
     recurringPayments,
     recurringMarks,
+    profile.base_currency,
+    profile.wrapped_settings?.exchangeRates,
     profile.wrapped_settings?.safeToSpendCreditMode,
     promoWarningDays,
     currentYear,
@@ -582,8 +618,36 @@ export function OverviewClient({
                           </div>
                         </div>
                       </div>
-                      <div className="shrink-0 whitespace-nowrap text-right text-base font-bold text-[var(--strata-text-primary)]">
-                        <AmountText minor={balance} currency={acc.currency} />
+                      <div className="shrink-0 whitespace-nowrap text-right">
+                        <div className="text-base font-bold text-[var(--strata-text-primary)]">
+                          <AmountText minor={balance} currency={acc.currency} />
+                        </div>
+                        {acc.currency.toUpperCase() !== profile.base_currency.toUpperCase() ? (
+                          (() => {
+                            const conv = convertMinorAmount(
+                              balance,
+                              acc.currency,
+                              profile.base_currency,
+                              metrics.exchangeRates
+                            );
+                            if (conv.missingRate) {
+                              return (
+                                <Badge tone="warn" className="mt-0.5">
+                                  {t.currency.noRate}
+                                </Badge>
+                              );
+                            }
+                            return (
+                              <div className="mt-0.5 text-[11px] font-medium text-[var(--strata-text-muted)]">
+                                {t.currency.approxPrefix}{" "}
+                                <AmountText
+                                  minor={conv.amountMinor}
+                                  currency={profile.base_currency}
+                                />
+                              </div>
+                            );
+                          })()
+                        ) : null}
                       </div>
                     </Link>
                   );
@@ -656,15 +720,44 @@ export function OverviewClient({
                           </div>
                         </div>
                       </div>
-                      <div
-                        className="shrink-0 whitespace-nowrap text-right text-base font-bold"
-                        style={{ color: meta.colorVar }}
-                      >
-                        <AmountText
-                          minor={signedMinor}
-                          currency={displayCurrency}
-                          showSign={meta.sign === "+"}
-                        />
+                      <div className="shrink-0 whitespace-nowrap text-right">
+                        <div
+                          className="text-base font-bold"
+                          style={{ color: meta.colorVar }}
+                        >
+                          <AmountText
+                            minor={signedMinor}
+                            currency={displayCurrency}
+                            showSign={meta.sign === "+"}
+                          />
+                        </div>
+                        {displayCurrency.toUpperCase() !== profile.base_currency.toUpperCase() ? (
+                          (() => {
+                            const conv = convertMinorAmount(
+                              signedMinor,
+                              displayCurrency,
+                              profile.base_currency,
+                              metrics.exchangeRates
+                            );
+                            if (conv.missingRate) {
+                              return (
+                                <div className="mt-0.5 text-[11px] font-medium text-[var(--strata-status-warn)]">
+                                  {t.currency.noRate}
+                                </div>
+                              );
+                            }
+                            return (
+                              <div className="mt-0.5 text-[11px] font-medium text-[var(--strata-text-muted)]">
+                                {t.currency.approxPrefix}{" "}
+                                <AmountText
+                                  minor={conv.amountMinor}
+                                  currency={profile.base_currency}
+                                  showSign={meta.sign === "+"}
+                                />
+                              </div>
+                            );
+                          })()
+                        ) : null}
                       </div>
                     </button>
                   );
@@ -720,6 +813,27 @@ export function OverviewClient({
             <div className="mt-1.5 hidden text-xs text-[var(--strata-text-muted)] lg:block">
               {t.dashboard.safeToSpendNote}
             </div>
+            {metrics.missingCurrencies.length > 0 ? (
+              <Link
+                href="/settings#exchange-rates"
+                className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--strata-status-warn)]/40 bg-[var(--strata-status-warn)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--strata-text-primary)] transition hover:bg-[var(--strata-status-warn)]/20"
+              >
+                <AlertTriangle
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--strata-status-warn)]"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                <span>
+                  {t.currency.missingRatesBanner.replace(
+                    "{currencies}",
+                    metrics.missingCurrencies.join(", ")
+                  )}
+                </span>
+                <span className="underline decoration-dotted">
+                  {t.currency.missingRatesAction}
+                </span>
+              </Link>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 border-t border-[var(--strata-border-subtle)] pt-3.5 lg:w-[440px] lg:shrink-0 lg:gap-3.5 lg:border-t-0 lg:pt-0">

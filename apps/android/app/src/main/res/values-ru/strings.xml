@@ -140,4 +140,22 @@
     <string name="analytics_categories_other">Другое</string>
     <string name="analytics_budget_over">Превышен лимит</string>
     <string name="analytics_tap_to_filter">Нажмите на категорию для перехода к операциям</string>
+    <string name="currency_missing_rates_banner">Нет курса: %1$s · Задать в настройках</string>
+    <string name="currency_no_rate">Нет курса</string>
+    <string name="fx_card_title">Курсы валют</string>
+    <string name="fx_card_subtitle">Базовая валюта: %1$s. Ручные курсы имеют приоритет.</string>
+    <string name="fx_refresh">Обновить курсы</string>
+    <string name="fx_save_overrides">Сохранить курсы</string>
+    <string name="fx_updated_at">Обновлено: %1$s</string>
+    <string name="fx_never_updated">Рыночные курсы ещё не загружались</string>
+    <string name="fx_badge_manual">Вручную</string>
+    <string name="fx_badge_auto">Авто</string>
+    <string name="fx_badge_missing">Нет курса</string>
+    <string name="fx_pair_hint">1 %1$s = %2$s %3$s</string>
+    <string name="fx_override_label">Свой курс (%1$s → %2$s)</string>
+    <string name="fx_reset_override">Сбросить</string>
+    <string name="fx_invalid_rate">Введите положительный курс (напр., 92.50)</string>
+    <string name="fx_refreshed_toast">Курсы валют обновлены</string>
+    <string name="fx_refresh_failed_toast">Не удалось загрузить курсы. Задайте их вручную.</string>
+    <string name="fx_saved_toast">Ручные курсы сохранены</string>
 </resources>

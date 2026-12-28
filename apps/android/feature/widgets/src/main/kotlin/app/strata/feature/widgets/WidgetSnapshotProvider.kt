@@ -2,9 +2,11 @@ package app.strata.feature.widgets
 
 import android.content.Context
 import app.strata.core.data.UpdatePreferencesStore
+import app.strata.core.data.toExchangeRatesConfig
 import app.strata.core.data.toFinance
 import app.strata.core.database.StrataDatabase
 import app.strata.core.finance.BalancesEngine
+import app.strata.core.finance.CurrencyConverter
 import app.strata.core.finance.DebtsEngine
 import app.strata.core.finance.RecurringEngine
 import app.strata.core.finance.SafeToSpendCreditMode
@@ -71,7 +73,19 @@ object WidgetSnapshotProvider {
             }.getOrDefault(SafeToSpendCreditMode.EXCLUDE_CREDIT)
 
         val balances = BalancesEngine.computeAllAccountBalances(accounts, transactions)
-        val creditSummary = BalancesEngine.computeCreditCardSummary(accounts, balances, asOfDate)
+        val convAccounts =
+            CurrencyConverter.convertAccountBalancesToBase(
+                accounts = accounts,
+                nativeBalances = balances,
+                baseCurrency = profile.baseCurrency,
+                config = profile.toExchangeRatesConfig()
+            )
+        val creditSummary =
+            BalancesEngine.computeCreditCardSummary(
+                convAccounts.convertedAccounts,
+                convAccounts.convertedBalances,
+                asOfDate
+            )
         val recurringSummary =
             RecurringEngine.evaluateRecurringPayments(
                 payments = recurringPayments,
@@ -87,11 +101,16 @@ object WidgetSnapshotProvider {
             asOfDate = asOfDate
         )
 
-        val netWorth = BalancesEngine.computeNetWorth(accounts, balances, debtSummary.totalBorrowedRemainingMinor)
+        val netWorth =
+            BalancesEngine.computeNetWorth(
+                convAccounts.convertedAccounts,
+                convAccounts.convertedBalances,
+                debtSummary.totalBorrowedRemainingMinor
+            )
         val safeToSpend =
             BalancesEngine.computeSafeToSpend(
-                accounts = accounts,
-                balances = balances,
+                accounts = convAccounts.convertedAccounts,
+                balances = convAccounts.convertedBalances,
                 unpaidActiveRecurringMinor = recurringSummary.unpaidActiveRecurringMinor,
                 creditMode = creditMode
             )

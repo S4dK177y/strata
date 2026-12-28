@@ -140,4 +140,22 @@
     <string name="analytics_categories_other">Other</string>
     <string name="analytics_budget_over">Over budget</string>
     <string name="analytics_tap_to_filter">Tap category to open operations</string>
+    <string name="currency_missing_rates_banner">Missing rate: %1$s · Set in Settings</string>
+    <string name="currency_no_rate">No rate</string>
+    <string name="fx_card_title">Exchange rates</string>
+    <string name="fx_card_subtitle">Base currency: %1$s. Manual overrides take priority.</string>
+    <string name="fx_refresh">Refresh rates</string>
+    <string name="fx_save_overrides">Save rates</string>
+    <string name="fx_updated_at">Updated: %1$s</string>
+    <string name="fx_never_updated">Market rates not fetched yet</string>
+    <string name="fx_badge_manual">Manual</string>
+    <string name="fx_badge_auto">Auto</string>
+    <string name="fx_badge_missing">Missing</string>
+    <string name="fx_pair_hint">1 %1$s = %2$s %3$s</string>
+    <string name="fx_override_label">Custom rate (%1$s → %2$s)</string>
+    <string name="fx_reset_override">Reset</string>
+    <string name="fx_invalid_rate">Enter a positive rate (e.g. 92.50)</string>
+    <string name="fx_refreshed_toast">Exchange rates updated</string>
+    <string name="fx_refresh_failed_toast">Could not load rates. Set them manually below.</string>
+    <string name="fx_saved_toast">Manual rates saved</string>
 </resources>

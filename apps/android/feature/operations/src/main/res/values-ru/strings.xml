@@ -114,4 +114,6 @@
     <string name="qa_err_transfer_accounts">Выберите счета списания и зачисления</string>
     <string name="qa_err_same_transfer">Счета списания и зачисления должны отличаться</string>
     <string name="qa_err_counterparty">Укажите контрагента или комментарий для долга</string>
+    <string name="ops_missing_rates_banner">Нет курса для: %1$s</string>
+    <string name="ops_no_rate">Нет курса</string>
 </resources>

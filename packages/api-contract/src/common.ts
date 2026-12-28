@@ -143,6 +143,22 @@ export const SyncFieldsSchema = z.object({
   deleted_at: IsoDateTimeSchema.nullable(),
 });
 
+export const EXCHANGE_RATE_SCALE = 1_000_000;
+
+export const ExchangeRateMapSchema = z.record(CurrencyCodeSchema, z.int().positive());
+export type ExchangeRateMap = z.infer<typeof ExchangeRateMapSchema>;
+
+export const ExchangeRatesSettingsSchema = z
+  .object({
+    baseCurrency: CurrencyCodeSchema.default("RUB"),
+    ratesMicro: ExchangeRateMapSchema.default({}),
+    manualOverridesMicro: ExchangeRateMapSchema.default({}),
+    updatedAt: IsoDateTimeSchema.nullable().default(null),
+    source: z.string().max(64).nullable().default(null),
+  })
+  .openapi("ExchangeRatesSettings");
+export type ExchangeRatesSettings = z.infer<typeof ExchangeRatesSettingsSchema>;
+
 export const WrappedSettingsSchema = z
   .object({
     coffeePriceMinor: PositiveMinorUnitsSchema.default(25000),
@@ -151,6 +167,7 @@ export const WrappedSettingsSchema = z
     workHoursPerMonth: z.int().positive().default(160),
     promoWarningDays: z.int().nonnegative().default(14),
     safeToSpendCreditMode: SafeToSpendCreditModeSchema.default("exclude_credit"),
+    exchangeRates: ExchangeRatesSettingsSchema.optional(),
   })
   .openapi("WrappedSettings");
 export type WrappedSettings = z.infer<typeof WrappedSettingsSchema>;

@@ -77,6 +77,8 @@ import app.strata.core.designsystem.iconForCategory
 import app.strata.core.finance.AccountType
 import app.strata.core.finance.BalancesEngine
 import app.strata.core.finance.CategoryBreakdownItem
+import app.strata.core.finance.CurrencyConverter
+import app.strata.core.finance.ExchangeRatesConfig
 import app.strata.core.finance.FinanceSavingsRule
 import app.strata.core.finance.PromoRadarInfo
 import app.strata.core.finance.PromoRadarStatus
@@ -372,6 +374,8 @@ private fun AccountsTabContent(
                 AccountCardRow(
                     entity = entity,
                     balanceMinor = uiState.accountBalances[entity.id] ?: entity.initialBalanceMinor,
+                    baseCurrency = uiState.baseCurrency,
+                    exchangeRates = uiState.exchangeRates,
                     radar = uiState.radarByAccountId[entity.id],
                     locale = locale,
                     reorderMode = true,
@@ -410,6 +414,8 @@ private fun AccountsTabContent(
                     AccountCardRow(
                         entity = entity,
                         balanceMinor = uiState.accountBalances[entity.id] ?: entity.initialBalanceMinor,
+                        baseCurrency = uiState.baseCurrency,
+                        exchangeRates = uiState.exchangeRates,
                         radar = uiState.radarByAccountId[entity.id],
                         locale = locale,
                         onEdit = { onEditAccount(entity) },
@@ -427,6 +433,8 @@ private fun AccountsTabContent(
                     AccountCardRow(
                         entity = entity,
                         balanceMinor = uiState.accountBalances[entity.id] ?: entity.initialBalanceMinor,
+                        baseCurrency = uiState.baseCurrency,
+                        exchangeRates = uiState.exchangeRates,
                         radar = uiState.radarByAccountId[entity.id],
                         locale = locale,
                         onEdit = { onEditAccount(entity) },
@@ -444,6 +452,8 @@ private fun AccountsTabContent(
                     AccountCardRow(
                         entity = entity,
                         balanceMinor = uiState.accountBalances[entity.id] ?: entity.initialBalanceMinor,
+                        baseCurrency = uiState.baseCurrency,
+                        exchangeRates = uiState.exchangeRates,
                         radar = uiState.radarByAccountId[entity.id],
                         locale = locale,
                         onEdit = { onEditAccount(entity) },
@@ -461,6 +471,8 @@ private fun AccountsTabContent(
                     AccountCardRow(
                         entity = entity,
                         balanceMinor = uiState.accountBalances[entity.id] ?: entity.initialBalanceMinor,
+                        baseCurrency = uiState.baseCurrency,
+                        exchangeRates = uiState.exchangeRates,
                         radar = uiState.radarByAccountId[entity.id],
                         locale = locale,
                         onEdit = { onEditAccount(entity) },
@@ -517,6 +529,16 @@ private fun PortfolioAllocationCard(uiState: CapitalUiState, locale: AppLocale) 
                     style = MaterialTheme.typography.headlineMedium,
                     color = colors.textPrimary
                 )
+                if (uiState.missingRateCurrencies.isNotEmpty()) {
+                    StrataBadge(
+                        text = stringResource(
+                            R.string.cap_missing_rates_banner,
+                            uiState.missingRateCurrencies.joinToString(", ")
+                        ),
+                        containerColor = colors.radarWarn.copy(alpha = 0.16f),
+                        contentColor = colors.radarWarn
+                    )
+                }
             }
 
             Row(
@@ -621,6 +643,8 @@ private fun AllocationStatTile(
 private fun AccountCardRow(
     entity: AccountEntity,
     balanceMinor: Long,
+    baseCurrency: String = "RUB",
+    exchangeRates: ExchangeRatesConfig? = null,
     radar: PromoRadarInfo?,
     locale: AppLocale,
     reorderMode: Boolean = false,
@@ -740,6 +764,28 @@ private fun AccountCardRow(
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (balanceMinor < 0L) colors.moneyExpense else colors.textPrimary
                         )
+                        if (!entity.currency.equals(baseCurrency, ignoreCase = true)) {
+                            val conv =
+                                CurrencyConverter.convertMinorAmount(
+                                    amountMinor = balanceMinor,
+                                    fromCurrency = entity.currency,
+                                    toCurrency = baseCurrency,
+                                    config = exchangeRates
+                                )
+                            if (conv.missingRate) {
+                                Text(
+                                    text = stringResource(R.string.cap_no_rate),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.radarWarn
+                                )
+                            } else {
+                                AmountText(
+                                    text = "≈ ${MoneyFormatter.formatMinor(conv.amountMinor, baseCurrency, locale)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textMuted
+                                )
+                            }
+                        }
                     }
                 }
             }

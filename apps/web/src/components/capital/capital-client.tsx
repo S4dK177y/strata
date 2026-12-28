@@ -23,7 +23,10 @@ import {
   computeCategoryBreakdown,
   computeCreditCardAvailable,
   computeCreditCardDebt,
+  convertAccountBalancesToBase,
+  convertMinorAmount,
   getPromoRadarStatus,
+  type ExchangeRatesConfig,
 } from "@strata/finance-core";
 import type { Account, Category, SavingsRule, Transaction } from "@strata/api-contract";
 import { useQuickAdd } from "@/components/transactions/quick-add-provider";
@@ -63,6 +66,7 @@ import { CategoryFormDialog } from "./category-form-dialog";
 
 interface CapitalClientProps {
   baseCurrency: string;
+  exchangeRates?: ExchangeRatesConfig | null;
   initialTab: "accounts" | "categories";
   initialAccounts: Account[];
   initialCategories: Category[];
@@ -132,6 +136,7 @@ function CategoryActionsMenu({
 
 export function CapitalClient({
   baseCurrency,
+  exchangeRates = null,
   initialTab,
   initialAccounts,
   initialCategories,
@@ -278,15 +283,20 @@ export function CapitalClient({
     return map;
   }, [savingsRules, effectiveAsOfDate, promoWarningDays, locale]);
 
+  const convertedPortfolio = useMemo(
+    () => convertAccountBalancesToBase(coreAccounts, balances, baseCurrency, exchangeRates),
+    [coreAccounts, balances, baseCurrency, exchangeRates]
+  );
+
   const accountSummary = useMemo(() => {
     let liquidMinor = 0;
     let savingsMinor = 0;
     let creditAvailableMinor = 0;
     let hasCreditCards = false;
 
-    for (const acc of coreAccounts) {
+    for (const acc of convertedPortfolio.convertedAccounts) {
       if (!acc.isActive) continue;
-      const bal = balances[acc.id] ?? acc.initialBalanceMinor;
+      const bal = convertedPortfolio.convertedBalances[acc.id] ?? acc.initialBalanceMinor;
       if (acc.type === "debit" || acc.type === "cash") {
         liquidMinor += bal;
       } else if (acc.type === "savings" || acc.type === "deposit") {
@@ -298,8 +308,8 @@ export function CapitalClient({
     }
 
     const creditDebtMinor = computeCreditCardDebt(
-      coreAccounts.filter((a) => a.isActive),
-      balances
+      convertedPortfolio.convertedAccounts.filter((a) => a.isActive),
+      convertedPortfolio.convertedBalances
     );
     const netAccountsMinor = liquidMinor + savingsMinor - creditDebtMinor;
 
@@ -626,6 +636,22 @@ export function CapitalClient({
                 <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-[var(--strata-text-primary)] sm:text-[26px]">
                   <AmountText minor={accountSummary.netAccountsMinor} currency={baseCurrency} />
                 </div>
+                {convertedPortfolio.missingCurrencies.length > 0 ? (
+                  <Link
+                    href="/settings#exchange-rates"
+                    className="mt-1.5 inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--strata-status-warn)]/40 bg-[var(--strata-status-warn)]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--strata-text-primary)] transition hover:bg-[var(--strata-status-warn)]/20"
+                  >
+                    <span>
+                      {t.currency.missingRatesBanner.replace(
+                        "{currencies}",
+                        convertedPortfolio.missingCurrencies.join(", ")
+                      )}
+                    </span>
+                    <span className="underline decoration-dotted">
+                      {t.currency.missingRatesAction}
+                    </span>
+                  </Link>
+                ) : null}
               </div>
 
               {accountSummary.hasCreditCards ? (
@@ -883,15 +909,43 @@ export function CapitalClient({
                             </div>
 
                             <div className="flex shrink-0 items-center gap-1.5">
-                              <div
-                                className={cn(
-                                  "whitespace-nowrap text-right text-sm font-extrabold sm:text-base",
-                                  isCreditDebt
-                                    ? "text-[var(--strata-money-expense)]"
-                                    : "text-[var(--strata-text-primary)]"
-                                )}
-                              >
-                                <AmountText minor={balanceMinor} currency={acc.currency} />
+                              <div className="whitespace-nowrap text-right">
+                                <div
+                                  className={cn(
+                                    "text-sm font-extrabold sm:text-base",
+                                    isCreditDebt
+                                      ? "text-[var(--strata-money-expense)]"
+                                      : "text-[var(--strata-text-primary)]"
+                                  )}
+                                >
+                                  <AmountText minor={balanceMinor} currency={acc.currency} />
+                                </div>
+                                {acc.currency.toUpperCase() !== baseCurrency.toUpperCase() ? (
+                                  (() => {
+                                    const conv = convertMinorAmount(
+                                      balanceMinor,
+                                      acc.currency,
+                                      baseCurrency,
+                                      exchangeRates
+                                    );
+                                    if (conv.missingRate) {
+                                      return (
+                                        <div className="mt-0.5 text-[11px] font-medium text-[var(--strata-status-warn)]">
+                                          {t.currency.noRate}
+                                        </div>
+                                      );
+                                    }
+                                    return (
+                                      <div className="mt-0.5 text-[11px] font-medium text-[var(--strata-text-muted)]">
+                                        {t.currency.approxPrefix}{" "}
+                                        <AmountText
+                                          minor={conv.amountMinor}
+                                          currency={baseCurrency}
+                                        />
+                                      </div>
+                                    );
+                                  })()
+                                ) : null}
                               </div>
 
                               {reorderMode ? (

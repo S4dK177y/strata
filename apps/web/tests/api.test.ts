@@ -636,13 +636,17 @@ function createMockClient(
   } as unknown as AppSupabaseClient;
 }
 
-function createTestHarness(state: MockDbState = createDefaultDbState()) {
+function createTestHarness(
+  state: MockDbState = createDefaultDbState(),
+  extraDeps?: Partial<ApiDependencies>
+) {
   const writeLog: string[] = [];
   const onWrite = (table: keyof MockDbState, op: string) => writeLog.push(`${op}:${table}`);
   const publicClient = createMockClient(state, onWrite);
 
   const deps: ApiDependencies = {
     getPublicClient: () => publicClient,
+    ...extraDeps,
     resolveAuth: async (request: Request): Promise<RequestAuthContext | null> => {
       const auth = request.headers.get("authorization");
       if (!auth) return null;
@@ -2616,5 +2620,105 @@ describe("Strata Hono OpenAPI 3.1 API & Sync", () => {
     expect(dupHash.status).toBe(409);
     expect(state.debts).toHaveLength(2);
     expect(state.transactions).toHaveLength(2);
+  });
+
+  it("serves /api/v1/exchange-rates and persists wrapped_settings.exchangeRates via PATCH /api/v1/me", async () => {
+    const requestedBases: string[] = [];
+    const { app } = createTestHarness(createDefaultDbState(), {
+      fetchExchangeRates: async (baseCurrency: string) => {
+        requestedBases.push(baseCurrency);
+        return {
+          base_currency: baseCurrency,
+          rates_micro: { [baseCurrency]: 1_000_000, USD: 92_500_000, EUR: 100_000_000 },
+          updated_at: "2026-12-28T11:00:00.000Z",
+          source: "open_er_api",
+        };
+      },
+    });
+
+    const unauth = await app.request("http://localhost/api/v1/exchange-rates");
+    expect(unauth.status).toBe(401);
+
+    const headers = {
+      Authorization: "Bearer token-invited",
+      "Content-Type": "application/json",
+    };
+
+    const okDefault = await app.request("http://localhost/api/v1/exchange-rates", { headers });
+    expect(okDefault.status).toBe(200);
+    const defaultBody = (await okDefault.json()) as {
+      base_currency: string;
+      rates_micro: Record<string, number>;
+      source: string;
+    };
+    expect(defaultBody.base_currency).toBe("RUB");
+    expect(defaultBody.rates_micro.USD).toBe(92_500_000);
+    expect(defaultBody.source).toBe("open_er_api");
+
+    const okUsd = await app.request("http://localhost/api/v1/exchange-rates?base=USD", { headers });
+    expect(okUsd.status).toBe(200);
+    const usdBody = (await okUsd.json()) as { base_currency: string };
+    expect(usdBody.base_currency).toBe("USD");
+    expect(requestedBases).toEqual(["RUB", "USD"]);
+
+    const { app: failingApp } = createTestHarness(createDefaultDbState(), {
+      fetchExchangeRates: async () => {
+        throw new Error("Upstream offline");
+      },
+    });
+    const failed = await failingApp.request("http://localhost/api/v1/exchange-rates", { headers });
+    expect(failed.status).toBe(502);
+
+    // Save snapshot + manual override
+    const patch1 = await app.request("http://localhost/api/v1/me", {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({
+        wrapped_settings: {
+          exchangeRates: {
+            baseCurrency: "RUB",
+            ratesMicro: { USD: 92_500_000, EUR: 100_000_000 },
+            manualOverridesMicro: { USD: 90_000_000 },
+            updatedAt: "2026-12-28T11:00:00.000Z",
+            source: "open_er_api",
+          },
+        },
+      }),
+    });
+    expect(patch1.status).toBe(200);
+    const body1 = (await patch1.json()) as {
+      profile: {
+        wrapped_settings: {
+          exchangeRates?: { manualOverridesMicro: Record<string, number> };
+        };
+      };
+    };
+    expect(body1.profile.wrapped_settings.exchangeRates?.manualOverridesMicro.USD).toBe(90_000_000);
+
+    // Clearing manualOverridesMicro must persist cleanly (replace, not deep-merge)
+    const patch2 = await app.request("http://localhost/api/v1/me", {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({
+        wrapped_settings: {
+          exchangeRates: {
+            baseCurrency: "RUB",
+            ratesMicro: { USD: 92_500_000, EUR: 100_000_000 },
+            manualOverridesMicro: {},
+            updatedAt: "2026-12-28T11:00:00.000Z",
+            source: "open_er_api",
+          },
+        },
+      }),
+    });
+    expect(patch2.status).toBe(200);
+    const body2 = (await patch2.json()) as {
+      profile: {
+        wrapped_settings: {
+          exchangeRates?: { manualOverridesMicro: Record<string, number> };
+        };
+      };
+    };
+    expect(body2.profile.wrapped_settings.exchangeRates?.manualOverridesMicro).toEqual({});
   });
 });

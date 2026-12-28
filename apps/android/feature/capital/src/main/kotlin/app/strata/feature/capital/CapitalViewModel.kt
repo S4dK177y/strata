@@ -9,6 +9,7 @@ import app.strata.core.data.CategoryDraftInput
 import app.strata.core.data.DeltaSyncEngine
 import app.strata.core.data.FinanceLocalRepository
 import app.strata.core.data.SavingsRuleDraftInput
+import app.strata.core.data.toExchangeRatesConfig
 import app.strata.core.data.toFinance
 import app.strata.core.data.toWrappedSettings
 import app.strata.core.database.AccountEntity
@@ -16,6 +17,8 @@ import app.strata.core.database.CachedProfileEntity
 import app.strata.core.database.CategoryEntity
 import app.strata.core.finance.BalancesEngine
 import app.strata.core.finance.CategoryBreakdownItem
+import app.strata.core.finance.CurrencyConverter
+import app.strata.core.finance.ExchangeRatesConfig
 import app.strata.core.finance.FinanceAccount
 import app.strata.core.finance.FinanceCategory
 import app.strata.core.finance.FinanceSavingsRule
@@ -49,6 +52,8 @@ data class CapitalUiState(
     val accounts: List<FinanceAccount> = emptyList(),
     val accountBalances: Map<String, Long> = emptyMap(),
     val accountCurrencies: Map<String, String> = emptyMap(),
+    val exchangeRates: ExchangeRatesConfig? = null,
+    val missingRateCurrencies: List<String> = emptyList(),
     val portfolioSummary: CapitalPortfolioSummary =
         CapitalPortfolioSummary(0L, 0L, 0L, 0L, 0L, 0, 0, 0, false, 0),
     val categoryEntities: List<CategoryEntity> = emptyList(),
@@ -235,15 +240,32 @@ constructor(
         val today = LocalDate.now()
         val asOfDate = today.toString()
         val promoWarningDays = data.profile?.toWrappedSettings()?.promoWarningDays ?: 14
+        val baseCurrency = data.profile?.baseCurrency ?: "RUB"
+        val exchangeRates = data.profile?.toExchangeRatesConfig()
         val accounts = data.accountEntities.map { it.toFinance() }
         val categories = data.categoryEntities.map { it.toFinance() }
         val balances = BalancesEngine.computeAllAccountBalances(accounts, data.transactions)
-        val portfolio = CapitalLogic.computePortfolioSummary(accounts, balances)
+        val convAccounts =
+            CurrencyConverter.convertAccountBalancesToBase(
+                accounts = accounts,
+                nativeBalances = balances,
+                baseCurrency = baseCurrency,
+                config = exchangeRates
+            )
+        val convTxs =
+            CurrencyConverter.convertTransactionsToBase(
+                transactions = data.transactions,
+                accounts = accounts,
+                baseCurrency = baseCurrency,
+                config = exchangeRates
+            )
+        val portfolio =
+            CapitalLogic.computePortfolioSummary(convAccounts.convertedAccounts, convAccounts.convertedBalances)
 
         val breakdown =
             BalancesEngine.computeCategoryBreakdown(
                 categories = categories,
-                transactions = data.transactions,
+                transactions = convTxs.convertedTransactions,
                 year = today.year,
                 month = today.monthValue
             )
@@ -253,9 +275,9 @@ constructor(
 
         val savingsSummary =
             SavingsEngine.computeSavingsPortfolioSummary(
-                accounts = accounts,
+                accounts = convAccounts.convertedAccounts,
                 rules = data.savingsRules,
-                balances = balances,
+                balances = convAccounts.convertedBalances,
                 asOfDate = asOfDate,
                 warningThresholdDays = promoWarningDays
             )
@@ -266,7 +288,7 @@ constructor(
 
         return CapitalUiState(
             userId = data.profile?.id.orEmpty(),
-            baseCurrency = data.profile?.baseCurrency ?: "RUB",
+            baseCurrency = baseCurrency,
             selectedTab = t.selectedTab,
             categoryKind = t.categoryKind,
             showArchivedAccounts = t.showArchivedAccounts,
@@ -277,6 +299,8 @@ constructor(
             accounts = accounts,
             accountBalances = balances,
             accountCurrencies = data.accountEntities.associate { it.id to it.currency },
+            exchangeRates = exchangeRates,
+            missingRateCurrencies = convAccounts.missingCurrencies,
             portfolioSummary = portfolio,
             categoryEntities = data.categoryEntities,
             categories = categories,

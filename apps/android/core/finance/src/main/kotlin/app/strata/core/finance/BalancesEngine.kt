@@ -353,47 +353,71 @@ object BalancesEngine {
         accounts: List<FinanceAccount>,
         transactions: List<FinanceTransaction>,
         debts: List<FinanceDebt>,
-        year: Int
-    ): List<MonthlySeriesPoint> = (1..12).map { m ->
-        val summary = computePeriodSummary(transactions, year, m)
-        val hasAnyTxInMonth =
-            transactions.any { tx ->
-                isConfirmedActiveTx(tx) &&
-                    extractYearMonth(tx.occurredAt).let { it.year == year && it.month == m }
-            }
+        year: Int,
+        currencyOptions: CurrencyConversionOptions? = null
+    ): List<MonthlySeriesPoint> {
+        val flowTransactions =
+            currencyOptions?.let { opts ->
+                CurrencyConverter.convertTransactionsToBase(
+                    transactions = transactions,
+                    accounts = accounts,
+                    baseCurrency = opts.baseCurrency,
+                    config = opts.exchangeRates
+                ).convertedTransactions
+            } ?: transactions
 
-        val netWorthMinor =
-            if (!hasAnyTxInMonth) {
-                null
-            } else {
-                val eomKey = "$year-${m.toString().padStart(2, '0')}-31"
-                val txUpToEom =
-                    transactions.filter { tx ->
-                        isConfirmedActiveTx(tx) && extractYearMonth(tx.occurredAt).dateStr <= eomKey
+        return (1..12).map { m ->
+            val summary = computePeriodSummary(flowTransactions, year, m)
+            val hasAnyTxInMonth =
+                transactions.any { tx ->
+                    isConfirmedActiveTx(tx) &&
+                        extractYearMonth(tx.occurredAt).let { it.year == year && it.month == m }
+                }
+
+            val netWorthMinor =
+                if (!hasAnyTxInMonth) {
+                    null
+                } else {
+                    val eomKey = "$year-${m.toString().padStart(2, '0')}-31"
+                    val txUpToEom =
+                        transactions.filter { tx ->
+                            isConfirmedActiveTx(tx) && extractYearMonth(tx.occurredAt).dateStr <= eomKey
+                        }
+                    val balancesEom = computeAllAccountBalances(accounts, txUpToEom)
+                    val borrowedInitial =
+                        debts
+                            .filter { it.deletedAt == null && it.direction == DebtDirection.BORROWED }
+                            .filter { it.openedAt.take(10) <= eomKey }
+                            .sumOf { max(0L, it.amountMinor - it.manualRepaidMinor) }
+                    val borrowedRepaid =
+                        txUpToEom
+                            .filter { it.type == TransactionType.DEBT_PAID_BACK }
+                            .sumOf { it.amountMinor }
+                    val borrowedRemaining = max(0L, borrowedInitial - borrowedRepaid)
+                    if (currencyOptions != null) {
+                        val convEom =
+                            CurrencyConverter.convertAccountBalancesToBase(
+                                accounts = accounts,
+                                nativeBalances = balancesEom,
+                                baseCurrency = currencyOptions.baseCurrency,
+                                config = currencyOptions.exchangeRates
+                            )
+                        computeNetWorth(convEom.convertedAccounts, convEom.convertedBalances, borrowedRemaining)
+                    } else {
+                        computeNetWorth(accounts, balancesEom, borrowedRemaining)
                     }
-                val balancesEom = computeAllAccountBalances(accounts, txUpToEom)
-                val borrowedInitial =
-                    debts
-                        .filter { it.deletedAt == null && it.direction == DebtDirection.BORROWED }
-                        .filter { it.openedAt.take(10) <= eomKey }
-                        .sumOf { max(0L, it.amountMinor - it.manualRepaidMinor) }
-                val borrowedRepaid =
-                    txUpToEom
-                        .filter { it.type == TransactionType.DEBT_PAID_BACK }
-                        .sumOf { it.amountMinor }
-                val borrowedRemaining = max(0L, borrowedInitial - borrowedRepaid)
-                computeNetWorth(accounts, balancesEom, borrowedRemaining)
-            }
+                }
 
-        MonthlySeriesPoint(
-            month = m,
-            incomeMinor = summary.totalIncomeMinor,
-            passiveIncomeMinor = summary.passiveIncomeMinor,
-            netExpenseMinor = summary.netExpenseMinor,
-            netBalanceMinor = summary.netBalanceMinor,
-            savingsRate = summary.savingsRate,
-            netWorthMinor = netWorthMinor
-        )
+            MonthlySeriesPoint(
+                month = m,
+                incomeMinor = summary.totalIncomeMinor,
+                passiveIncomeMinor = summary.passiveIncomeMinor,
+                netExpenseMinor = summary.netExpenseMinor,
+                netBalanceMinor = summary.netBalanceMinor,
+                savingsRate = summary.savingsRate,
+                netWorthMinor = netWorthMinor
+            )
+        }
     }
 
     private fun resolveNextCreditDueDate(

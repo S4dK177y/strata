@@ -72,6 +72,7 @@ export default async function CapitalPage({
     <div className="strata-page-enter">
       <CapitalClient
         baseCurrency={gate.profile.base_currency}
+        exchangeRates={gate.profile.wrapped_settings?.exchangeRates ?? null}
         initialTab={initialTab}
         initialAccounts={accounts}
         initialCategories={categories}

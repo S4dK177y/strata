@@ -28,6 +28,7 @@ export interface Account {
   id: string;
   name: string;
   type: AccountType;
+  currency?: string;
   initialBalanceMinor: number;
   creditLimitMinor: number;
   isActive: boolean;
@@ -137,6 +138,14 @@ export interface RecurringPaymentMark {
   deletedAt?: string | null;
 }
 
+export interface ExchangeRatesConfig {
+  baseCurrency: string;
+  ratesMicro: Record<string, number>;
+  manualOverridesMicro: Record<string, number>;
+  updatedAt?: string | null;
+  source?: string | null;
+}
+
 export interface WrappedSettings {
   coffeePriceMinor: number;
   shawarmaPriceMinor: number;
@@ -144,4 +153,5 @@ export interface WrappedSettings {
   workHoursPerMonth: number;
   promoWarningDays: number;
   safeToSpendCreditMode?: SafeToSpendCreditMode;
+  exchangeRates?: ExchangeRatesConfig;
 }

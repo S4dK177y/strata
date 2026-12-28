@@ -11,13 +11,31 @@ data class ApiErrorDto(val error: String = "API_ERROR", val message: String = "R
 class StrataApiException(val statusCode: Int, val errorCode: String, override val message: String) : Exception(message)
 
 @Serializable
+data class ExchangeRatesSettingsDto(
+    val baseCurrency: String = "RUB",
+    val ratesMicro: Map<String, Long> = emptyMap(),
+    val manualOverridesMicro: Map<String, Long> = emptyMap(),
+    val updatedAt: String? = null,
+    val source: String? = null
+)
+
+@Serializable
+data class ExchangeRatesResponseDto(
+    @SerialName("base_currency") val baseCurrency: String = "RUB",
+    @SerialName("rates_micro") val ratesMicro: Map<String, Long> = emptyMap(),
+    @SerialName("updated_at") val updatedAt: String = "",
+    val source: String = "open_er_api"
+)
+
+@Serializable
 data class WrappedSettingsDto(
     val coffeePriceMinor: Long? = null,
     val shawarmaPriceMinor: Long? = null,
     val subscriptionAvgMinor: Long? = null,
     val workHoursPerMonth: Int? = null,
     val promoWarningDays: Int? = null,
-    val safeToSpendCreditMode: String? = null
+    val safeToSpendCreditMode: String? = null,
+    val exchangeRates: ExchangeRatesSettingsDto? = null
 )
 
 @Serializable

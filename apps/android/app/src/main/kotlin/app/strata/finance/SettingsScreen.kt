@@ -260,6 +260,22 @@ fun SettingsScreen(
                 }
             }
 
+            // 1b. Multi-currency Exchange Rates
+            item(key = "exchange_rates") {
+                ExchangeRatesSettingsCard(
+                    baseCurrency = baseCurrency,
+                    currentRates = snapshot.wrappedSettings.exchangeRates,
+                    busy = secState.busy,
+                    onRefresh = { overrides, onDone ->
+                        securityViewModel.refreshExchangeRates(baseCurrency, overrides, onDone)
+                    },
+                    onSave = { next, onDone ->
+                        securityViewModel.saveExchangeRates(next, onDone)
+                    },
+                    onToast = onToast
+                )
+            }
+
             // 2. Theme, Accent, Language, Privacy Blur
             item(key = "appearance") {
                 FrostedGlassCard(modifier = Modifier.fillMaxWidth()) {

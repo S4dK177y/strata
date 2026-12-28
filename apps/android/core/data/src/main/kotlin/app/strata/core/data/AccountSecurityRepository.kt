@@ -4,6 +4,8 @@ import android.content.Context
 import app.strata.core.database.CachedProfileDao
 import app.strata.core.network.ActiveSessionDto
 import app.strata.core.network.AuthSessionCoordinator
+import app.strata.core.network.ExchangeRatesResponseDto
+import app.strata.core.network.ExchangeRatesSettingsDto
 import app.strata.core.network.GoTrueEnrollTotpResponseDto
 import app.strata.core.network.ProfilePatchRequestDto
 import app.strata.core.network.StrataApiClient
@@ -69,6 +71,13 @@ constructor(
         authRepository.refreshGateQuietly()
         next
     }
+
+    suspend fun fetchLiveExchangeRates(baseCurrency: String): Result<ExchangeRatesResponseDto> = suspendRunCatching {
+        apiClient.getExchangeRates(baseCurrency)
+    }
+
+    suspend fun saveExchangeRates(next: ExchangeRatesSettingsDto): Result<Unit> =
+        updateWrappedSettings { it.copy(exchangeRates = next) }.map { }
 
     suspend fun enrollTotp(): Result<GoTrueEnrollTotpResponseDto> = suspendRunCatching {
         val token = requireAccessToken()

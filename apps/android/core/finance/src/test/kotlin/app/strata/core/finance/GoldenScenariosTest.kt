@@ -1,10 +1,13 @@
 package app.strata.core.finance
 
 import java.io.File
+import java.math.BigInteger
 import kotlin.math.floor
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -492,5 +495,64 @@ class GoldenScenariosTest {
         assertNull(
             SavingsEngine.getDueSavingsAccrualPeriod(dailyRule.copy(lastAccruedPeriod = "2026-01"), "2026-02-28")
         )
+    }
+
+    @Test
+    fun matchesGoldenMultiCurrencyVectors() {
+        val (_, expected) = loadGolden()
+        val mc = expected["multiCurrency"]!!.jsonObject
+        val cfg = json.decodeFromString<ExchangeRatesConfig>(mc["config"]!!.toString())
+
+        mc["conversions"]!!.jsonArray.forEach { el ->
+            val obj = el.jsonObject
+            val res =
+                CurrencyConverter.convertMinorAmount(
+                    amountMinor = obj["amountMinor"]!!.jsonPrimitive.long,
+                    fromCurrency = obj["from"]!!.jsonPrimitive.content,
+                    toCurrency = obj["to"]!!.jsonPrimitive.content,
+                    config = cfg
+                )
+            assertEquals(obj["expectedMinor"]!!.jsonPrimitive.long, res.amountMinor)
+            assertEquals(obj["missingRate"]!!.jsonPrimitive.boolean, res.missingRate)
+        }
+
+        mc["roundDivJsCases"]!!.jsonArray.forEach { el ->
+            val obj = el.jsonObject
+            val actual =
+                CurrencyConverter.roundDivJs(
+                    BigInteger(obj["numerator"]!!.jsonPrimitive.content),
+                    BigInteger(obj["denominator"]!!.jsonPrimitive.content)
+                )
+            assertEquals(obj["expected"]!!.jsonPrimitive.content, actual.toString())
+        }
+
+        assertEquals(90_000_000L, CurrencyConverter.resolveEffectiveRateMicro("USD", "RUB", cfg))
+        assertNull(CurrencyConverter.resolveEffectiveRateMicro("GBP", "RUB", cfg))
+
+        val rebased = CurrencyConverter.rebaseExchangeRates(cfg, "USD")
+        val expRebase = mc["rebaseToUsd"]!!.jsonObject
+        assertEquals("USD", rebased.baseCurrency)
+        assertEquals(expRebase["expectedRubRateMicro"]!!.jsonPrimitive.long, rebased.ratesMicro["RUB"])
+        assertEquals(expRebase["expectedEurRateMicro"]!!.jsonPrimitive.long, rebased.ratesMicro["EUR"])
+
+        assertEquals(92_500_000L, CurrencyConverter.parseRateToMicro("92,50"))
+        assertEquals(185_000L, CurrencyConverter.parseRateToMicro("0.185"))
+        assertNull(CurrencyConverter.parseRateToMicro("abc"))
+        assertEquals("92.5", CurrencyConverter.formatRateFromMicro(92_500_000L))
+        assertEquals("0.185", CurrencyConverter.formatRateFromMicro(185_000L))
+
+        val multiAccounts =
+            listOf(
+                FinanceAccount("a-rub", "RUB", AccountType.DEBIT, 1_000_000L, 0L, true, currency = "RUB"),
+                FinanceAccount("a-usd", "USD", AccountType.DEBIT, 10_000L, 0L, true, currency = "USD"),
+                FinanceAccount("a-gbp", "GBP", AccountType.DEBIT, 5_000L, 0L, true, currency = "GBP")
+            )
+        val native = BalancesEngine.computeAllAccountBalances(multiAccounts, emptyList())
+        val conv = CurrencyConverter.convertAccountBalancesToBase(multiAccounts, native, "RUB", cfg)
+        assertEquals(1_000_000L, conv.convertedBalances["a-rub"])
+        assertEquals(900_000L, conv.convertedBalances["a-usd"])
+        assertEquals(0L, conv.convertedBalances["a-gbp"])
+        assertEquals(listOf("GBP"), conv.missingCurrencies)
+        assertEquals(1_900_000L, BalancesEngine.computeNetWorth(conv.convertedAccounts, conv.convertedBalances, 0L))
     }
 }

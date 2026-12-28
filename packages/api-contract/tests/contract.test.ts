@@ -12,6 +12,8 @@ import {
   DeleteAccountRequestSchema,
   ExportCsvQuerySchema,
   ExportJsonResponseSchema,
+  ExchangeRatesResponseSchema,
+  ExchangeRatesSettingsSchema,
   GoalCreateRequestSchema,
   GoalTransferCreateRequestSchema,
   GoalUpdateRequestSchema,
@@ -892,5 +894,30 @@ describe("@strata/api-contract", () => {
       debt: { counterparty: "Test" },
     });
     expect(missingAccountConfirmed.success).toBe(false);
+  });
+
+  it("validates exchange rates settings and response schemas", () => {
+    const parsedSettings = ExchangeRatesSettingsSchema.safeParse({
+      baseCurrency: "RUB",
+      ratesMicro: { USD: 92500000, EUR: 100000000 },
+      manualOverridesMicro: { USD: 90000000 },
+      updatedAt: "2026-12-28T10:00:00.000Z",
+      source: "open_er_api",
+    });
+    expect(parsedSettings.success).toBe(true);
+
+    const invalidZeroRate = ExchangeRatesSettingsSchema.safeParse({
+      baseCurrency: "RUB",
+      ratesMicro: { USD: 0 },
+    });
+    expect(invalidZeroRate.success).toBe(false);
+
+    const parsedResp = ExchangeRatesResponseSchema.safeParse({
+      base_currency: "USD",
+      rates_micro: { USD: 1000000, RUB: 92500000 },
+      updated_at: "2026-12-28T10:00:00.000Z",
+      source: "cache",
+    });
+    expect(parsedResp.success).toBe(true);
   });
 });

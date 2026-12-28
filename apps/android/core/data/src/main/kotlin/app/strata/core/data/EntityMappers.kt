@@ -13,6 +13,7 @@ import app.strata.core.database.SavingsRuleEntity
 import app.strata.core.database.TransactionEntity
 import app.strata.core.finance.AccountType
 import app.strata.core.finance.DebtDirection
+import app.strata.core.finance.ExchangeRatesConfig
 import app.strata.core.finance.FinanceAccount
 import app.strata.core.finance.FinanceCategory
 import app.strata.core.finance.FinanceDebt
@@ -233,6 +234,7 @@ fun AccountEntity.toFinance() = FinanceAccount(
     id = id,
     name = name,
     type = AccountType.fromWireName(type),
+    currency = currency,
     initialBalanceMinor = initialBalanceMinor,
     creditLimitMinor = creditLimitMinor,
     isActive = isActive,
@@ -342,6 +344,22 @@ fun TransactionEntity.toFinance() = FinanceTransaction(
     externalHash = externalHash,
     deletedAt = deletedAt
 )
+
+fun WrappedSettingsDto.toExchangeRatesConfig(): ExchangeRatesConfig? {
+    val rates = exchangeRates ?: return null
+    return ExchangeRatesConfig(
+        baseCurrency = rates.baseCurrency,
+        ratesMicro = rates.ratesMicro,
+        manualOverridesMicro = rates.manualOverridesMicro,
+        updatedAt = rates.updatedAt,
+        source = rates.source
+    )
+}
+
+fun CachedProfileEntity.toExchangeRatesConfig(): ExchangeRatesConfig? {
+    val dto = runCatching { mapperJson.decodeFromString<WrappedSettingsDto>(wrappedSettingsJson) }.getOrNull()
+    return dto?.toExchangeRatesConfig()
+}
 
 fun CachedProfileEntity.toWrappedSettings(): FinanceWrappedSettings {
     val dto = runCatching { mapperJson.decodeFromString<WrappedSettingsDto>(wrappedSettingsJson) }.getOrNull()
