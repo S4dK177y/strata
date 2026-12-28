@@ -13,6 +13,7 @@
 
 ### Changed
 - **Web `QuickAddDialog` и `DebtFormDialog`:** создание долга вместе с операцией (`debt_given` / `debt_borrowed`) переведено с двух последовательных HTTP-запросов + ручного `DELETE`-отката на единый атомарный `POST /api/v1/transactions/with-debt` с идемпотентным ключом попытки (`atomicAttemptRef` по отпечатку формы).
+- **Сквозное QA `v1.1.0`:** монорепозиторный гейт (`@strata/api-contract`: `18/18`, `@strata/web`: `39/39`, `npm audit`: `0 vulnerabilities`), Web Playwright E2E **`11/11`** (включая новый `v11-atomic-debt-tx.spec.ts` с проверкой отката `400`/`409` и `200` idempotent replay на живом Supabase RPC; также стабилизированы strict-mode локаторы Next.js 16 SSR в `core-user-journey.spec.ts` и `pr9-stories-wrapped.spec.ts`), подписанные ABI-split R8 APK (`10100002`/`10100003`/`10100000`, `7.3–7.4 MB`, `SIGNATURE_OK`, `ZERO_GMS_OK`), живое HTTPS QA на `pixel-dev-api36` (`COLD start 765 ms`, `Alex QA` `lent` `120000` + `Maria QA` `borrowed` `80000`, `source = "android"`, `0` крэшей в `logcat`, `TOTAL_LEFTOVERS 0`).
 
 ## [1.0.0] — PR 16: Web ⇄ Android Full Parity Release, UX/Code Audit & CI Hardening
 ### Added

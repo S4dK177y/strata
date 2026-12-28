@@ -31,6 +31,8 @@
   - **PR 14 (`v0.14.0`) — Native Android Push/SMS Auto-Capture, Overlay, Tile, Shortcuts & Glance Widgets** ✅ **Completed & Verified**.
   - **PR 15 (`v0.15.0`) — Native Android Full Settings/Security, Export, Stories, Yearly Wrapped & Mobile `/admin`** ✅ **Completed & Verified**.
   - **PR 16 (`v1.0.0`) — Parity Polish, CI Hardening, Cross-Platform UX/Code Audit & `v1.0.0` Release** ✅ **Completed & Verified**.
+- **Stage 4 (Post-`v1.0.0` Lockstep Improvements):**
+  - **v1.1.0 — Atomic Transaction + Debt Creation (`create_transaction_with_debt` RPC, `POST /api/v1/transactions/with-debt`, Web & Android Lockstep)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -159,6 +161,12 @@
   - Hardened CI/Release workflows (`concurrency` in `ci.yml`, `aapt2 dump badging` + `zero-GMS` check in `release.yml`).
   - Fixed Web `QuickAddDialog` `Основная` badge clipping (`min-w-0` + `SelectTrigger` flex layout) and `core-user-journey.spec.ts` Next.js 16 streaming SSR strict-mode locator (`main [data-tour="hero-balance"]`).
   - Verified `9/9` Web Playwright E2E tests green, signed ABI-split R8 `v1.0.0` APKs (`10000002`/`10000003`/`10000000`, `7.2–7.3 MB`, `SIGNATURE_OK`, `ZERO_GMS_OK`), live `Web → Supabase → Android` (`145 500,00 ₽` / `85 500,00 ₽`) & `Android → Supabase` (`300 ₽`, `source = "android"`) Delta Sync parity, `FLAG_SECURE` (`25K`), `0` crashes in `logcat`, and `TOTAL_LEFTOVERS 0` cleanup.
+- **v1.1.0 — Atomic Transaction + Debt Creation (`Web ⇄ Android Lockstep`, `9540b7b`):**
+  - Added strictly additive `SECURITY INVOKER` Postgres RPC `public.create_transaction_with_debt` (`supabase/migrations/20261228000001_atomic_transaction_with_debt.sql`) with RLS preserved, `pg_advisory_xact_lock`, FK ownership validation, and idempotent `(debt_id, transaction_id)` replay. Regenerated `apps/web/src/lib/supabase/database.types.ts`.
+  - Extended `@strata/api-contract` (`DebtTransactionTypeSchema`, `TransactionWithDebtInputSchema`, `TransactionWithDebtCreateRequestSchema`, `TransactionWithDebtResponseSchema` + contract tests, `18/18` passing) and Hono API (`POST /api/v1/transactions/with-debt` returning `201`/`200`/`400`/`403`/`409`/`500` + `apps/web/tests/api.test.ts`, `39/39` web tests passing).
+  - Migrated Web `QuickAddDialog` and `DebtFormDialog` to single atomic `POST /api/v1/transactions/with-debt` with fingerprinted `atomicAttemptRef` idempotency (removed manual `DELETE` rollback).
+  - Added Android lockstep in `:core:network` (`TransactionWithDebt*Dto`, `StrataApiClient.createTransactionWithDebt`, `NetworkClientsTest`) and `:core:data` (`AtomicDebtTxSyncHelper.kt` `partitionBatchWithAtomicDebtPairs`, `DeltaSyncEngine.pushPendingMutations()` ordering parent entities before atomic pairs, `AtomicDebtSyncTest.kt`).
+  - Verified full monorepo gate (`npm audit`: `0 vulnerabilities`), Web Playwright E2E (`11/11` passing, including new `v11-atomic-debt-tx.spec.ts` verifying `0` separate `POST /api/v1/debts`, `400`/`409` rollback with `0` orphan debts, and `200` idempotent replay on live Supabase RPC), signed ABI-split R8 `v1.1.0` APKs (`10100002`/`10100003`/`10100000`, `7.3–7.4 MB`, `SIGNATURE_OK`, `ZERO_GMS_OK`), live HTTPS QA on `pixel-dev-api36` against `https://strata-delta-one.vercel.app` (`COLD start 765 ms`, `Alex QA` `lent` `120000` + `Maria QA` `borrowed` `80000`, exact `source = "android"` & `debt_id` parity, `0` crashes in `logcat`), and `TOTAL_LEFTOVERS 0` cleanup.
 
 ## QA & Testing Stage Requirements
 - **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**
