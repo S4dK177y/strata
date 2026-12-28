@@ -179,6 +179,15 @@ class MainActivity : AppCompatActivity() {
                                     onThemeModeChange = viewModel::setThemeMode,
                                     onAccentChange = viewModel::setAccentPalette,
                                     onPrivacyBlurChange = viewModel::setPrivacyBlur,
+                                    onBackgroundSyncEnabledChange = {
+                                        viewModel.updateBackgroundSync(enabled = it)
+                                    },
+                                    onBackgroundSyncWifiOnlyChange = {
+                                        viewModel.updateBackgroundSync(wifiOnly = it)
+                                    },
+                                    onBackgroundSyncIntervalChange = {
+                                        viewModel.updateBackgroundSync(intervalHours = it)
+                                    },
                                     onLocaleChange = { locale ->
                                         viewModel.syncLocalePreference(locale)
                                         applyLocale(locale)

@@ -101,6 +101,9 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onAccentChange: (AccentPalette) -> Unit,
     onPrivacyBlurChange: (Boolean) -> Unit,
+    onBackgroundSyncEnabledChange: (Boolean) -> Unit = {},
+    onBackgroundSyncWifiOnlyChange: (Boolean) -> Unit = {},
+    onBackgroundSyncIntervalChange: (Int) -> Unit = {},
     onLocaleChange: (AppLocale) -> Unit,
     onEnableAppLock: (String, Boolean) -> Unit,
     onSetBiometricEnabled: (Boolean) -> Unit,
@@ -358,6 +361,16 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+
+            // 2b. Background Sync (WorkManager)
+            item(key = "background_sync") {
+                BackgroundSyncSettingsCard(
+                    preferences = preferences,
+                    onEnabledChange = onBackgroundSyncEnabledChange,
+                    onWifiOnlyChange = onBackgroundSyncWifiOnlyChange,
+                    onIntervalChange = onBackgroundSyncIntervalChange
+                )
             }
 
             // 3. Push & SMS Auto-Capture

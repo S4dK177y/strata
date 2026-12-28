@@ -27,7 +27,10 @@ data class UserPreferences(
     val privacyBlur: Boolean = false,
     val customServerUrl: String = "",
     val lastNotifiedVersion: String = "",
-    val lastUpdateCheckMs: Long = 0L
+    val lastUpdateCheckMs: Long = 0L,
+    val backgroundSyncEnabled: Boolean = true,
+    val backgroundSyncWifiOnly: Boolean = false,
+    val backgroundSyncIntervalHours: Int = BackgroundSyncPolicy.DEFAULT_INTERVAL_HOURS
 )
 
 @Singleton
@@ -42,7 +45,12 @@ constructor(@param:ApplicationContext private val context: Context) {
                 privacyBlur = prefs[KEY_PRIVACY_BLUR] ?: false,
                 customServerUrl = prefs[KEY_CUSTOM_SERVER_URL].orEmpty(),
                 lastNotifiedVersion = prefs[KEY_LAST_NOTIFIED_VERSION].orEmpty(),
-                lastUpdateCheckMs = prefs[KEY_LAST_UPDATE_CHECK_MS] ?: 0L
+                lastUpdateCheckMs = prefs[KEY_LAST_UPDATE_CHECK_MS] ?: 0L,
+                backgroundSyncEnabled = prefs[KEY_BG_SYNC_ENABLED] ?: true,
+                backgroundSyncWifiOnly = prefs[KEY_BG_SYNC_WIFI_ONLY] ?: false,
+                backgroundSyncIntervalHours = BackgroundSyncPolicy.normalizeIntervalHours(
+                    prefs[KEY_BG_SYNC_INTERVAL_HOURS] ?: BackgroundSyncPolicy.DEFAULT_INTERVAL_HOURS
+                )
             )
         }
 
@@ -72,6 +80,19 @@ constructor(@param:ApplicationContext private val context: Context) {
         context.strataPreferencesDataStore.edit { it[KEY_LAST_UPDATE_CHECK_MS] = timestampMs }
     }
 
+    suspend fun setBackgroundSyncEnabled(enabled: Boolean) {
+        context.strataPreferencesDataStore.edit { it[KEY_BG_SYNC_ENABLED] = enabled }
+    }
+
+    suspend fun setBackgroundSyncWifiOnly(wifiOnly: Boolean) {
+        context.strataPreferencesDataStore.edit { it[KEY_BG_SYNC_WIFI_ONLY] = wifiOnly }
+    }
+
+    suspend fun setBackgroundSyncIntervalHours(hours: Int) {
+        val safeHours = BackgroundSyncPolicy.normalizeIntervalHours(hours)
+        context.strataPreferencesDataStore.edit { it[KEY_BG_SYNC_INTERVAL_HOURS] = safeHours }
+    }
+
     private companion object {
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_ACCENT_PALETTE = stringPreferencesKey("accent_palette")
@@ -79,5 +100,10 @@ constructor(@param:ApplicationContext private val context: Context) {
         val KEY_CUSTOM_SERVER_URL = stringPreferencesKey("custom_server_url")
         val KEY_LAST_NOTIFIED_VERSION = stringPreferencesKey("last_notified_version")
         val KEY_LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
+        val KEY_BG_SYNC_ENABLED = booleanPreferencesKey("background_sync_enabled")
+        val KEY_BG_SYNC_WIFI_ONLY = booleanPreferencesKey("background_sync_wifi_only")
+        val KEY_BG_SYNC_INTERVAL_HOURS = androidx.datastore.preferences.core.intPreferencesKey(
+            "background_sync_interval_hours"
+        )
     }
 }

@@ -1,5 +1,6 @@
 package app.strata.core.data
 
+import android.content.Context
 import app.strata.core.database.CachedProfileDao
 import app.strata.core.database.CachedProfileEntity
 import app.strata.core.model.AccentPalette
@@ -14,6 +15,7 @@ import app.strata.core.network.StrataApiClient
 import app.strata.core.network.StrataApiException
 import app.strata.core.network.SupabaseGoTrueClient
 import app.strata.core.network.WrappedSettingsDto
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,6 +47,7 @@ sealed interface AuthGateState {
 class AuthRepository
 @Inject
 constructor(
+    @param:ApplicationContext private val appContext: Context,
     private val goTrueClient: SupabaseGoTrueClient,
     private val sessionCoordinator: AuthSessionCoordinator,
     private val apiClient: StrataApiClient,
@@ -61,6 +64,7 @@ constructor(
         scope.launch {
             sessionCoordinator.events.collect { event ->
                 if (event is SessionEvent.Revoked) {
+                    DeltaSyncWorker.cancelAll(appContext)
                     syncEngine.clearAllUserLocalData()
                     _gateState.value = AuthGateState.Unauthenticated(reason = event.reason)
                 }
@@ -71,6 +75,7 @@ constructor(
     suspend fun bootstrapSession() {
         val session = sessionCoordinator.getCurrentSession()
         if (session == null) {
+            DeltaSyncWorker.cancelAll(appContext)
             if (cachedProfileDao.get() != null) {
                 syncEngine.clearAllUserLocalData()
             }
@@ -229,6 +234,7 @@ constructor(
             goTrueClient.signOutLocal(session.accessToken)
         }
         sessionCoordinator.clearSession()
+        DeltaSyncWorker.cancelAll(appContext)
         syncEngine.clearAllUserLocalData()
         _gateState.value = AuthGateState.Unauthenticated(reason = reason)
     }
@@ -249,6 +255,13 @@ constructor(
                     cached.inviteRequired -> AuthGateState.NeedsInvite(cached.email ?: fallbackEmail)
                     !cached.onboardingCompleted -> AuthGateState.NeedsOnboarding(cached)
                     else -> {
+                        val prefs = preferencesStore.snapshot()
+                        DeltaSyncWorker.schedulePeriodic(
+                            context = appContext,
+                            enabled = prefs.backgroundSyncEnabled,
+                            wifiOnly = prefs.backgroundSyncWifiOnly,
+                            intervalHours = prefs.backgroundSyncIntervalHours
+                        )
                         scope.launch { syncEngine.syncNow(triggerAccrual = true) }
                         AuthGateState.Authenticated(cached)
                     }
@@ -256,6 +269,7 @@ constructor(
         } catch (e: StrataApiException) {
             when {
                 e.statusCode == 401 -> {
+                    DeltaSyncWorker.cancelAll(appContext)
                     syncEngine.clearAllUserLocalData()
                     _gateState.value =
                         AuthGateState.Unauthenticated(

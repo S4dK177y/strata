@@ -158,4 +158,11 @@
     <string name="fx_refreshed_toast">Курсы валют обновлены</string>
     <string name="fx_refresh_failed_toast">Не удалось загрузить курсы. Задайте их вручную.</string>
     <string name="fx_saved_toast">Ручные курсы сохранены</string>
+    <string name="settings_bg_sync_title">Фоновая синхронизация</string>
+    <string name="settings_bg_sync_enabled">Периодический синк и виджеты</string>
+    <string name="settings_bg_sync_desc">Обновляет Room, виджеты Glance и Safe-to-Spend + суточная проверка релизов</string>
+    <string name="settings_bg_sync_wifi_only">Только по Wi-Fi</string>
+    <string name="settings_bg_sync_wifi_desc">Не запускать фоновый синк и проверку обновлений в мобильной сети</string>
+    <string name="settings_bg_sync_interval">Интервал синхронизации</string>
+    <string name="settings_bg_sync_interval_hours">%1$d ч</string>
 </resources>

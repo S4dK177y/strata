@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [1.5.0] — Android Background Sync & Update Check (`WorkManager`)
+### Added
+- **Политика фоновой синхронизации (`BackgroundSyncPolicy.kt` + `BackgroundSyncPolicyTest`):** настраиваемый интервал (`6 ч` / `12 ч` / `24 ч`), ограничение по сети (`CONNECTED` / `UNMETERED` только по Wi-Fi), `requiresBatteryNotLow = true`, ограничение ретраев (`MAX_RETRY_ATTEMPTS = 3`) и мгновенный пропуск без бесконечных ретраев при `401`/`403` или отсутствии сессии.
+- **Настройки фоновой синхронизации в `SettingsScreen.kt` (EN/RU):** переключатели «Фоновая синхронизация» и «Только по Wi-Fi», а также сегментированный выбор интервала (`6ч` / `12ч` / `24ч`), сохраняемые в DataStore (`UpdatePreferencesStore`).
+
+### Changed
+- **`DeltaSyncWorker` и `UpdateCheckWorker`:** интервал `DeltaSyncWorker` переведён с жёстких 15 минут на энергосберегающий настраиваемый цикл `6/12/24 ч` (гибкое окно 1 ч) с обязательным обновлением виджетов `Jetpack Glance` после успешного синка; `UpdateCheckWorker` переведён на суточный цикл `24 ч` (гибкое окно 2 ч) с лимитом ретраев.
+- **Безопасный жизненный цикл (`AuthRepository` + `StrataApplication`):** `DeltaSyncWorker` запускается только при активной сессии и включённой настройке и гарантированно отменяется (`cancelAll`) при `signOut()`, отзыве сессии (`SessionEvent.Revoked`) или ответе `401`.
+- **Сквозное QA `v1.5.0`:** монорепозиторный гейт (`0 vulnerabilities`), Android checks + `ktlintCheck` + `detekt` (чистый рефакторинг `MainViewModel.updateBackgroundSync` и `BackgroundSyncSettingsCard.kt`) + `BackgroundSyncPolicyTest`, подписанные ABI-split R8 APK (`10500002`/`10500003`/`10500000`, `SIGNATURE_OK`, `ZERO_GMS_OK`), живое QA на `pixel-dev-api36` (карточка `Background sync`, скрытие интервала при выключении, проверка `dumpsys jobscheduler` после `Sign out` — остался ровно 1 `UpdateCheckWorker` на `~22ч` с `batteryNotLow=true`, `DeltaSyncWorker` полностью отменён, `0` ошибок приложения в `logcat`, `TOTAL_LEFTOVERS 0`).
+
 ## [1.4.0] — Multi-Currency Conversion in Net Worth (`Web ⇄ Android`)
 ### Added
 - **Единая целочисленная конвертация валют (`@strata/finance-core/src/currency.ts` + Android `CurrencyConverter.kt`):** точный расчёт через `BigInt`/`BigInteger` с округлением `roundDivJs` (`floor((2n + d) / (2d))`), масштаб `EXCHANGE_RATE_SCALE = 1_000_000`, кросс-курсы при смене базовой валюты, приоритет ручных курсов (`manualOverridesMicro`) и безопасный fallback при отсутствии курса (`missingCurrencies`).

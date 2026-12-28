@@ -1,16 +1,20 @@
 package app.strata.finance
 
+import android.content.Context
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.strata.core.data.AppUpdateRepository
 import app.strata.core.data.AuthGateState
 import app.strata.core.data.AuthRepository
+import app.strata.core.data.BackgroundSyncPolicy
 import app.strata.core.data.DeltaSyncEngine
+import app.strata.core.data.DeltaSyncWorker
 import app.strata.core.data.DownloadUpdateEvent
 import app.strata.core.data.FinanceLocalRepository
 import app.strata.core.data.SyncRunState
 import app.strata.core.data.UpdateCheckOutcome
+import app.strata.core.data.UpdateCheckWorker
 import app.strata.core.data.UpdatePreferencesStore
 import app.strata.core.data.UserPreferences
 import app.strata.core.finance.AccountSelection
@@ -41,6 +45,7 @@ import app.strata.core.network.WrappedSettingsDto
 import app.strata.core.security.AppLockManager
 import app.strata.core.security.AppLockSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
@@ -114,6 +119,7 @@ private data class LedgerPartB(
 class MainViewModel
 @Inject
 constructor(
+    @param:ApplicationContext private val appContext: Context,
     private val authRepository: AuthRepository,
     private val financeRepository: FinanceLocalRepository,
     private val syncEngine: DeltaSyncEngine,
@@ -259,6 +265,26 @@ constructor(
 
     fun setCustomServerUrl(url: String) {
         viewModelScope.launch { preferencesStore.setCustomServerUrl(url) }
+    }
+
+    fun updateBackgroundSync(enabled: Boolean? = null, wifiOnly: Boolean? = null, intervalHours: Int? = null) {
+        viewModelScope.launch {
+            enabled?.let { preferencesStore.setBackgroundSyncEnabled(it) }
+            wifiOnly?.let { preferencesStore.setBackgroundSyncWifiOnly(it) }
+            intervalHours?.let {
+                preferencesStore.setBackgroundSyncIntervalHours(BackgroundSyncPolicy.normalizeIntervalHours(it))
+            }
+            val prefs = preferencesStore.snapshot()
+            if (wifiOnly != null) {
+                UpdateCheckWorker.schedulePeriodic(appContext, wifiOnly = prefs.backgroundSyncWifiOnly)
+            }
+            DeltaSyncWorker.schedulePeriodic(
+                context = appContext,
+                enabled = prefs.backgroundSyncEnabled && gateState.value is AuthGateState.Authenticated,
+                wifiOnly = prefs.backgroundSyncWifiOnly,
+                intervalHours = prefs.backgroundSyncIntervalHours
+            )
+        }
     }
 
     fun syncNow(onDone: ((Result<SyncRunState.Succeeded>) -> Unit)? = null) {

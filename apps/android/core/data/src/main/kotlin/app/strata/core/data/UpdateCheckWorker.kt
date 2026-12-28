@@ -12,10 +12,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.hilt.work.HiltWorker
-import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -33,7 +31,13 @@ constructor(
     private val preferencesStore: UpdatePreferencesStore
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        val outcome = updateRepository.checkForUpdates().getOrElse { return Result.retry() }
+        val outcome = updateRepository.checkForUpdates().getOrElse {
+            return if (runAttemptCount < BackgroundSyncPolicy.MAX_RETRY_ATTEMPTS) {
+                Result.retry()
+            } else {
+                Result.failure()
+            }
+        }
         if (outcome is UpdateCheckOutcome.UpdateFound) {
             val prefs = preferencesStore.snapshot()
             if (prefs.lastNotifiedVersion != outcome.release.tagName) {
@@ -115,19 +119,20 @@ constructor(
             manager.createNotificationChannel(channel)
         }
 
-        fun schedulePeriodic(context: Context) {
-            val constraints =
-                Constraints
-                    .Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build()
+        fun schedulePeriodic(context: Context, wifiOnly: Boolean = false) {
+            val constraints = BackgroundSyncPolicy.buildPeriodicConstraints(wifiOnly)
             val request =
-                PeriodicWorkRequestBuilder<UpdateCheckWorker>(12, TimeUnit.HOURS)
+                PeriodicWorkRequestBuilder<UpdateCheckWorker>(
+                    BackgroundSyncPolicy.UPDATE_CHECK_INTERVAL_HOURS,
+                    TimeUnit.HOURS,
+                    2,
+                    TimeUnit.HOURS
+                )
                     .setConstraints(constraints)
                     .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 UNIQUE_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 request
             )
         }

@@ -60,7 +60,7 @@
   - Отображение исходной валюты счёта и эквивалента в базовой валюте в Web и Android (`Hero`, `Capital`, `Operations`).
 - **QA:** Golden Math тесты (TS + Kotlin 1:1), отсутствие курса (graceful fallback + пометка пользователю), переключение базовой валюты в Настройках, Privacy Blur.
 
-### 5. `[ ]` `[Android]` Фоновая периодическая синхронизация (`WorkManager`)
+### 5. `[x]` `[Android]` Фоновая периодическая синхронизация (`WorkManager`) *(выпущено в `v1.5.0`)*
 - **Цель:** поддерживать актуальность Room, виджетов `Jetpack Glance` и `Safe-to-Spend` даже когда приложение не открыто.
 - **Объём работ:**
   - `PeriodicWorkRequest` (напр., раз в 6–12 ч с ограничением `NetworkType.CONNECTED` и уважением энергосбережения) для тихого `DeltaSyncEngine.syncNow()` + обновления `StrataWidgetUpdater`.

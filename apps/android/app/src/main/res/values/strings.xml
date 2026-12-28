@@ -158,4 +158,11 @@
     <string name="fx_refreshed_toast">Exchange rates updated</string>
     <string name="fx_refresh_failed_toast">Could not load rates. Set them manually below.</string>
     <string name="fx_saved_toast">Manual rates saved</string>
+    <string name="settings_bg_sync_title">Background sync</string>
+    <string name="settings_bg_sync_enabled">Periodic sync &amp; widgets</string>
+    <string name="settings_bg_sync_desc">Keeps Room, Glance widgets &amp; Safe-to-Spend updated + daily release check</string>
+    <string name="settings_bg_sync_wifi_only">Wi-Fi only</string>
+    <string name="settings_bg_sync_wifi_desc">Skip background sync &amp; update checks on metered networks</string>
+    <string name="settings_bg_sync_interval">Sync interval</string>
+    <string name="settings_bg_sync_interval_hours">%1$dh</string>
 </resources>
