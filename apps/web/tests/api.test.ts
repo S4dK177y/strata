@@ -447,6 +447,190 @@ function createMockClient(
         profile.updated_at = now;
         return { data: now, error: null };
       }
+      if (fnName === "create_transaction_with_debt") {
+        if (!currentUserId) {
+          return { data: null, error: { code: "42501", message: "UNAUTHORIZED" } };
+        }
+        const txType = String(args?.p_type ?? "");
+        const amountMinor = Number(args?.p_amount_minor ?? 0);
+        const status = String(args?.p_status ?? "confirmed");
+        const accountFromId = (args?.p_account_from_id as string | undefined) ?? null;
+        const counterparty = String(args?.p_debt_counterparty ?? "").trim();
+        const manualRepaidMinor = Number(args?.p_debt_manual_repaid_minor ?? 0);
+        const externalHash =
+          typeof args?.p_external_hash === "string" && args.p_external_hash.trim()
+            ? args.p_external_hash.trim()
+            : null;
+        const reqDebtId = (args?.p_debt_id as string | undefined) ?? null;
+        const reqTxId = (args?.p_transaction_id as string | undefined) ?? null;
+
+        if (txType !== "debt_given" && txType !== "debt_borrowed") {
+          return {
+            data: null,
+            error: {
+              code: "22023",
+              message: "VALIDATION_ERROR:type must be debt_given or debt_borrowed",
+            },
+          };
+        }
+        if (!Number.isInteger(amountMinor) || amountMinor <= 0) {
+          return {
+            data: null,
+            error: { code: "22023", message: "VALIDATION_ERROR:amount_minor must be positive" },
+          };
+        }
+        if (status === "confirmed" && !accountFromId) {
+          return {
+            data: null,
+            error: {
+              code: "22023",
+              message: "VALIDATION_ERROR:confirmed transactions require account_from_id",
+            },
+          };
+        }
+        if (!counterparty) {
+          return {
+            data: null,
+            error: {
+              code: "22023",
+              message: "VALIDATION_ERROR:debt counterparty must be 1..120 characters",
+            },
+          };
+        }
+        if (manualRepaidMinor < 0 || manualRepaidMinor > amountMinor) {
+          return {
+            data: null,
+            error: {
+              code: "22023",
+              message: "VALIDATION_ERROR:manual_repaid_minor out of bounds",
+            },
+          };
+        }
+
+        const direction = txType === "debt_given" ? "lent" : "borrowed";
+
+        if (reqTxId && reqDebtId) {
+          const existingTx = state.transactions.find(
+            (t) => t.id === reqTxId && t.user_id === currentUserId && !t.deleted_at
+          );
+          const existingDebt = state.debts.find(
+            (d) => d.id === reqDebtId && d.user_id === currentUserId && !d.deleted_at
+          );
+          if (existingTx && existingDebt) {
+            if (
+              existingTx.debt_id === existingDebt.id &&
+              existingTx.type === txType &&
+              Number(existingTx.amount_minor) === amountMinor &&
+              existingDebt.direction === direction &&
+              existingDebt.counterparty === counterparty
+            ) {
+              return {
+                data: { debt: existingDebt, transaction: existingTx, created: false },
+                error: null,
+              };
+            }
+            return { data: null, error: { code: "23505", message: "IDEMPOTENCY_CONFLICT" } };
+          }
+        }
+
+        if (
+          accountFromId &&
+          !state.accounts.some(
+            (a) => a.id === accountFromId && a.user_id === currentUserId && !a.deleted_at
+          )
+        ) {
+          return {
+            data: null,
+            error: { code: "P0002", message: "INVALID_REFERENCE:account_from_id" },
+          };
+        }
+
+        const categoryId = (args?.p_category_id as string | undefined) ?? null;
+        if (
+          categoryId &&
+          !state.categories.some(
+            (c) => c.id === categoryId && c.user_id === currentUserId && !c.deleted_at
+          )
+        ) {
+          return {
+            data: null,
+            error: { code: "P0002", message: "INVALID_REFERENCE:category_id" },
+          };
+        }
+
+        if (
+          externalHash &&
+          state.transactions.some(
+            (t) =>
+              t.user_id === currentUserId && !t.deleted_at && t.external_hash === externalHash
+          )
+        ) {
+          return {
+            data: null,
+            error: { code: "23505", message: "duplicate key value violates unique constraint" },
+          };
+        }
+
+        const debtId = reqDebtId ?? crypto.randomUUID();
+        const txId = reqTxId ?? crypto.randomUUID();
+
+        if (
+          state.debts.some((d) => d.id === debtId) ||
+          state.transactions.some((t) => t.id === txId)
+        ) {
+          return {
+            data: null,
+            error: { code: "23505", message: "duplicate key value violates unique constraint" },
+          };
+        }
+
+        const now = new Date().toISOString();
+        const occurredAt = String(args?.p_occurred_at ?? now);
+        const txComment = String(args?.p_comment ?? "").trim();
+        const debtComment = String(args?.p_debt_comment ?? txComment).trim();
+
+        const debtRow: RowRecord = {
+          id: debtId,
+          user_id: currentUserId,
+          direction,
+          counterparty,
+          amount_minor: amountMinor,
+          manual_repaid_minor: manualRepaidMinor,
+          opened_at: String(args?.p_debt_opened_at ?? occurredAt.slice(0, 10)),
+          due_date: (args?.p_debt_due_date as string | undefined) ?? null,
+          comment: debtComment,
+          created_at: now,
+          updated_at: now,
+          deleted_at: null,
+        };
+        const txRow: RowRecord = {
+          id: txId,
+          user_id: currentUserId,
+          occurred_at: occurredAt,
+          type: txType,
+          amount_minor: amountMinor,
+          category_id: categoryId,
+          account_from_id: accountFromId,
+          account_to_id: null,
+          goal_id: (args?.p_goal_id as string | undefined) ?? null,
+          debt_id: debtId,
+          recurring_payment_id: (args?.p_recurring_payment_id as string | undefined) ?? null,
+          comment: txComment,
+          status,
+          source: String(args?.p_source ?? "web"),
+          external_hash: externalHash,
+          created_at: now,
+          updated_at: now,
+          deleted_at: null,
+        };
+
+        state.debts.push(debtRow);
+        state.transactions.push(txRow);
+        onWrite?.("debts", "insert");
+        onWrite?.("transactions", "insert");
+
+        return { data: { debt: debtRow, transaction: txRow, created: true }, error: null };
+      }
       return { data: null, error: { message: `Unknown RPC: ${fnName}` } };
     },
   } as unknown as AppSupabaseClient;
@@ -2268,5 +2452,169 @@ describe("Strata Hono OpenAPI 3.1 API & Sync", () => {
       "30000000-0000-4000-8000-000000000004",
     ]);
     expect(p2.next_since).toBeTruthy();
+  });
+
+  it("atomically creates debt and transaction, rolls back on conflict, and supports idempotent replay", async () => {
+    const state = createDefaultDbState();
+    const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const accountId = "10000000-0000-4000-8000-000000000099";
+    state.accounts.push({
+      id: accountId,
+      user_id: userId,
+      name: "Основная",
+      type: "debit",
+      currency: "RUB",
+      initial_balance_minor: 500000,
+      credit_limit_minor: 0,
+      bank_name: null,
+      last4_digits: null,
+      is_active: true,
+      is_default: true,
+      credit_payment_due_day: null,
+      credit_grace_end_date: null,
+      credit_min_payment_minor: null,
+      sort_order: 0,
+      created_at: "2026-12-28T08:00:00.000Z",
+      updated_at: "2026-12-28T08:00:00.000Z",
+      deleted_at: null,
+    });
+    const { app } = createTestHarness(state);
+    const headers = {
+      Authorization: "Bearer token-invited",
+      "Content-Type": "application/json",
+    };
+
+    const debtId1 = "40000000-0000-4000-8000-000000000001";
+    const txId1 = "50000000-0000-4000-8000-000000000001";
+    const payloadLent = {
+      debt_id: debtId1,
+      transaction_id: txId1,
+      occurred_at: "2026-12-28T10:00:00.000Z",
+      type: "debt_given",
+      amount_minor: 75000,
+      account_from_id: accountId,
+      comment: "В долг Алексею",
+      status: "confirmed",
+      source: "web",
+      external_hash: "hash-atomic-1",
+      debt: {
+        counterparty: "Алексей",
+        opened_at: "2026-12-28",
+        due_date: "2027-01-10",
+        manual_repaid_minor: 0,
+        comment: "",
+      },
+    };
+
+    // 1. Create lent debt + debt_given tx atomically
+    const res1 = await app.request("http://localhost/api/v1/transactions/with-debt", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payloadLent),
+    });
+    expect(res1.status).toBe(201);
+    const body1 = (await res1.json()) as {
+      debt: { id: string; direction: string; counterparty: string; comment: string };
+      transaction: { id: string; type: string; debt_id: string };
+      idempotent_replay: boolean;
+    };
+    expect(body1.idempotent_replay).toBe(false);
+    expect(body1.debt.id).toBe(debtId1);
+    expect(body1.debt.direction).toBe("lent");
+    expect(body1.debt.comment).toBe("");
+    expect(body1.transaction.id).toBe(txId1);
+    expect(body1.transaction.debt_id).toBe(debtId1);
+    expect(state.debts).toHaveLength(1);
+    expect(state.transactions).toHaveLength(1);
+
+    // 2. Idempotent replay with same UUIDs returns 200 without creating duplicates
+    const replay = await app.request("http://localhost/api/v1/transactions/with-debt", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payloadLent),
+    });
+    expect(replay.status).toBe(200);
+    const replayBody = (await replay.json()) as { idempotent_replay: boolean };
+    expect(replayBody.idempotent_replay).toBe(true);
+    expect(state.debts).toHaveLength(1);
+    expect(state.transactions).toHaveLength(1);
+
+    // 3. Reusing same UUIDs with mismatched amount returns 409
+    const mismatch = await app.request("http://localhost/api/v1/transactions/with-debt", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ ...payloadLent, amount_minor: 99999 }),
+    });
+    expect(mismatch.status).toBe(409);
+
+    // 4. Create borrowed debt + debt_borrowed tx atomically
+    const resBorrowed = await app.request("http://localhost/api/v1/transactions/with-debt", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        occurred_at: "2026-12-28T11:00:00.000Z",
+        type: "debt_borrowed",
+        amount_minor: 100000,
+        account_from_id: accountId,
+        comment: "Заём у Ирины",
+        debt: { counterparty: "Ирина" },
+      }),
+    });
+    expect(resBorrowed.status).toBe(201);
+    const borrowedBody = (await resBorrowed.json()) as {
+      debt: { direction: string };
+      transaction: { debt_id: string };
+    };
+    expect(borrowedBody.debt.direction).toBe("borrowed");
+    expect(state.debts).toHaveLength(2);
+    expect(state.transactions).toHaveLength(2);
+
+    // 5. Validation error creates zero rows
+    const badValidation = await app.request("http://localhost/api/v1/transactions/with-debt", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        occurred_at: "2026-12-28T12:00:00.000Z",
+        type: "expense",
+        amount_minor: 1000,
+        account_from_id: accountId,
+        debt: { counterparty: "Test" },
+      }),
+    });
+    expect(badValidation.status).toBe(400);
+    expect(state.debts).toHaveLength(2);
+    expect(state.transactions).toHaveLength(2);
+
+    // 6. Invalid reference creates zero partial debt
+    const badRef = await app.request("http://localhost/api/v1/transactions/with-debt", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        occurred_at: "2026-12-28T12:00:00.000Z",
+        type: "debt_given",
+        amount_minor: 1000,
+        account_from_id: "99999999-0000-4000-8000-999999999999",
+        debt: { counterparty: "Missing Acc" },
+      }),
+    });
+    expect(badRef.status).toBe(400);
+    expect(state.debts).toHaveLength(2);
+
+    // 7. Colliding external_hash returns 409 and leaves zero partial debt
+    const dupHash = await app.request("http://localhost/api/v1/transactions/with-debt", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        occurred_at: "2026-12-28T12:00:00.000Z",
+        type: "debt_given",
+        amount_minor: 2000,
+        account_from_id: accountId,
+        external_hash: "hash-atomic-1",
+        debt: { counterparty: "Dup Hash" },
+      }),
+    });
+    expect(dupHash.status).toBe(409);
+    expect(state.debts).toHaveLength(2);
+    expect(state.transactions).toHaveLength(2);
   });
 });

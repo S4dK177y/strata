@@ -10,8 +10,11 @@ import {
   TransactionStatusSchema,
   TransactionTypeSchema,
   TransactionUpdateRequestSchema,
+  TransactionWithDebtCreateRequestSchema,
+  TransactionWithDebtResponseSchema,
   validateTransactionDomainRules,
   z,
+  type Debt,
   type Transaction,
 } from "@strata/api-contract";
 import type { Database } from "@/lib/supabase/database.types";
@@ -21,6 +24,24 @@ import { AUTH_SECURITY, createSubRouter } from "../router";
 import type { ApiDependencies } from "../types";
 
 type TransactionRow = Database["public"]["Tables"]["transactions"]["Row"];
+type DebtRow = Database["public"]["Tables"]["debts"]["Row"];
+
+function serializeDebtJsonRow(row: DebtRow): Debt {
+  return {
+    id: row.id,
+    user_id: row.user_id,
+    direction: row.direction as Debt["direction"],
+    counterparty: row.counterparty,
+    amount_minor: Number(row.amount_minor),
+    manual_repaid_minor: Number(row.manual_repaid_minor),
+    opened_at: row.opened_at,
+    due_date: row.due_date,
+    comment: row.comment,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    deleted_at: row.deleted_at,
+  };
+}
 
 function serializeTransactionRow(row: TransactionRow): Transaction {
   return {
@@ -28,7 +49,7 @@ function serializeTransactionRow(row: TransactionRow): Transaction {
     user_id: row.user_id,
     occurred_at: row.occurred_at,
     type: row.type as Transaction["type"],
-    amount_minor: row.amount_minor,
+    amount_minor: Number(row.amount_minor),
     category_id: row.category_id,
     account_from_id: row.account_from_id,
     account_to_id: row.account_to_id,
@@ -186,6 +207,50 @@ const createTransactionRoute = createRoute({
     },
     500: {
       description: "Failed to create transaction",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+  },
+});
+
+const createTransactionWithDebtRoute = createRoute({
+  method: "post",
+  path: "/transactions/with-debt",
+  tags: ["Transactions", "Debts"],
+  summary: "Atomically create a debt entry together with its debt_given or debt_borrowed transaction",
+  security: AUTH_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: TransactionWithDebtCreateRequestSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: "Debt and transaction created atomically",
+      content: { "application/json": { schema: TransactionWithDebtResponseSchema } },
+    },
+    200: {
+      description: "Idempotent replay of an already-created debt and transaction pair",
+      content: { "application/json": { schema: TransactionWithDebtResponseSchema } },
+    },
+    400: {
+      description: "Validation or reference error",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    401: {
+      description: "Authentication required",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    403: {
+      description: "Invite required or access denied",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    409: {
+      description: "Duplicate external_hash or conflicting client UUID",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    500: {
+      description: "Failed to create debt and transaction atomically",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
   },
@@ -386,6 +451,95 @@ export function createTransactionsRouter(deps: ApiDependencies) {
     }
 
     return c.json({ transaction: serializeTransactionRow(data) }, 201);
+  });
+
+  router.openapi(createTransactionWithDebtRoute, async (c) => {
+    const auth = c.get("auth");
+    if (!auth) {
+      return c.json({ error: "UNAUTHORIZED", message: "Authentication required" }, 401);
+    }
+
+    const body = c.req.valid("json");
+    const { data, error } = await auth.supabase.rpc("create_transaction_with_debt", {
+      p_occurred_at: body.occurred_at,
+      p_type: body.type,
+      p_amount_minor: body.amount_minor,
+      p_account_from_id: body.account_from_id ?? undefined,
+      p_category_id: body.category_id ?? undefined,
+      p_goal_id: body.goal_id ?? undefined,
+      p_recurring_payment_id: body.recurring_payment_id ?? undefined,
+      p_comment: body.comment,
+      p_status: body.status,
+      p_source: body.source,
+      p_external_hash: body.external_hash ?? undefined,
+      p_debt_counterparty: body.debt.counterparty,
+      p_debt_opened_at: body.debt.opened_at ?? undefined,
+      p_debt_due_date: body.debt.due_date ?? undefined,
+      p_debt_manual_repaid_minor: body.debt.manual_repaid_minor,
+      p_debt_comment: body.debt.comment ?? body.comment,
+      p_debt_id: body.debt_id ?? undefined,
+      p_transaction_id: body.transaction_id ?? undefined,
+    });
+
+    if (error) {
+      const code = (error as { code?: string }).code;
+      const msg = error.message ?? "Failed to create debt and transaction";
+      if (code === "23505") {
+        return c.json(
+          {
+            error: "DUPLICATE_TRANSACTION",
+            message:
+              "A transaction or debt with this identifier or external_hash already exists",
+          },
+          409
+        );
+      }
+      if (code === "P0002" || msg.startsWith("INVALID_REFERENCE:")) {
+        const field = msg.includes("INVALID_REFERENCE:")
+          ? msg.split("INVALID_REFERENCE:")[1]?.trim() || "reference"
+          : "reference";
+        return c.json(
+          {
+            error: "INVALID_REFERENCE",
+            message: `Referenced ${field} was not found`,
+          },
+          400
+        );
+      }
+      if (code === "22023" || code === "23514") {
+        return c.json({ error: "VALIDATION_ERROR", message: msg }, 400);
+      }
+      if (code === "42501") {
+        return c.json({ error: "FORBIDDEN", message: "Access denied" }, 403);
+      }
+      return c.json({ error: "TRANSACTION_WITH_DEBT_CREATE_FAILED", message: msg }, 500);
+    }
+
+    const rpcResult = data as {
+      debt?: DebtRow;
+      transaction?: TransactionRow;
+      created?: boolean;
+    } | null;
+
+    if (!rpcResult?.debt || !rpcResult?.transaction) {
+      return c.json(
+        {
+          error: "TRANSACTION_WITH_DEBT_CREATE_FAILED",
+          message: "Atomic RPC returned an incomplete payload",
+        },
+        500
+      );
+    }
+
+    const isCreated = rpcResult.created !== false;
+    return c.json(
+      {
+        debt: serializeDebtJsonRow(rpcResult.debt),
+        transaction: serializeTransactionRow(rpcResult.transaction),
+        idempotent_replay: !isCreated,
+      },
+      isCreated ? 201 : 200
+    );
   });
 
   router.openapi(updateTransactionRoute, async (c) => {

@@ -187,6 +187,11 @@ function QuickAddFormBody({
   );
   const [showCalc, setShowCalc] = useState(false);
   const [swapRotation, setSwapRotation] = useState(0);
+  const atomicAttemptRef = useRef<{
+    fingerprint: string;
+    debtId: string;
+    transactionId: string;
+  } | null>(null);
   const [amountInput, setAmountInput] = useState(
     editingTx
       ? minorToEditableInput(editingTx.amount_minor)
@@ -395,29 +400,72 @@ function QuickAddFormBody({
     }
 
     setSubmitting(true);
-    let createdDebtId: string | null = null;
     try {
       if (shouldAutoCreateDebt) {
-        const debtRes = await apiFetch("/api/v1/debts", {
+        const occurredAtIso = localDateTimeInputToIso(occurredAtInput);
+        const openedAt = occurredAtInput.slice(0, 10);
+        const trimmedComment = comment.trim();
+        const dueDateOrNull = debtDueDate ? debtDueDate : null;
+        const resolvedCategoryId = typeMeta.categoryFilter ? categoryId || null : null;
+        const fingerprint = JSON.stringify({
+          txType,
+          parsedMinor,
+          occurredAtIso,
+          resolvedFrom,
+          resolvedCategoryId,
+          goalId: goalId || null,
+          recurringPaymentId,
+          resolvedCounterparty,
+          openedAt,
+          dueDateOrNull,
+          trimmedComment,
+          nextStatus,
+        });
+        if (atomicAttemptRef.current?.fingerprint !== fingerprint) {
+          atomicAttemptRef.current = {
+            fingerprint,
+            debtId: crypto.randomUUID(),
+            transactionId: crypto.randomUUID(),
+          };
+        }
+
+        const res = await apiFetch("/api/v1/transactions/with-debt", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            direction: txType === "debt_given" ? "lent" : "borrowed",
-            counterparty: resolvedCounterparty,
+            debt_id: atomicAttemptRef.current.debtId,
+            transaction_id: atomicAttemptRef.current.transactionId,
+            occurred_at: occurredAtIso,
+            type: txType,
             amount_minor: parsedMinor,
-            manual_repaid_minor: 0,
-            opened_at: occurredAtInput.slice(0, 10),
-            due_date: debtDueDate ? debtDueDate : null,
-            comment: comment.trim(),
+            category_id: resolvedCategoryId,
+            account_from_id: resolvedFrom,
+            goal_id: goalId || null,
+            recurring_payment_id: recurringPaymentId,
+            comment: trimmedComment || resolvedCounterparty,
+            status: nextStatus,
+            source: "web" as const,
+            debt: {
+              counterparty: resolvedCounterparty,
+              opened_at: openedAt,
+              due_date: dueDateOrNull,
+              manual_repaid_minor: 0,
+              comment: trimmedComment,
+            },
           }),
         });
-        if (!debtRes.ok) {
-          const err = (await debtRes.json().catch(() => null)) as { message?: string } | null;
+
+        if (!res.ok) {
+          const err = (await res.json().catch(() => null)) as { message?: string } | null;
           toast.error(err?.message ?? t.errors.generic);
           return;
         }
-        const debtJson = (await debtRes.json()) as { debt: Debt };
-        createdDebtId = debtJson.debt.id;
+
+        atomicAttemptRef.current = null;
+        toast.success(t.transactions.createdToast);
+        onClose();
+        onSuccess();
+        return;
       }
 
       const payload = {
@@ -428,9 +476,9 @@ function QuickAddFormBody({
         account_from_id: resolvedFrom,
         account_to_id: resolvedTo,
         goal_id: goalId || null,
-        debt_id: createdDebtId ?? (debtId || null),
+        debt_id: debtId || null,
         recurring_payment_id: recurringPaymentId,
-        comment: comment.trim() || (shouldAutoCreateDebt ? resolvedCounterparty : ""),
+        comment: comment.trim(),
         status: nextStatus,
         ...(isEditing ? {} : { source: "web" as const }),
       };
@@ -447,9 +495,6 @@ function QuickAddFormBody({
       );
 
       if (!res.ok) {
-        if (createdDebtId) {
-          void apiFetch(`/api/v1/debts/${createdDebtId}`, { method: "DELETE" });
-        }
         const err = (await res.json().catch(() => null)) as { message?: string } | null;
         toast.error(err?.message ?? t.errors.generic);
         return;
@@ -468,9 +513,6 @@ function QuickAddFormBody({
       onClose();
       onSuccess();
     } catch {
-      if (createdDebtId) {
-        void apiFetch(`/api/v1/debts/${createdDebtId}`, { method: "DELETE" });
-      }
       toast.error(t.errors.generic);
     } finally {
       setSubmitting(false);

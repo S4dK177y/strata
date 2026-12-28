@@ -145,45 +145,87 @@ constructor(
             val batch = sortMutationsForPush(pendingMutationDao.getBatch(PUSH_BATCH_SIZE))
             if (batch.isEmpty()) break
 
-            val dtos =
-                batch.map { m ->
-                    val rawPayload = m.payloadJson
-                    val payloadEl =
-                        if (m.operation == "upsert" && !rawPayload.isNullOrBlank()) {
-                            json.parseToJsonElement(rawPayload)
-                        } else {
-                            null
-                        }
-                    SyncMutationDto(
-                        entity = m.entity,
-                        operation = m.operation,
-                        id = m.entityId,
-                        updatedAt = m.updatedAt,
-                        payload = payloadEl
-                    )
-                }
-
-            val response = apiClient.syncPush(SyncPushRequestDto(mutations = dtos))
+            val partitioned = partitionBatchWithAtomicDebtPairs(batch, json)
             var anyProgress = false
-            for (res in response.results) {
-                when (res.status) {
-                    "applied", "conflict_server_wins" -> {
-                        pendingMutationDao.deleteByEntityAndId(res.entity, res.id)
-                        totalApplied++
-                        anyProgress = true
+
+            if (partitioned.beforeAtomic.isNotEmpty()) {
+                val (applied, progressed) = pushSyncBatch(partitioned.beforeAtomic)
+                totalApplied += applied
+                anyProgress = anyProgress || progressed
+            }
+
+            for (pair in partitioned.atomicPairs) {
+                try {
+                    val response = apiClient.createTransactionWithDebt(pair.request)
+                    val debtEntity = response.debt.toEntity()
+                    val txEntity = response.transaction.toEntity()
+                    database.withTransaction {
+                        database.debtDao().upsert(debtEntity)
+                        database.transactionDao().upsert(txEntity)
+                        pendingMutationDao.deleteByEntityAndId("debts", pair.debtMutation.entityId)
+                        pendingMutationDao.deleteByEntityAndId("transactions", pair.txMutation.entityId)
                     }
-                    else -> {
-                        pendingMutationDao.markFailed(
-                            entity = res.entity,
-                            entityId = res.id,
-                            error = res.reason ?: res.status
-                        )
+                    totalApplied += 2
+                    anyProgress = true
+                } catch (e: StrataApiException) {
+                    if (e.statusCode == 401 || e.statusCode == 403) {
+                        throw e
                     }
+                    pendingMutationDao.markFailed("debts", pair.debtMutation.entityId, e.message)
+                    pendingMutationDao.markFailed("transactions", pair.txMutation.entityId, e.message)
                 }
             }
+
+            if (partitioned.afterAtomic.isNotEmpty()) {
+                val (applied, progressed) = pushSyncBatch(partitioned.afterAtomic)
+                totalApplied += applied
+                anyProgress = anyProgress || progressed
+            }
+
             if (!anyProgress || batch.size < PUSH_BATCH_SIZE) break
         }
         return totalApplied
+    }
+
+    private suspend fun pushSyncBatch(mutations: List<PendingMutationEntity>): Pair<Int, Boolean> {
+        val dtos =
+            mutations.map { m ->
+                val rawPayload = m.payloadJson
+                val payloadEl =
+                    if (m.operation == "upsert" && !rawPayload.isNullOrBlank()) {
+                        json.parseToJsonElement(rawPayload)
+                    } else {
+                        null
+                    }
+                SyncMutationDto(
+                    entity = m.entity,
+                    operation = m.operation,
+                    id = m.entityId,
+                    updatedAt = m.updatedAt,
+                    payload = payloadEl
+                )
+            }
+
+        val response = apiClient.syncPush(SyncPushRequestDto(mutations = dtos))
+        var applied = 0
+        var anyProgress = false
+        for (res in response.results) {
+            when (res.status) {
+                "applied", "conflict_server_wins" -> {
+                    pendingMutationDao.deleteByEntityAndId(res.entity, res.id)
+                    applied++
+                    anyProgress = true
+                }
+                else -> {
+                    pendingMutationDao.markFailed(
+                        entity = res.entity,
+                        entityId = res.id,
+                        error = res.reason ?: res.status
+                    )
+                }
+            }
+        }
+        return applied to anyProgress
     }
 
     private suspend fun pullDeltaLoop(): Int {

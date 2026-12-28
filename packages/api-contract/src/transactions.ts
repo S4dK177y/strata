@@ -1,5 +1,7 @@
 import {
+  IsoDateSchema,
   IsoDateTimeSchema,
+  NonNegativeMinorUnitsSchema,
   PositiveMinorUnitsSchema,
   TransactionSourceSchema,
   TransactionStatusSchema,
@@ -8,7 +10,7 @@ import {
   type TransactionType,
   z,
 } from "./common";
-import { TransactionSchema } from "./entities";
+import { DebtSchema, TransactionSchema } from "./entities";
 
 export function validateTransactionDomainRules(
   val: {
@@ -160,3 +162,68 @@ export const TransactionsListResponseSchema = z
   })
   .openapi("TransactionsListResponse");
 export type TransactionsListResponse = z.infer<typeof TransactionsListResponseSchema>;
+
+export const DebtTransactionTypeSchema = z
+  .enum(["debt_given", "debt_borrowed"])
+  .openapi("DebtTransactionType");
+export type DebtTransactionType = z.infer<typeof DebtTransactionTypeSchema>;
+
+export const TransactionWithDebtInputSchema = z
+  .object({
+    counterparty: z.string().trim().min(1).max(120),
+    opened_at: IsoDateSchema.optional(),
+    due_date: IsoDateSchema.nullable().default(null),
+    manual_repaid_minor: NonNegativeMinorUnitsSchema.default(0),
+    comment: z.string().trim().max(1000).optional(),
+  })
+  .openapi("TransactionWithDebtInput");
+export type TransactionWithDebtInput = z.infer<typeof TransactionWithDebtInputSchema>;
+
+export const TransactionWithDebtCreateRequestSchema = z
+  .object({
+    transaction_id: z.uuid().optional(),
+    debt_id: z.uuid().optional(),
+    occurred_at: IsoDateTimeSchema,
+    type: DebtTransactionTypeSchema,
+    amount_minor: PositiveMinorUnitsSchema,
+    category_id: z.uuid().nullable().default(null),
+    account_from_id: z.uuid().nullable().default(null),
+    goal_id: z.uuid().nullable().default(null),
+    recurring_payment_id: z.uuid().nullable().default(null),
+    comment: z.string().trim().max(1000).default(""),
+    status: TransactionStatusSchema.default("confirmed"),
+    source: TransactionSourceSchema.default("web"),
+    external_hash: z.string().trim().min(1).max(255).nullable().default(null),
+    debt: TransactionWithDebtInputSchema,
+  })
+  .superRefine((val, ctx) => {
+    validateTransactionDomainRules(
+      {
+        type: val.type,
+        status: val.status,
+        account_from_id: val.account_from_id,
+        account_to_id: null,
+      },
+      ctx
+    );
+    if (val.debt.manual_repaid_minor > val.amount_minor) {
+      ctx.addIssue({
+        code: "custom",
+        message: "manual_repaid_minor cannot exceed amount_minor",
+        path: ["debt", "manual_repaid_minor"],
+      });
+    }
+  })
+  .openapi("TransactionWithDebtCreateRequest");
+export type TransactionWithDebtCreateRequest = z.infer<
+  typeof TransactionWithDebtCreateRequestSchema
+>;
+
+export const TransactionWithDebtResponseSchema = z
+  .object({
+    debt: DebtSchema,
+    transaction: TransactionSchema,
+    idempotent_replay: z.boolean().default(false),
+  })
+  .openapi("TransactionWithDebtResponse");
+export type TransactionWithDebtResponse = z.infer<typeof TransactionWithDebtResponseSchema>;

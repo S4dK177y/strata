@@ -349,4 +349,38 @@ data class SavingsAccrualRunResponseDto(
 )
 
 @Serializable
+data class TransactionWithDebtDebtInputDto(
+    val counterparty: String,
+    @SerialName("opened_at") val openedAt: String? = null,
+    @SerialName("due_date") val dueDate: String? = null,
+    @SerialName("manual_repaid_minor") val manualRepaidMinor: Long,
+    val comment: String? = null
+)
+
+@Serializable
+data class TransactionWithDebtCreateRequestDto(
+    @SerialName("transaction_id") val transactionId: String? = null,
+    @SerialName("debt_id") val debtId: String? = null,
+    @SerialName("occurred_at") val occurredAt: String,
+    val type: String,
+    @SerialName("amount_minor") val amountMinor: Long,
+    @SerialName("category_id") val categoryId: String? = null,
+    @SerialName("account_from_id") val accountFromId: String? = null,
+    @SerialName("goal_id") val goalId: String? = null,
+    @SerialName("recurring_payment_id") val recurringPaymentId: String? = null,
+    val comment: String,
+    val status: String,
+    val source: String,
+    @SerialName("external_hash") val externalHash: String? = null,
+    val debt: TransactionWithDebtDebtInputDto
+)
+
+@Serializable
+data class TransactionWithDebtResponseDto(
+    val debt: DebtDto,
+    val transaction: TransactionDto,
+    @SerialName("idempotent_replay") val idempotentReplay: Boolean = false
+)
+
+@Serializable
 data class HealthResponseDto(val status: String, val app: String = "strata", val version: String = "")

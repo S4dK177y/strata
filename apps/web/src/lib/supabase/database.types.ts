@@ -853,6 +853,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_transaction_with_debt: {
+        Args: {
+          p_account_from_id?: string
+          p_amount_minor: number
+          p_category_id?: string
+          p_comment?: string
+          p_debt_comment?: string
+          p_debt_counterparty?: string
+          p_debt_due_date?: string
+          p_debt_id?: string
+          p_debt_manual_repaid_minor?: number
+          p_debt_opened_at?: string
+          p_external_hash?: string
+          p_goal_id?: string
+          p_occurred_at: string
+          p_recurring_payment_id?: string
+          p_source?: string
+          p_status?: string
+          p_transaction_id?: string
+          p_type: string
+        }
+        Returns: Json
+      }
       get_admin_telemetry: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_auth_state: {
         Args: Record<PropertyKey, never>

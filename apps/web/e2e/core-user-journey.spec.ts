@@ -127,7 +127,7 @@ test.describe("Core user journey (Dashboard Analytics, Spotlight Tour, Quick Add
 
     // 4. Operations page
     await page.goto("/operations");
-    await expect(page.getByText("E2E Coffee")).toBeVisible();
+    await expect(page.locator("main").getByText("E2E Coffee").first()).toBeVisible();
     await expect(page.getByRole("button", { name: /Export CSV|Экспорт CSV/i })).toHaveCount(0);
     await expect(
       page.locator("main").getByRole("button", { name: /Add operation|Новая операция/i })
@@ -237,20 +237,21 @@ test.describe("Core user journey (Dashboard Analytics, Spotlight Tour, Quick Add
     ).toBeVisible();
 
     await page.goto("/");
-    await expect(page.getByText(/Incl\. bills|Учтены платежи/i)).toBeVisible();
-    await expect(page.getByText(/Promo Radar|Промо-радар/i)).toBeVisible();
+    await expect(page.locator("main").getByText(/Incl\. bills|Учтены платежи/i).first()).toBeVisible();
+    await expect(page.locator("main").getByText(/Promo Radar|Промо-радар/i).first()).toBeVisible();
 
     await page.goto("/plans?tab=recurring");
     await page.getByRole("button", { name: /Mark paid|Отметить/i }).first().click();
     await expect(page.getByRole("button", { name: /Unmark|Снять отметку/i }).first()).toBeVisible();
 
     await page.goto("/");
-    await expect(page.getByText(/Incl\. bills|Учтены платежи/i)).toHaveCount(0);
+    await expect(page.locator("main").getByText(/Incl\. bills|Учтены платежи/i)).toHaveCount(0);
 
     // 6.6 Capital: 1-tap category icon picker
     await page.goto("/capital?tab=categories");
     await page
       .getByRole("button", { name: /Change icon: Продукты E2E|Сменить иконку: Продукты E2E/i })
+      .first()
       .click();
     await page.locator("dialog[open]").getByRole("button", { name: "coffee" }).click();
     await expect(page.locator("dialog[open]")).toHaveCount(0);

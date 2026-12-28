@@ -158,4 +158,60 @@ class NetworkClientsTest {
         assertTrue(encoded.contains("\"factor_type\":\"totp\""))
         assertTrue(encoded.contains("\"friendly_name\":\"Strata Authenticator\""))
     }
+
+    @Test
+    fun `transaction with debt request and response serialize cleanly with encodeDefaults false`() {
+        val strictJson =
+            Json {
+                encodeDefaults = false
+                ignoreUnknownKeys = true
+            }
+        val req =
+            TransactionWithDebtCreateRequestDto(
+                transactionId = "50000000-0000-4000-8000-000000000001",
+                debtId = "40000000-0000-4000-8000-000000000001",
+                occurredAt = "2026-12-28T10:00:00.000Z",
+                type = "debt_given",
+                amountMinor = 50000L,
+                accountFromId = "10000000-0000-4000-8000-000000000001",
+                comment = "Заём",
+                status = "confirmed",
+                source = "android",
+                debt =
+                TransactionWithDebtDebtInputDto(
+                    counterparty = "Алексей",
+                    openedAt = "2026-12-28",
+                    dueDate = "2027-01-10",
+                    manualRepaidMinor = 0L,
+                    comment = ""
+                )
+            )
+        val encoded = strictJson.encodeToString(TransactionWithDebtCreateRequestDto.serializer(), req)
+        assertTrue(encoded.contains("\"type\":\"debt_given\""))
+        assertTrue(encoded.contains("\"status\":\"confirmed\""))
+        assertTrue(encoded.contains("\"source\":\"android\""))
+        assertTrue(encoded.contains("\"manual_repaid_minor\":0"))
+        assertTrue(encoded.contains("\"counterparty\":\"Алексей\""))
+
+        val replayJson =
+            """{"debt":{"id":"40000000-0000-4000-8000-000000000001","user_id":"u-1","direction":"lent",""" +
+                """"counterparty":"Алексей","amount_minor":50000,"manual_repaid_minor":0,""" +
+                """"opened_at":"2026-12-28","due_date":"2027-01-10","comment":"",""" +
+                """"created_at":"2026-12-28T10:00:00.000Z","updated_at":"2026-12-28T10:00:00.000Z",""" +
+                """"deleted_at":null},""" +
+                """"transaction":{"id":"50000000-0000-4000-8000-000000000001","user_id":"u-1",""" +
+                """"occurred_at":"2026-12-28T10:00:00.000Z","type":"debt_given","amount_minor":50000,""" +
+                """"debt_id":"40000000-0000-4000-8000-000000000001","comment":"Заём","status":"confirmed",""" +
+                """"source":"android","created_at":"2026-12-28T10:00:00.000Z",""" +
+                """"updated_at":"2026-12-28T10:00:00.000Z","deleted_at":null},"idempotent_replay":true}"""
+        val decoded = strictJson.decodeFromString<TransactionWithDebtResponseDto>(replayJson)
+        assertTrue(decoded.idempotentReplay)
+        assertEquals("lent", decoded.debt.direction)
+        assertEquals(decoded.debt.id, decoded.transaction.debtId)
+
+        val dupErr = strictJson.decodeFromString<ApiErrorDto>(
+            """{"error":"DUPLICATE_TRANSACTION","message":"Duplicate external_hash"}"""
+        )
+        assertEquals("DUPLICATE_TRANSACTION", dupErr.error)
+    }
 }

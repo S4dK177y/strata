@@ -79,6 +79,11 @@ function DebtFormBody({
 
   const counterpartyRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
+  const atomicAttemptRef = useRef<{
+    fingerprint: string;
+    debtId: string;
+    transactionId: string;
+  } | null>(null);
 
   const parsedAmountMinor = useMemo(
     () => evaluateAmountExpression(amountInput),
@@ -118,55 +123,84 @@ function DebtFormBody({
 
     setSubmitting(true);
     try {
-      const payload = {
-        direction,
-        counterparty: cleanCounterparty,
-        amount_minor: parsedAmountMinor,
-        manual_repaid_minor: parsedManualMinor,
-        opened_at: openedAt || asOfDate,
-        due_date: dueDate ? dueDate : null,
-        comment: comment.trim(),
-      };
-
-      const res = await apiFetch(
-        isEditing && debt ? `/api/v1/debts/${debt.id}` : "/api/v1/debts",
-        {
-          method: isEditing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        }
-      );
-
-      if (!res.ok) {
-        toast.error(t.errors.generic);
-        return;
-      }
-
-      const createdJson = (await res.json()) as { debt: Debt };
-
       if (!isEditing && createLinkedTx && linkedAccountId) {
-        const txRes = await apiFetch("/api/v1/transactions", {
+        const openedDate = (openedAt || asOfDate).slice(0, 10);
+        const txType = direction === "lent" ? "debt_given" : "debt_borrowed";
+        const trimmedComment = comment.trim();
+        const occurredAtIso = new Date(`${openedDate}T12:00:00Z`).toISOString();
+        const fingerprint = JSON.stringify({
+          txType,
+          parsedAmountMinor,
+          parsedManualMinor,
+          cleanCounterparty,
+          openedDate,
+          dueDate: dueDate || null,
+          linkedAccountId,
+          trimmedComment,
+        });
+        if (atomicAttemptRef.current?.fingerprint !== fingerprint) {
+          atomicAttemptRef.current = {
+            fingerprint,
+            debtId: crypto.randomUUID(),
+            transactionId: crypto.randomUUID(),
+          };
+        }
+
+        const res = await apiFetch("/api/v1/transactions/with-debt", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            occurred_at: new Date(`${(openedAt || asOfDate).slice(0, 10)}T12:00:00Z`).toISOString(),
-            type: direction === "lent" ? "debt_given" : "debt_borrowed",
+            debt_id: atomicAttemptRef.current.debtId,
+            transaction_id: atomicAttemptRef.current.transactionId,
+            occurred_at: occurredAtIso,
+            type: txType,
             amount_minor: parsedAmountMinor,
             account_from_id: linkedAccountId,
-            debt_id: createdJson.debt.id,
-            comment: cleanCounterparty,
+            comment: trimmedComment || cleanCounterparty,
             status: "confirmed",
             source: "web",
+            debt: {
+              counterparty: cleanCounterparty,
+              opened_at: openedDate,
+              due_date: dueDate ? dueDate : null,
+              manual_repaid_minor: parsedManualMinor,
+              comment: trimmedComment,
+            },
           }),
         });
-        if (!txRes.ok) {
-          toast.error(t.errors.generic);
-          onClose();
-          onSuccess();
+
+        if (!res.ok) {
+          const err = (await res.json().catch(() => null)) as { message?: string } | null;
+          toast.error(err?.message ?? t.errors.generic);
           return;
         }
+        atomicAttemptRef.current = null;
         toast.success(t.plans.debts.createdWithTxToast);
       } else {
+        const payload = {
+          direction,
+          counterparty: cleanCounterparty,
+          amount_minor: parsedAmountMinor,
+          manual_repaid_minor: parsedManualMinor,
+          opened_at: openedAt || asOfDate,
+          due_date: dueDate ? dueDate : null,
+          comment: comment.trim(),
+        };
+
+        const res = await apiFetch(
+          isEditing && debt ? `/api/v1/debts/${debt.id}` : "/api/v1/debts",
+          {
+            method: isEditing ? "PATCH" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          }
+        );
+
+        if (!res.ok) {
+          toast.error(t.errors.generic);
+          return;
+        }
+
         toast.success(isEditing ? t.plans.debts.updatedToast : t.plans.debts.createdToast);
       }
 

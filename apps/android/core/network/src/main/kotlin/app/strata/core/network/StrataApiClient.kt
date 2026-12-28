@@ -74,6 +74,10 @@ constructor(
 
     suspend fun syncPush(request: SyncPushRequestDto): SyncPushResponseDto = authedPost("/api/v1/sync/push", request)
 
+    suspend fun createTransactionWithDebt(
+        request: TransactionWithDebtCreateRequestDto
+    ): TransactionWithDebtResponseDto = authedPost("/api/v1/transactions/with-debt", request)
+
     suspend fun runSavingsAccrual(ruleId: String? = null, periodKey: String? = null): SavingsAccrualRunResponseDto {
         val body =
             buildJsonObject {

@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [1.1.0] — Atomic Transaction + Debt Creation (`Web ⇄ Android`)
+### Added
+- **Атомарный Postgres RPC `public.create_transaction_with_debt` (`SECURITY INVOKER`):** строго аддитивная миграция `20261228000001_atomic_transaction_with_debt.sql` с сохранением всех RLS/session/MFA-политик, проверкой владения FK, идемпотентным повтором по `(debt_id, transaction_id)` и `pg_advisory_xact_lock`. При любом конфликте (напр., `external_hash`) или невалидной ссылке частичный долг не создаётся.
+- **OpenAPI 3.1 / Zod контракт (`@strata/api-contract`):** добавлены `DebtTransactionTypeSchema`, `TransactionWithDebtInputSchema`, `TransactionWithDebtCreateRequestSchema` и `TransactionWithDebtResponseSchema` с контрактными тестами.
+- **REST API `POST /api/v1/transactions/with-debt` (`apps/web`):** единый транзакционный endpoint с кодами `201` (создано), `200` (`idempotent_replay: true`), `400` (`VALIDATION_ERROR` / `INVALID_REFERENCE`), `403` (`FORBIDDEN`), `409` (`DUPLICATE_TRANSACTION`) + обновлённые `database.types.ts` и Vitest API-тесты.
+- **Android атомарный синк (`:core:network` + `:core:data`):** добавлены `TransactionWithDebtCreateRequestDto` / `TransactionWithDebtDebtInputDto` / `TransactionWithDebtResponseDto`, метод `StrataApiClient.createTransactionWithDebt(...)`, чистый helper `partitionBatchWithAtomicDebtPairs(...)` и интеграция в `DeltaSyncEngine.pushPendingMutations()` (родительские сущности уходят раньше атомарной пары) с JVM unit-тестами `AtomicDebtSyncTest` и `NetworkClientsTest`.
+
+### Changed
+- **Web `QuickAddDialog` и `DebtFormDialog`:** создание долга вместе с операцией (`debt_given` / `debt_borrowed`) переведено с двух последовательных HTTP-запросов + ручного `DELETE`-отката на единый атомарный `POST /api/v1/transactions/with-debt` с идемпотентным ключом попытки (`atomicAttemptRef` по отпечатку формы).
+
 ## [1.0.0] — PR 16: Web ⇄ Android Full Parity Release, UX/Code Audit & CI Hardening
 ### Added
 - **Единый рубеж паритета `v1.0.0` (Web ⇄ REST API ⇄ Android, `versionCodeBase = 10000000`):** нативный Android-клиент (`16` модулей, без GMS/Firebase) достиг полного функционального паритета с Web PWA (`apps/web`). С `v1.0.0` все новые продуктовые фичи развиваются синхронно на обеих платформах.

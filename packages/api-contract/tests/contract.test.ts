@@ -821,4 +821,76 @@ describe("@strata/api-contract", () => {
     });
     expect(pullParsed.next_since).toBe("2026-12-27T11:00:00.000Z");
   });
+
+  it("validates atomic TransactionWithDebtCreateRequestSchema invariants", async () => {
+    const { TransactionWithDebtCreateRequestSchema } = await import("../src");
+
+    const lent = TransactionWithDebtCreateRequestSchema.safeParse({
+      transaction_id: UUID_1,
+      debt_id: UUID_2,
+      occurred_at: "2026-12-28T10:00:00.000Z",
+      type: "debt_given",
+      amount_minor: 50000,
+      account_from_id: UUID_3,
+      comment: "Заём другу",
+      status: "confirmed",
+      source: "web",
+      debt: {
+        counterparty: "Алексей",
+        opened_at: "2026-12-28",
+        due_date: "2027-01-15",
+        manual_repaid_minor: 0,
+        comment: "",
+      },
+    });
+    expect(lent.success).toBe(true);
+
+    const borrowedMinimal = TransactionWithDebtCreateRequestSchema.safeParse({
+      occurred_at: "2026-12-28T10:00:00.000Z",
+      type: "debt_borrowed",
+      amount_minor: 120000,
+      account_from_id: UUID_3,
+      debt: {
+        counterparty: "Ирина",
+      },
+    });
+    expect(borrowedMinimal.success).toBe(true);
+
+    const nonDebtType = TransactionWithDebtCreateRequestSchema.safeParse({
+      occurred_at: "2026-12-28T10:00:00.000Z",
+      type: "expense",
+      amount_minor: 5000,
+      account_from_id: UUID_3,
+      debt: { counterparty: "Test" },
+    });
+    expect(nonDebtType.success).toBe(false);
+
+    const emptyCounterparty = TransactionWithDebtCreateRequestSchema.safeParse({
+      occurred_at: "2026-12-28T10:00:00.000Z",
+      type: "debt_given",
+      amount_minor: 5000,
+      account_from_id: UUID_3,
+      debt: { counterparty: "   " },
+    });
+    expect(emptyCounterparty.success).toBe(false);
+
+    const manualTooHigh = TransactionWithDebtCreateRequestSchema.safeParse({
+      occurred_at: "2026-12-28T10:00:00.000Z",
+      type: "debt_given",
+      amount_minor: 5000,
+      account_from_id: UUID_3,
+      debt: { counterparty: "Test", manual_repaid_minor: 5001 },
+    });
+    expect(manualTooHigh.success).toBe(false);
+
+    const missingAccountConfirmed = TransactionWithDebtCreateRequestSchema.safeParse({
+      occurred_at: "2026-12-28T10:00:00.000Z",
+      type: "debt_given",
+      amount_minor: 5000,
+      status: "confirmed",
+      account_from_id: null,
+      debt: { counterparty: "Test" },
+    });
+    expect(missingAccountConfirmed.success).toBe(false);
+  });
 });

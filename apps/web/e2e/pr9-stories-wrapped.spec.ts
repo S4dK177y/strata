@@ -441,7 +441,9 @@ test.describe("PR 9 — Quick Add default account, Stories Engine & Yearly Wrapp
 
       // Empty year check
       await adminPage.goto("/wrapped?year=2020");
-      await expect(adminPage.getByText(/Тихий старт|Quiet Start/i)).toBeVisible();
+      await expect(
+        adminPage.getByRole("heading", { name: /Тихий старт|Quiet Start/i }).first()
+      ).toBeVisible();
 
       // 5) Admin publishes the story; regular user views it on Pixel-class 412×915 viewport
       const pubRes = await adminPage.request.patch(
@@ -458,9 +460,11 @@ test.describe("PR 9 — Quick Add default account, Stories Engine & Yearly Wrapp
       await expect(userPage.getByText("E2E Истёкшая")).toHaveCount(0);
       await expect(userPage.getByText("E2E Пустая")).toHaveCount(0);
 
-      const storyBtn = userPage.locator('button[data-story-viewed="false"]', {
-        hasText: "E2E Сторис",
-      });
+      const storyBtn = userPage
+        .locator('button[data-story-viewed="false"]', {
+          hasText: "E2E Сторис",
+        })
+        .first();
       await expect(storyBtn).toBeVisible();
 
       expect(
