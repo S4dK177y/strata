@@ -36,4 +36,7 @@
     <string name="adm_create">Create</string>
     <string name="adm_cancel">Cancel</string>
     <string name="adm_close">Close</string>
+    <string name="adm_delete_invite">Delete invite code</string>
+    <string name="adm_delete_story">Delete story</string>
+    <string name="adm_delete_slide">Delete slide</string>
 </resources>

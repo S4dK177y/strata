@@ -16,6 +16,7 @@ import app.strata.core.network.downloadExportJson
 import app.strata.core.network.getActiveSessions
 import app.strata.core.network.revokeOtherSessions
 import app.strata.core.network.revokeSession
+import app.strata.core.network.suspendRunCatching
 import app.strata.core.network.verifyPassword
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -41,7 +42,7 @@ constructor(
         displayName: String? = null,
         baseCurrency: String? = null,
         wrappedSettings: WrappedSettingsDto? = null
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = suspendRunCatching {
         val updated =
             apiClient.patchMe(
                 ProfilePatchRequestDto(
@@ -56,11 +57,11 @@ constructor(
 
     suspend fun updateWrappedSettings(
         transform: (WrappedSettingsDto) -> WrappedSettingsDto
-    ): Result<WrappedSettingsDto> = runCatching {
+    ): Result<WrappedSettingsDto> = suspendRunCatching {
         val cached = cachedProfileDao.get()
         val current =
             cached?.wrappedSettingsJson?.let {
-                runCatching { profileJson.decodeFromString<WrappedSettingsDto>(it) }.getOrNull()
+                suspendRunCatching { profileJson.decodeFromString<WrappedSettingsDto>(it) }.getOrNull()
             } ?: WrappedSettingsDto()
         val next = transform(current)
         val updated = apiClient.patchMe(ProfilePatchRequestDto(wrappedSettings = next))
@@ -69,19 +70,19 @@ constructor(
         next
     }
 
-    suspend fun enrollTotp(): Result<GoTrueEnrollTotpResponseDto> = runCatching {
+    suspend fun enrollTotp(): Result<GoTrueEnrollTotpResponseDto> = suspendRunCatching {
         val token = requireAccessToken()
         goTrueClient.enrollTotp(token)
     }
 
-    suspend fun verifyTotpAndUpgrade(factorId: String, code: String): Result<Unit> = runCatching {
+    suspend fun verifyTotpAndUpgrade(factorId: String, code: String): Result<Unit> = suspendRunCatching {
         val token = requireAccessToken()
         val upgraded = goTrueClient.challengeAndVerifyTotp(token, factorId, code.trim())
         sessionCoordinator.saveSession(upgraded)
         authRepository.refreshGateQuietly()
     }
 
-    suspend fun unenrollTotp(code: String? = null): Result<Unit> = runCatching {
+    suspend fun unenrollTotp(code: String? = null): Result<Unit> = suspendRunCatching {
         var token = requireAccessToken()
         val verified = goTrueClient.getVerifiedTotpFactors(token)
         if (!code.isNullOrBlank() && verified.isNotEmpty()) {
@@ -99,7 +100,7 @@ constructor(
     }
 
     suspend fun changeEmail(newEmail: String, mfaEnabled: Boolean, password: String?, totpCode: String?): Result<Unit> =
-        runCatching {
+        suspendRunCatching {
             var token = requireAccessToken()
             if (mfaEnabled) {
                 val code = totpCode?.trim().orEmpty()
@@ -115,17 +116,17 @@ constructor(
             goTrueClient.updateUserEmail(token, newEmail.trim())
         }
 
-    suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> = runCatching {
+    suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> = suspendRunCatching {
         apiClient.verifyPassword(currentPassword)
         val token = requireAccessToken()
         goTrueClient.updateUserPassword(token, newPassword)
     }
 
-    suspend fun listActiveSessions(): Result<List<ActiveSessionDto>> = runCatching {
+    suspend fun listActiveSessions(): Result<List<ActiveSessionDto>> = suspendRunCatching {
         apiClient.getActiveSessions().sessions
     }
 
-    suspend fun revokeSession(sessionId: String): Result<Boolean> = runCatching {
+    suspend fun revokeSession(sessionId: String): Result<Boolean> = suspendRunCatching {
         val res = apiClient.revokeSession(sessionId)
         if (res.signedOutCurrent) {
             authRepository.signOut()
@@ -133,16 +134,16 @@ constructor(
         res.signedOutCurrent
     }
 
-    suspend fun revokeOtherSessions(): Result<Int> = runCatching {
+    suspend fun revokeOtherSessions(): Result<Int> = suspendRunCatching {
         apiClient.revokeOtherSessions().revokedCount
     }
 
-    suspend fun deleteAccount(password: String, totpCode: String?): Result<Unit> = runCatching {
+    suspend fun deleteAccount(password: String, totpCode: String?): Result<Unit> = suspendRunCatching {
         apiClient.deleteAccount(password, totpCode?.takeIf { it.isNotBlank() })
         authRepository.signOut()
     }
 
-    suspend fun exportJsonFile(): Result<File> = runCatching {
+    suspend fun exportJsonFile(): Result<File> = suspendRunCatching {
         val bytes = apiClient.downloadExportJson()
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(dir, "strata-backup-${LocalDate.now()}.json")
@@ -150,7 +151,7 @@ constructor(
         file
     }
 
-    suspend fun exportCsvFile(): Result<File> = runCatching {
+    suspend fun exportCsvFile(): Result<File> = suspendRunCatching {
         val bytes = apiClient.downloadExportCsv()
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(dir, "strata-transactions-${LocalDate.now()}.csv")

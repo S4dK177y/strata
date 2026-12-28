@@ -219,6 +219,9 @@ constructor(
     fun syncNow(onDone: ((Result<SyncRunState.Succeeded>) -> Unit)? = null) {
         viewModelScope.launch {
             val result = syncEngine.syncNow(triggerAccrual = true)
+            if (result.isSuccess) {
+                authRepository.refreshGateQuietly()
+            }
             onDone?.invoke(result)
         }
     }

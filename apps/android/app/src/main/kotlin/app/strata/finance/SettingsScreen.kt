@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -173,6 +174,7 @@ fun SettingsScreen(
                 }
             }
         }
+        HorizontalDivider(color = colors.borderSubtle.copy(alpha = 0.7f))
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -194,14 +196,16 @@ fun SettingsScreen(
                             onValueChange = { displayName = it },
                             label = stringResource(R.string.sec_display_name)
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("RUB", "USD", "EUR").forEach { cur ->
-                                StrataSegmentedPill(
-                                    label = cur,
-                                    selected = baseCurrency.equals(cur, true),
-                                    onClick = { baseCurrency = cur },
-                                    modifier = Modifier.weight(1f)
-                                )
+                        listOf("RUB", "USD", "EUR", "KZT", "TRY", "GBP").chunked(3).forEach { rowCurrencies ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                rowCurrencies.forEach { cur ->
+                                    StrataSegmentedPill(
+                                        label = cur,
+                                        selected = baseCurrency.equals(cur, true),
+                                        onClick = { baseCurrency = cur },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                         }
                         StrataPrimaryButton(
@@ -311,7 +315,10 @@ fun SettingsScreen(
                             )
                         }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPrivacyBlurChange(!preferences.privacyBlur) }
+                                .padding(vertical = 2.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -498,9 +505,30 @@ fun SettingsScreen(
                 }
             }
 
-            // 10. Danger Zone + Version + Sign Out
+            // 10. Sign Out + Danger Zone + Version
             item(key = "danger") {
+                val context = LocalContext.current
+                val installedVersionCode = remember(context) {
+                    runCatching {
+                        context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+                    }.getOrDefault(BuildConfig.VERSION_CODE.toLong())
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onSignOut,
+                        modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, colors.borderStrong),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.Logout,
+                            null,
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_sign_out), color = colors.textPrimary)
+                    }
                     OutlinedButton(
                         onClick = { showDeleteDialog = true },
                         modifier = Modifier.fillMaxWidth(),
@@ -534,26 +562,11 @@ fun SettingsScreen(
                         border = BorderStroke(1.dp, colors.borderSubtle)
                     ) {
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · $primaryAbi",
+                            text = "v${BuildConfig.VERSION_NAME} ($installedVersionCode) · $primaryAbi",
                             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             color = colors.textSecondary,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                         )
-                    }
-                    OutlinedButton(
-                        onClick = onSignOut,
-                        modifier = Modifier.fillMaxWidth(),
-                        border = BorderStroke(1.dp, colors.moneyExpense.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.Logout,
-                            null,
-                            tint = colors.moneyExpense,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.settings_sign_out), color = colors.moneyExpense)
                     }
                 }
             }
@@ -845,7 +858,7 @@ private fun SettingsSecurityCard(
                             Image(
                                 bitmap = qrBitmap.asImageBitmap(),
                                 contentDescription = "2FA QR",
-                                modifier = Modifier.size(180.dp).padding(10.dp)
+                                modifier = Modifier.size(184.dp).aspectRatio(1f).padding(10.dp)
                             )
                         }
                     }

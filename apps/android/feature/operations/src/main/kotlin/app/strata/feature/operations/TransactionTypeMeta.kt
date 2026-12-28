@@ -2,15 +2,15 @@ package app.strata.feature.operations
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.TrendingDown
-import androidx.compose.material.icons.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.strata.core.designsystem.StrataColors
@@ -157,8 +157,8 @@ fun colorForTransactionType(type: TransactionType, colors: StrataColors): Color 
 }
 
 fun iconForTransactionType(type: TransactionType): ImageVector = when (type) {
-    TransactionType.EXPENSE -> Icons.Rounded.TrendingDown
-    TransactionType.INCOME -> Icons.Rounded.TrendingUp
+    TransactionType.EXPENSE -> Icons.AutoMirrored.Rounded.TrendingDown
+    TransactionType.INCOME -> Icons.AutoMirrored.Rounded.TrendingUp
     TransactionType.TRANSFER -> Icons.Rounded.SwapHoriz
     TransactionType.COMPENSATION -> Icons.Rounded.Replay
     TransactionType.PASSIVE_INCOME -> Icons.Rounded.Percent
@@ -167,7 +167,7 @@ fun iconForTransactionType(type: TransactionType): ImageVector = when (type) {
     TransactionType.TRANSIT_OUT,
     TransactionType.DEBT_PAID_BACK -> Icons.Rounded.ArrowUpward
     TransactionType.DEBT_GIVEN -> Icons.Rounded.Handshake
-    TransactionType.DEBT_RECEIVED_BACK -> Icons.Rounded.Undo
+    TransactionType.DEBT_RECEIVED_BACK -> Icons.AutoMirrored.Rounded.Undo
 }
 
 fun iconForCategory(iconKey: String?, categoryName: String?): ImageVector = dsIconForCategory(iconKey, categoryName)

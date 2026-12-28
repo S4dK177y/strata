@@ -92,9 +92,16 @@ jobs:
           cp "$APK_DIR/app-x86_64-release.apk" "$OUT_DIR/strata-v${VERSION}-x86_64.apk"
           cp "$APK_DIR/app-universal-release.apk" "$OUT_DIR/strata-v${VERSION}-universal.apk"
           APKSIGNER="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)"
+          AAPT2="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name aapt2 | sort -V | tail -n 1)"
           for apk in "$OUT_DIR"/*.apk; do
             echo "Verifying $apk"
             "$APKSIGNER" verify --verbose "$apk" | head -n 6
+            BADGING="$("$AAPT2" dump badging "$apk")"
+            echo "$BADGING" | head -n 1
+            if "$AAPT2" dump xmltree "$apk" --file AndroidManifest.xml | grep -qE "com\.google\.android\.gms|firebase"; then
+              echo "ERROR: Forbidden GMS/Firebase reference found in $apk"
+              exit 1
+            fi
           done
           (cd "$OUT_DIR" && sha256sum strata-v*.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
 

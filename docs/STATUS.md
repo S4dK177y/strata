@@ -30,7 +30,7 @@
   - **PR 13 (`v0.13.0`) — Native Android Capital & Plans (Savings/Promo Radar, Recurring, Goals NPER, 2-Way FIFO Debts)** ✅ **Completed & Verified**.
   - **PR 14 (`v0.14.0`) — Native Android Push/SMS Auto-Capture, Overlay, Tile, Shortcuts & Glance Widgets** ✅ **Completed & Verified**.
   - **PR 15 (`v0.15.0`) — Native Android Full Settings/Security, Export, Stories, Yearly Wrapped & Mobile `/admin`** ✅ **Completed & Verified**.
-  - **PR 16 (`v1.0.0`) — Parity Polish, CI Hardening, Cross-Platform UX/Code Audit & `v1.0.0` Release** *(Next Up)*.
+  - **PR 16 (`v1.0.0`) — Parity Polish, CI Hardening, Cross-Platform UX/Code Audit & `v1.0.0` Release** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -154,6 +154,11 @@
   - Added `:feature:stories-wrapped` (15th module: `StoriesStripRow` circular avatars w/ gradient rings, fullscreen `9:16` `StoryPlayerOverlay` w/ Coil `3.1.0`, 9-slide `YearlyWrappedOverlay` w/ year picker + slide-preserving coefficients editor, `WrappedShareCardRenderer` `1080×1920` PNG w/ irreversible `12×` downscale/upscale Privacy Blur, `WrappedFeatureLogicTest`) and `:feature:admin` (16th module: stealth `role == "admin"` + fail-closed `aal2` gate, 4 tabs: Stats, Invites, Flags, Stories CMS w/ `PickVisualMedia` → `stories-media` upload).
   - Replaced `SettingsDialog` with full-screen `SettingsScreen` + `AccountSecurityViewModel` (profile, credit mode, 2FA TOTP via `ZXing 3.5.3` on `SURFACE_QR` + `OtpCodeInput`, safe email/password change, active sessions + revoke, `JSON v1.0` & `CSV (UTF-8 BOM)` export via `FileProvider` + `ACTION_SEND`, updates, Danger Zone, stealth Admin Console card). Split API extensions into `StrataApiUserExtensions.kt` & `StrataApiAdminExtensions.kt` + `Pr15ApiDtos.kt` + `AccountSecurityRepository`.
   - Verified signed ABI-split R8 release APKs (`arm64-v8a` `1500002`, `x86_64` `1500003`, `universal` `1500000`, `7.2–7.3 MB`, `SIGNATURE_OK`). Live QA on `pixel-dev-api36` (`COLD start 245–529 ms`) caught & fixed P0 `GoTrueEnrollFactorRequest` omitting `factor_type` when `encodeDefaults = false` (locked in w/ `NetworkClientsTest`), then verified end-to-end 2FA TOTP enrollment (`ZXing QR → RFC 6238 → aal2 / Enabled`), stealth non-admin hiding, fail-closed `aal2` gate, live telemetry/flags/invites/stories CRUD, `Yearly Wrapped` 9 slides + share intents, `JSON`/`CSV` export, `FLAG_SECURE`, `RU`/`EN`, `Dark`/`Light`, `0` crashes in `logcat`, and `TOTAL_LEFTOVERS 0` cleanup.
+- **PR 16 (`v1.0.0`) — Web ⇄ Android Full Parity Release, UX/Code Audit & CI Hardening:**
+  - Applied full polish batch: `rememberSaveable` on navigation/settings state, `Back` stack to Settings from `Admin`/`PushCapture`, real `packageInfo.longVersionCode`, 6 currencies in Settings, safe bottom order (`Sign out → Delete account → Version`), sticky header divider, whole-row Privacy Blur toggle, square `aspectRatio(1f)` QR framing, localized Overview account types/statuses, `StrataToastHost` moved above bottom dock, `AdminScreen` delete accessibility labels, `refreshGateQuietly()` on manual sync, removed unused `preview_*` strings, `:feature:operations` `AutoMirrored` + `SwipeToDismissBox` `onDismiss`, `StoriesViewModel` `isLoading` reactive combine, and `suspendRunCatching` cancellation hygiene across repositories/ViewModels.
+  - Hardened CI/Release workflows (`concurrency` in `ci.yml`, `aapt2 dump badging` + `zero-GMS` check in `release.yml`).
+  - Fixed Web `QuickAddDialog` `Основная` badge clipping (`min-w-0` + `SelectTrigger` flex layout) and `core-user-journey.spec.ts` Next.js 16 streaming SSR strict-mode locator (`main [data-tour="hero-balance"]`).
+  - Verified `9/9` Web Playwright E2E tests green, signed ABI-split R8 `v1.0.0` APKs (`10000002`/`10000003`/`10000000`, `7.2–7.3 MB`, `SIGNATURE_OK`, `ZERO_GMS_OK`), live `Web → Supabase → Android` (`145 500,00 ₽` / `85 500,00 ₽`) & `Android → Supabase` (`300 ₽`, `source = "android"`) Delta Sync parity, `FLAG_SECURE` (`25K`), `0` crashes in `logcat`, and `TOTAL_LEFTOVERS 0` cleanup.
 
 ## QA & Testing Stage Requirements
 - **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**
@@ -170,4 +175,5 @@
 - **Vercel:** connected to `S4dK177y/strata` (`apps/web`)
 
 ## Next Up
-- **PR 16 (`v1.0.0`) — Parity Polish, CI Hardening, Full Cross-Platform UX/Code Audit & `v1.0.0` Release:** fix `:feature:operations` deprecations, `StoriesViewModel` `isLoading`, coroutine cancellation hygiene (`suspendRunCatching`), PR 15 QA UX polish (`rememberSaveable`, Back stack to Settings, `longVersionCode`, 6 currencies, Danger Zone order, localized Overview wire labels, Admin accessibility labels, toast placement), CI/release hardening (`concurrency`, `versionCode` & zero-GMS checks), full Web Playwright + Android + Delta Sync parity audit, and unified `v1.0.0` release.
+- **On-device verification (Google Pixel 11 Pro 16/512):** once USB/Wi-Fi debugging is enabled, verify real Sber/Alfa bank push notifications, biometric fingerprint/face App Lock prompt, and live self-updater APK install.
+- **Post-`v1.0.0` Feature Lockstep:** all new product features from `v1.0.0` onward ship synchronously across `packages/*`, `apps/web`, and `apps/android`.

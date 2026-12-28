@@ -792,7 +792,7 @@ function QuickAddFormBody({
                     ) : null}
                     {selectableAccounts.map((acc) => (
                       <SelectItem key={acc.id} value={acc.id}>
-                        <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden">
                           {acc.is_default ? (
                             <Star
                               className="h-3 w-3 shrink-0 fill-current text-[var(--strata-accent-brand)]"
@@ -800,7 +800,7 @@ function QuickAddFormBody({
                               aria-hidden="true"
                             />
                           ) : null}
-                          <span className="truncate">
+                          <span className="min-w-0 truncate">
                             {acc.name} ({acc.currency})
                           </span>
                           {acc.is_default ? (
@@ -847,7 +847,7 @@ function QuickAddFormBody({
                     ) : null}
                     {selectableAccounts.map((acc) => (
                       <SelectItem key={acc.id} value={acc.id}>
-                        <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden">
                           {acc.is_default ? (
                             <Star
                               className="h-3 w-3 shrink-0 fill-current text-[var(--strata-accent-brand)]"
@@ -855,7 +855,7 @@ function QuickAddFormBody({
                               aria-hidden="true"
                             />
                           ) : null}
-                          <span className="truncate">
+                          <span className="min-w-0 truncate">
                             {acc.name} ({acc.currency})
                           </span>
                           {acc.is_default ? (
@@ -890,7 +890,7 @@ function QuickAddFormBody({
                     <SelectItem value="__none__">{t.transactions.noAccountOption}</SelectItem>
                     {selectableAccounts.map((acc) => (
                       <SelectItem key={acc.id} value={acc.id}>
-                        <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden">
                           {acc.is_default ? (
                             <Star
                               className="h-3 w-3 shrink-0 fill-current text-[var(--strata-accent-brand)]"
@@ -898,7 +898,7 @@ function QuickAddFormBody({
                               aria-hidden="true"
                             />
                           ) : null}
-                          <span className="truncate">
+                          <span className="min-w-0 truncate">
                             {acc.name} ({acc.currency})
                           </span>
                           {acc.is_default ? (

@@ -4,6 +4,31 @@
 
 ## [Unreleased]
 
+## [1.0.0] — PR 16: Web ⇄ Android Full Parity Release, UX/Code Audit & CI Hardening
+### Added
+- **Единый рубеж паритета `v1.0.0` (Web ⇄ REST API ⇄ Android, `versionCodeBase = 10000000`):** нативный Android-клиент (`16` модулей, без GMS/Firebase) достиг полного функционального паритета с Web PWA (`apps/web`). С `v1.0.0` все новые продуктовые фичи развиваются синхронно на обеих платформах.
+- **Усиление CI/CD (`.github/workflows/ci.yml`, `release.yml`):** добавлен `concurrency` (`cancel-in-progress: true`) в `CI`, а в `Release APK` — автоматическая проверка `aapt2 dump badging` (смещения `versionCode`: `10000000` / `10000002` / `10000003`) и строгий манифест-гейт `zero-GMS` (блокировка любых упоминаний `com.google.android.gms` и `firebase`).
+- **Гигиена корутин (`:core:network`):** добавлен общий helper `suspendRunCatching`, повторно пробрасывающий `CancellationException` для корректной структурной отмены; применён в `AccountSecurityRepository`, `DeltaSyncEngine`, `StoriesViewModel` и `AdminViewModel`.
+
+### Changed
+- **Полировка Настроек и навигации Android (`:app`):**
+  - В строке версии отображается реальный установленный `packageInfo.longVersionCode` (напр., `10000003` на `x86_64` ABI-split) вместо базового `BuildConfig.VERSION_CODE`.
+  - Безопасный порядок действий внизу Настроек: `Выйти из аккаунта` → `Удалить аккаунт навсегда` → строка версии; добавлен тонкий разделитель под закреплённой шапкой.
+  - Расширен выбор базовой валюты в Настройках с 3 до 6 (`RUB`, `USD`, `EUR`, `KZT`, `TRY`, `GBP`) в паритете с Онбордингом; вся строка `Приватность и FLAG_SECURE` кликабельна целиком; QR-контейнер зафиксирован в квадрате `aspectRatio(1f)`.
+  - `rememberSaveable` для `selectedTab`, `showSettings`, `showPushCapture` и `showAdmin` — смена языка больше не выкидывает из Настроек на Обзор.
+  - Кнопка `Back` из `Admin Console` и `Push Capture` теперь возвращает в `Настройки`, а не на Обзор.
+  - `StrataToastHost` перенесён вниз (`Alignment.BottomCenter`, `padding(bottom = 116.dp)`) над плавающим доком, чтобы не перекрывать ни верхние вкладки `Капитал` / `Планы` / `Админ-панель`, ни верхнюю кромку дока.
+  - `MainViewModel.syncNow()` тихо обновляет профиль и флаги (`refreshGateQuietly()`) после успешной синхронизации.
+  - Удалены устаревшие неиспользуемые строки `preview_*` из `strings.xml` (EN/RU).
+- **Чистка устаревших API (`:feature:operations`):** иконки `TrendingDown` / `TrendingUp` / `Undo` переведены на `Icons.AutoMirrored.Rounded.*`; `rememberSwipeToDismissBoxState(confirmValueChange = ...)` мигрирован на современный callback `SwipeToDismissBox(..., onDismiss = ...)`.
+
+### Fixed
+- **Локализация и доступность Android:** локализованы типы счетов (`Дебетовая`, `Кредитная`, `Наличные`, `Накопительный`, `Вклад`) и статусы операций (`Подтверждено`, `Черновик`) на Обзоре; добавлены `contentDescription` на кнопки удаления инвайтов, сторис и слайдов в `AdminScreen`.
+- **`StoriesViewModel`:** `isLoading` теперь корректно включён в `combine(...)` вместо чтения `.value` без реактивного триггера.
+- **Web `QuickAddDialog` & `SelectTrigger` (поймано Playwright-аудитом):** исправлено обрезание бейджа `Основная` до `Осн` внутри селектора счёта (`min-w-0 max-w-full overflow-hidden` в `quick-add-dialog.tsx` и flex-обёртка `[&>span]` в `select.tsx`) — теперь сокращается только название счёта, а не бейдж.
+- **Web E2E (`core-user-journey.spec.ts`):** локатор `hero-balance` уточнён до `main [data-tour="hero-balance"]` против strict-mode совпадений скрытых SSR-чанков Next.js 16 при перезагрузке.
+- **Сквозное QA `v1.0.0`:** зелёные `9/9` Web Playwright E2E тестов (`public-and-auth-gates`, `core-user-journey`, `pr85-qa-audit`, `pr9-stories-wrapped`), подписанные ABI-split R8 APK (`10000002` / `10000003` / `10000000`, `7.2–7.3 MB`, `SIGNATURE_OK`, `ZERO_GMS_OK`), точный паритет `Web → Supabase → Android` (`145 500,00 ₽` / `85 500,00 ₽`), `Android → Supabase` (`300 ₽`, `source = "android"`), `FLAG_SECURE` (`25K` чёрный PNG), `0` крэшей в `logcat`, `TOTAL_LEFTOVERS 0`.
+
 ## [0.15.0] — PR 15: Android Full Settings/Security, Export, Stories, Yearly Wrapped & Mobile /admin
 ### Added
 - **Полноценный экран настроек и безопасности (`:app`, `SettingsScreen` + `AccountSecurityViewModel`):** редактирование профиля (`display_name`, `base_currency`), выбор режима кредиток в `Safe-to-Spend` (`exclude` / `deduct_min_payment` / `deduct_full_debt`), `2FA TOTP` (генерация QR-кода через `ZXing 3.5.3` на `SURFACE_QR`, копируемый Base32-секрет, автопроверяемый 6-значный `OtpCodeInput`, отключение 2FA), безопасная смена email/пароля, список активных сессий с бейджем `Current` и отзывом текущей/других, выгрузка **JSON v1.0** и **CSV (UTF-8 BOM)** через `FileProvider` + `ACTION_SEND`, проверка обновлений и опасная зона удаления аккаунта.

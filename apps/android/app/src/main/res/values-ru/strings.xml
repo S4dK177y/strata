@@ -36,12 +36,13 @@
     <string name="quick_add_invalid_name">Введите название счёта</string>
     <string name="quick_add_saved_offline">Сохранено локально и добавлено в очередь</string>
 
-    <string name="preview_operations_title">Операции</string>
-    <string name="preview_operations_desc">Полноценная офлайн-лента операций, поиск, фильтры и калькулятор появятся на Этапе 2.</string>
-    <string name="preview_capital_title">Капитал</string>
-    <string name="preview_capital_desc">Счета, карты и правила копилок с Промо-радаром появятся на Этапе 3.</string>
-    <string name="preview_plans_title">Планы</string>
-    <string name="preview_plans_desc">Цели, NPER, регулярные платежи и FIFO-реестр долгов появятся на Этапе 3.</string>
+    <string name="acc_type_debit">Дебетовая</string>
+    <string name="acc_type_credit">Кредитная</string>
+    <string name="acc_type_cash">Наличные</string>
+    <string name="acc_type_savings">Накопительный</string>
+    <string name="acc_type_deposit">Вклад</string>
+    <string name="tx_status_confirmed">Подтверждено</string>
+    <string name="tx_status_draft">Черновик</string>
 
     <string name="stat_transactions">Операции</string>
     <string name="stat_categories">Категории</string>

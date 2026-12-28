@@ -14,6 +14,7 @@ import app.strata.core.network.StrataApiException
 import app.strata.core.network.SyncMutationDto
 import app.strata.core.network.SyncPullResponseDto
 import app.strata.core.network.SyncPushRequestDto
+import app.strata.core.network.suspendRunCatching
 import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -83,7 +84,7 @@ constructor(
                 val lastAccrualDate = appMetaDao.getValue(META_LAST_ACCRUAL_DATE)
                 if (lastAccrualDate != todayUtc) {
                     val accrualCreated =
-                        runCatching { apiClient.runSavingsAccrual().created.size }.getOrDefault(0)
+                        suspendRunCatching { apiClient.runSavingsAccrual().created.size }.getOrDefault(0)
                     appMetaDao.put(AppMetaEntity(META_LAST_ACCRUAL_DATE, todayUtc, System.currentTimeMillis()))
                     if (accrualCreated > 0) {
                         pulled += pullDeltaLoop()
@@ -91,14 +92,14 @@ constructor(
                 }
             }
 
-            runCatching {
+            suspendRunCatching {
                 val flags = apiClient.getFeatureFlags().flags
                 cachedFeatureFlagDao.upsertAll(flags.map { it.toEntity() })
             }
 
             val nowMs = System.currentTimeMillis()
             appMetaDao.put(AppMetaEntity(META_LAST_SYNC_MS, nowMs.toString(), nowMs))
-            runCatching { widgetRefreshTrigger.refreshAll() }
+            suspendRunCatching { widgetRefreshTrigger.refreshAll() }
             val ok = SyncRunState.Succeeded(pushedCount = pushed, pulledCount = pulled, atMs = nowMs)
             _syncState.value = ok
             Result.success(ok)

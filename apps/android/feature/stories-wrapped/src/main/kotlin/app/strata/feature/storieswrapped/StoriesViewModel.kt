@@ -17,6 +17,7 @@ import app.strata.core.network.StrataApiClient
 import app.strata.core.network.WrappedSettingsDto
 import app.strata.core.network.getStoriesFeed
 import app.strata.core.network.markStoryViewed
+import app.strata.core.network.suspendRunCatching
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -83,9 +84,11 @@ constructor(
             combine(
                 financeRepository.cachedProfile,
                 financeRepository.cachedFeatureFlags,
-                ledgerBundle
-            ) { profile, flags, ledger -> Triple(profile, flags, ledger) }
-        ) { stories, enabled, year, (profile, flags, ledger) ->
+                ledgerBundle,
+                isLoading
+            ) { profile, flags, ledger, loading -> Pair(Triple(profile, flags, ledger), loading) }
+        ) { stories, enabled, year, (bundle, loading) ->
+            val (profile, flags, ledger) = bundle
             val isAdmin = profile?.role == "admin"
             val currentYear = LocalDate.now().year
             val eligibility = WrappedFeatureLogic.resolveWrappedEligibility(flags, isAdmin, currentYear)
@@ -129,7 +132,7 @@ constructor(
                 wrappedReport = report,
                 wrappedSettings = dtoSettings,
                 baseCurrency = profile?.baseCurrency ?: "RUB",
-                isLoading = isLoading.value
+                isLoading = loading
             )
         }.stateIn(
             scope = viewModelScope,
@@ -140,7 +143,7 @@ constructor(
     fun refreshStories() {
         viewModelScope.launch {
             isLoading.value = true
-            runCatching { apiClient.getStoriesFeed() }
+            suspendRunCatching { apiClient.getStoriesFeed() }
                 .onSuccess { feed ->
                     storiesEnabled.value = feed.enabled
                     remoteStories.value = feed.stories
@@ -154,7 +157,7 @@ constructor(
             list.map { if (it.id == storyId) it.copy(isViewed = true) else it }
         }
         viewModelScope.launch {
-            runCatching { apiClient.markStoryViewed(storyId) }
+            suspendRunCatching { apiClient.markStoryViewed(storyId) }
         }
     }
 

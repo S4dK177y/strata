@@ -82,7 +82,7 @@ test.describe("Core user journey (Dashboard Analytics, Spotlight Tour, Quick Add
 
     // Reloading "/" must NOT relaunch the tour
     await page.reload();
-    await expect(page.locator('[data-tour="hero-balance"]')).toBeVisible();
+    await expect(page.locator('main [data-tour="hero-balance"]')).toBeVisible();
     await page.waitForTimeout(700);
     await expect(page.getByRole("dialog")).toHaveCount(0);
 

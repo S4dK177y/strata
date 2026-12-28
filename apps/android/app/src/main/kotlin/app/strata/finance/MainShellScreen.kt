@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -162,12 +163,12 @@ fun MainShellScreen(
     val capitalState by capitalViewModel.uiState.collectAsStateWithLifecycle()
     val plansState by plansViewModel.uiState.collectAsStateWithLifecycle()
     val storiesState by storiesViewModel.uiState.collectAsStateWithLifecycle()
-    var selectedTab by remember { mutableStateOf(StrataNavTab.OVERVIEW) }
+    var selectedTab by rememberSaveable { mutableStateOf(StrataNavTab.OVERVIEW) }
     var quickAddTarget by remember { mutableStateOf<QuickAddTarget?>(null) }
     var showCreateAccountDialog by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showPushCapture by remember { mutableStateOf(false) }
-    var showAdmin by remember { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showPushCapture by rememberSaveable { mutableStateOf(false) }
+    var showAdmin by rememberSaveable { mutableStateOf(false) }
     var activeStory by remember { mutableStateOf<StoryFeedItemDto?>(null) }
     var showWrapped by remember { mutableStateOf(false) }
     val toastState = rememberStrataToastState()
@@ -264,27 +265,32 @@ fun MainShellScreen(
     }
 
     if (showPushCapture) {
-        BackHandler { showPushCapture = false }
+        val backToSettings = {
+            showPushCapture = false
+            showSettings = true
+        }
+        BackHandler(onBack = backToSettings)
         AuroraBackground {
             Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-                PushCaptureScreen(onBack = { showPushCapture = false })
+                PushCaptureScreen(onBack = backToSettings)
             }
         }
         return
     }
 
     if (showAdmin && snapshot.role == "admin") {
-        BackHandler { showAdmin = false }
+        val backToSettings = {
+            showAdmin = false
+            showSettings = true
+        }
+        BackHandler(onBack = backToSettings)
         AuroraBackground {
             Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
                 AdminScreen(
                     isAdmin = true,
                     aal = snapshot.aal,
-                    onBack = { showAdmin = false },
-                    onOpenSecurity = {
-                        showAdmin = false
-                        showSettings = true
-                    }
+                    onBack = backToSettings,
+                    onOpenSecurity = backToSettings
                 )
             }
         }
@@ -629,7 +635,9 @@ fun MainShellScreen(
 
             StrataToastHost(
                 state = toastState,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp)
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 116.dp, start = 16.dp, end = 16.dp)
             )
         }
     }
@@ -906,7 +914,7 @@ private fun AccountPreviewRow(account: FinanceAccount, balanceMinor: Long, curre
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = account.type.wireName,
+                    text = localizedAccountType(account.type.wireName),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textMuted
                 )
@@ -1120,7 +1128,9 @@ private fun RecentTransactionRow(tx: FinanceTransaction, currency: String, local
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = tx.comment.ifBlank { tx.type.wireName },
+                    text = tx.comment.ifBlank {
+                        stringResource(app.strata.feature.operations.transactionTypeMeta(tx.type).labelRes)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = StrataTheme.colors.textPrimary,
@@ -1128,7 +1138,7 @@ private fun RecentTransactionRow(tx: FinanceTransaction, currency: String, local
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${tx.occurredAt.take(10)} · ${tx.status.wireName}",
+                    text = "${tx.occurredAt.take(10)} · ${localizedTxStatus(tx.status.wireName)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = StrataTheme.colors.textMuted
                 )
@@ -1140,4 +1150,21 @@ private fun RecentTransactionRow(tx: FinanceTransaction, currency: String, local
             )
         }
     }
+}
+
+@Composable
+private fun localizedAccountType(wireName: String): String = when (wireName) {
+    "debit" -> stringResource(R.string.acc_type_debit)
+    "credit" -> stringResource(R.string.acc_type_credit)
+    "cash" -> stringResource(R.string.acc_type_cash)
+    "savings" -> stringResource(R.string.acc_type_savings)
+    "deposit" -> stringResource(R.string.acc_type_deposit)
+    else -> wireName
+}
+
+@Composable
+private fun localizedTxStatus(wireName: String): String = when (wireName) {
+    "confirmed" -> stringResource(R.string.tx_status_confirmed)
+    "draft" -> stringResource(R.string.tx_status_draft)
+    else -> wireName
 }

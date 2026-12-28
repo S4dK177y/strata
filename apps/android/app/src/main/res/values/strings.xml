@@ -36,12 +36,13 @@
     <string name="quick_add_invalid_name">Enter an account name</string>
     <string name="quick_add_saved_offline">Saved locally and queued for sync</string>
 
-    <string name="preview_operations_title">Operations</string>
-    <string name="preview_operations_desc">Offline-first transaction ledger, search, filters, and Quick Add arrive in Stage 2.</string>
-    <string name="preview_capital_title">Capital</string>
-    <string name="preview_capital_desc">Accounts, cards, and Savings Rules with Promo Radar arrive in Stage 3.</string>
-    <string name="preview_plans_title">Plans</string>
-    <string name="preview_plans_desc">Goals, NPER, Recurring Payments, and Debt Ledger FIFO arrive in Stage 3.</string>
+    <string name="acc_type_debit">Debit</string>
+    <string name="acc_type_credit">Credit</string>
+    <string name="acc_type_cash">Cash</string>
+    <string name="acc_type_savings">Savings</string>
+    <string name="acc_type_deposit">Deposit</string>
+    <string name="tx_status_confirmed">Confirmed</string>
+    <string name="tx_status_draft">Draft</string>
 
     <string name="stat_transactions">Transactions</string>
     <string name="stat_categories">Categories</string>

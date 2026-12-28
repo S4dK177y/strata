@@ -36,4 +36,7 @@
     <string name="adm_create">Создать</string>
     <string name="adm_cancel">Отмена</string>
     <string name="adm_close">Закрыть</string>
+    <string name="adm_delete_invite">Удалить инвайт-код</string>
+    <string name="adm_delete_story">Удалить сторис</string>
+    <string name="adm_delete_slide">Удалить слайд</string>
 </resources>

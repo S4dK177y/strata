@@ -25,6 +25,7 @@ import app.strata.core.network.getAdminFeatureFlags
 import app.strata.core.network.getAdminInvites
 import app.strata.core.network.getAdminStories
 import app.strata.core.network.getAdminTelemetry
+import app.strata.core.network.suspendRunCatching
 import app.strata.core.network.updateAdminFeatureFlag
 import app.strata.core.network.updateAdminInvite
 import app.strata.core.network.updateAdminStory
@@ -64,7 +65,7 @@ constructor(
     fun refreshAll() {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            runCatching {
+            suspendRunCatching {
                 val telemetry = apiClient.getAdminTelemetry().telemetry
                 val invites = apiClient.getAdminInvites().invites
                 val flags = apiClient.getAdminFeatureFlags().flags
@@ -209,7 +210,7 @@ constructor(
     fun uploadMedia(uri: Uri, onUploaded: (String) -> Unit) {
         viewModelScope.launch {
             _state.update { it.copy(uploadingMedia = true, error = null) }
-            runCatching {
+            suspendRunCatching {
                 val (bytes, mimeType, fileName) =
                     withContext(Dispatchers.IO) {
                         val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
@@ -239,7 +240,7 @@ constructor(
     private fun runAdminOp(block: suspend () -> Unit) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            runCatching { block() }
+            suspendRunCatching { block() }
                 .onFailure { err ->
                     _state.update { it.copy(loading = false, error = err.message ?: "Operation failed") }
                 }

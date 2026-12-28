@@ -846,17 +846,7 @@ private fun SwipeableTransactionRow(
     onDelete: () -> Unit
 ) {
     val colors = StrataTheme.colors
-    val dismissState =
-        rememberSwipeToDismissBoxState(
-            confirmValueChange = { value ->
-                if (value == SwipeToDismissBoxValue.EndToStart) {
-                    onDelete()
-                    true
-                } else {
-                    false
-                }
-            }
-        )
+    val dismissState = rememberSwipeToDismissBoxState()
     LaunchedEffect(tx.id) {
         if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
             dismissState.snapTo(SwipeToDismissBoxValue.Settled)
@@ -867,6 +857,11 @@ private fun SwipeableTransactionRow(
         state = dismissState,
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = true,
+        onDismiss = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) {
+                onDelete()
+            }
+        },
         backgroundContent = {
             Box(
                 modifier =

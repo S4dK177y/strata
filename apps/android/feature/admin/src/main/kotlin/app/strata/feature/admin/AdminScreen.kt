@@ -328,7 +328,11 @@ private fun InvitesTab(
                         colors = adminSwitchColors()
                     )
                     IconButton(onClick = { onDelete(invite.id) }) {
-                        Icon(Icons.Rounded.DeleteOutline, null, tint = colors.moneyExpense)
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            stringResource(R.string.adm_delete_invite),
+                            tint = colors.moneyExpense
+                        )
                     }
                 }
             }
@@ -456,7 +460,11 @@ private fun StoriesTab(
                             )
                         }
                         IconButton(onClick = { onDeleteStory(story.id) }) {
-                            Icon(Icons.Rounded.DeleteOutline, null, tint = colors.moneyExpense)
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                stringResource(R.string.adm_delete_story),
+                                tint = colors.moneyExpense
+                            )
                         }
                     }
                 }
@@ -620,7 +628,11 @@ private fun StorySlidesDialog(
                             overflow = TextOverflow.Ellipsis
                         )
                         IconButton(onClick = { onDeleteSlide(slide.id) }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.DeleteOutline, null, tint = colors.moneyExpense)
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                stringResource(R.string.adm_delete_slide),
+                                tint = colors.moneyExpense
+                            )
                         }
                     }
                 }
