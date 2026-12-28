@@ -73,7 +73,7 @@
     <string name="settings_pin_match_error">PINs do not match</string>
     <string name="settings_updates_title">Updates (GitHub Releases)</string>
     <string name="settings_push_capture_title">Push &amp; SMS auto-capture</string>
-    <string name="settings_push_capture_desc">Sber, Alfa-Bank, OTP · local parser &amp; inspector</string>
+    <string name="settings_push_capture_desc">8 banks, SMS &amp; custom rules · local parser &amp; inspector</string>
     <string name="settings_sign_out">Sign out</string>
 
     <string name="tile_quick_add_label">Strata +</string>
@@ -121,4 +121,23 @@
     <string name="sec_delete_account">Delete account permanently</string>
     <string name="sec_toast_saved">Saved</string>
     <string name="sec_toast_error">Action failed</string>
+
+    <string name="analytics_mode_month">Month</string>
+    <string name="analytics_mode_year">Year</string>
+    <string name="analytics_prev_period">Previous period</string>
+    <string name="analytics_next_period">Next period</string>
+    <string name="analytics_kpi_income">Income</string>
+    <string name="analytics_kpi_expense">Net expenses</string>
+    <string name="analytics_kpi_saldo">Saldo</string>
+    <string name="analytics_kpi_savings_rate">Savings rate</string>
+    <string name="analytics_trend_title">Monthly trend</string>
+    <string name="analytics_trend_cashflow">Cashflow</string>
+    <string name="analytics_trend_net_worth">Net Worth</string>
+    <string name="analytics_trend_empty">No confirmed operations in %1$d yet.</string>
+    <string name="analytics_net_worth_empty">No Net Worth points in %1$d yet.</string>
+    <string name="analytics_categories_title">Expense breakdown</string>
+    <string name="analytics_categories_empty">No expenses in this period.</string>
+    <string name="analytics_categories_other">Other</string>
+    <string name="analytics_budget_over">Over budget</string>
+    <string name="analytics_tap_to_filter">Tap category to open operations</string>
 </resources>

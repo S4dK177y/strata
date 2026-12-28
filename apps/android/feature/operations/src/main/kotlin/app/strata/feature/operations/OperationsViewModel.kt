@@ -138,6 +138,22 @@ constructor(private val financeRepository: FinanceLocalRepository) : ViewModel()
         filterState.update { it.copy(categoryIdFilter = categoryId) }
     }
 
+    fun focusCategoryForPeriod(categoryId: String, isWholeYear: Boolean, year: Int, month: Int) {
+        filterState.update {
+            OperationsFilterState(
+                periodMode = if (isWholeYear) OperationsPeriodMode.YEAR else OperationsPeriodMode.MONTH,
+                periodYear = year,
+                periodMonth = month.coerceIn(1, 12),
+                searchQuery = "",
+                typeFilter = null,
+                accountIdFilter = null,
+                categoryIdFilter = categoryId,
+                statusFilter = null,
+                filtersExpanded = false
+            )
+        }
+    }
+
     fun setStatusFilter(status: TransactionStatus?) {
         filterState.update { it.copy(statusFilter = status) }
     }

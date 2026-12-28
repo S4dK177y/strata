@@ -73,7 +73,7 @@
     <string name="settings_pin_match_error">PIN-коды не совпадают</string>
     <string name="settings_updates_title">Обновления (GitHub Releases)</string>
     <string name="settings_push_capture_title">Автоперехват пушей и СМС</string>
-    <string name="settings_push_capture_desc">Сбер, Альфа-Банк, ОТП · парсер и инспектор</string>
+    <string name="settings_push_capture_desc">8 банков, СМС и свои правила · парсер и инспектор</string>
     <string name="settings_sign_out">Выйти из аккаунта</string>
 
     <string name="tile_quick_add_label">Strata +</string>
@@ -121,4 +121,23 @@
     <string name="sec_delete_account">Удалить аккаунт навсегда</string>
     <string name="sec_toast_saved">Сохранено</string>
     <string name="sec_toast_error">Ошибка операции</string>
+
+    <string name="analytics_mode_month">Месяц</string>
+    <string name="analytics_mode_year">Год</string>
+    <string name="analytics_prev_period">Предыдущий период</string>
+    <string name="analytics_next_period">Следующий период</string>
+    <string name="analytics_kpi_income">Доходы</string>
+    <string name="analytics_kpi_expense">Чистые расходы</string>
+    <string name="analytics_kpi_saldo">Сальдо</string>
+    <string name="analytics_kpi_savings_rate">Норма сбережений</string>
+    <string name="analytics_trend_title">Динамика по месяцам</string>
+    <string name="analytics_trend_cashflow">Денежный поток</string>
+    <string name="analytics_trend_net_worth">Чистый капитал</string>
+    <string name="analytics_trend_empty">В %1$d г. пока нет подтверждённых операций.</string>
+    <string name="analytics_net_worth_empty">Нет точек чистого капитала за %1$d г.</string>
+    <string name="analytics_categories_title">Разбивка расходов</string>
+    <string name="analytics_categories_empty">В этом периоде нет расходов.</string>
+    <string name="analytics_categories_other">Другое</string>
+    <string name="analytics_budget_over">Превышен лимит</string>
+    <string name="analytics_tap_to_filter">Нажмите на категорию для перехода к операциям</string>
 </resources>

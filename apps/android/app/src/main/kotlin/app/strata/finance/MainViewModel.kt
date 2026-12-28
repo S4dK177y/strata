@@ -15,6 +15,7 @@ import app.strata.core.data.UpdatePreferencesStore
 import app.strata.core.data.UserPreferences
 import app.strata.core.finance.AccountSelection
 import app.strata.core.finance.BalancesEngine
+import app.strata.core.finance.CategoryBreakdownItem
 import app.strata.core.finance.DebtsEngine
 import app.strata.core.finance.FinanceAccount
 import app.strata.core.finance.FinanceCategory
@@ -24,6 +25,8 @@ import app.strata.core.finance.FinanceRecurringPayment
 import app.strata.core.finance.FinanceRecurringPaymentMark
 import app.strata.core.finance.FinanceSavingsRule
 import app.strata.core.finance.FinanceTransaction
+import app.strata.core.finance.MonthlySeriesPoint
+import app.strata.core.finance.PeriodSummary
 import app.strata.core.finance.RecurringEngine
 import app.strata.core.finance.SafeToSpendCreditMode
 import app.strata.core.model.AccentPalette
@@ -36,6 +39,7 @@ import app.strata.core.security.AppLockManager
 import app.strata.core.security.AppLockSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
+import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,8 +47,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+
+enum class OverviewPeriodMode { MONTH, YEAR }
+
+data class OverviewPeriodState(
+    val mode: OverviewPeriodMode = OverviewPeriodMode.MONTH,
+    val year: Int = LocalDate.now().year,
+    val month: Int = LocalDate.now().monthValue
+)
 
 data class OverviewSnapshot(
     val userId: String = "",
@@ -61,6 +74,11 @@ data class OverviewSnapshot(
     val accounts: List<FinanceAccount> = emptyList(),
     val balances: Map<String, Long> = emptyMap(),
     val categories: List<FinanceCategory> = emptyList(),
+    val categoryIcons: Map<String, String?> = emptyMap(),
+    val periodState: OverviewPeriodState = OverviewPeriodState(),
+    val periodSummary: PeriodSummary = PeriodSummary(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0.0, 0),
+    val monthlySeries: List<MonthlySeriesPoint> = emptyList(),
+    val categoryBreakdown: List<CategoryBreakdownItem> = emptyList(),
     val recentTransactions: List<FinanceTransaction> = emptyList(),
     val accountsCount: Int = 0,
     val categoriesCount: Int = 0,
@@ -82,7 +100,8 @@ private data class LedgerPartB(
     val recurringPayments: List<FinanceRecurringPayment>,
     val recurringMarks: List<FinanceRecurringPaymentMark>,
     val savingsRules: List<FinanceSavingsRule>,
-    val goals: List<FinanceGoal>
+    val goals: List<FinanceGoal>,
+    val categoryIcons: Map<String, String?>
 )
 
 @HiltViewModel
@@ -123,6 +142,9 @@ constructor(
             initialValue = 0
         )
 
+    private val _overviewPeriod = MutableStateFlow(OverviewPeriodState())
+    val overviewPeriod: StateFlow<OverviewPeriodState> = _overviewPeriod.asStateFlow()
+
     private val ledgerPartA =
         combine(
             financeRepository.accounts,
@@ -136,17 +158,34 @@ constructor(
             financeRepository.recurringPayments,
             financeRepository.recurringPaymentMarks,
             financeRepository.savingsRules,
-            financeRepository.goals
-        ) { recs, marks, rules, goals -> LedgerPartB(recs, marks, rules, goals) }
+            financeRepository.goals,
+            financeRepository.categoryIcons
+        ) { recs, marks, rules, goals, icons -> LedgerPartB(recs, marks, rules, goals, icons) }
 
     val overviewSnapshot: StateFlow<OverviewSnapshot> =
-        combine(gateState, ledgerPartA, ledgerPartB) { gate, partA, partB ->
-            buildOverviewSnapshot(gate, partA, partB)
+        combine(gateState, ledgerPartA, ledgerPartB, overviewPeriod) { gate, partA, partB, period ->
+            buildOverviewSnapshot(gate, partA, partB, period)
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = OverviewSnapshot()
         )
+
+    fun setOverviewPeriodMode(mode: OverviewPeriodMode) {
+        _overviewPeriod.update { it.copy(mode = mode) }
+    }
+
+    fun shiftOverviewPeriod(delta: Int) {
+        _overviewPeriod.update { current ->
+            when (current.mode) {
+                OverviewPeriodMode.YEAR -> current.copy(year = current.year + delta)
+                OverviewPeriodMode.MONTH -> {
+                    val ym = YearMonth.of(current.year, current.month).plusMonths(delta.toLong())
+                    current.copy(year = ym.year, month = ym.monthValue)
+                }
+            }
+        }
+    }
 
     private val _updateState = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
     val updateState: StateFlow<UpdateCheckState> = _updateState.asStateFlow()
@@ -333,7 +372,12 @@ constructor(
         }
     }
 
-    private fun buildOverviewSnapshot(gate: AuthGateState, partA: LedgerPartA, partB: LedgerPartB): OverviewSnapshot {
+    private fun buildOverviewSnapshot(
+        gate: AuthGateState,
+        partA: LedgerPartA,
+        partB: LedgerPartB,
+        period: OverviewPeriodState
+    ): OverviewSnapshot {
         val profile = (gate as? AuthGateState.Authenticated)?.profile
         val wrapped =
             profile?.wrappedSettingsJson?.let {
@@ -369,6 +413,14 @@ constructor(
                 creditMode = creditMode
             )
         val creditDebt = BalancesEngine.computeCreditCardDebt(sortedAccounts, balances)
+        val monthOrNull = if (period.mode == OverviewPeriodMode.YEAR) null else period.month
+        val periodSummary = BalancesEngine.computePeriodSummary(partA.transactions, period.year, monthOrNull)
+        val monthlySeries =
+            BalancesEngine.computeMonthlySeries(sortedAccounts, partA.transactions, partA.debts, period.year)
+        val categoryBreakdown =
+            BalancesEngine.computeCategoryBreakdown(partA.categories, partA.transactions, period.year, monthOrNull)
+                .filter { it.netSpentMinor > 0L || it.periodLimitMinor != null }
+                .sortedByDescending { it.netSpentMinor }
 
         return OverviewSnapshot(
             userId = profile?.id.orEmpty(),
@@ -385,6 +437,11 @@ constructor(
             accounts = sortedAccounts,
             balances = balances,
             categories = partA.categories,
+            categoryIcons = partB.categoryIcons,
+            periodState = period,
+            periodSummary = periodSummary,
+            monthlySeries = monthlySeries,
+            categoryBreakdown = categoryBreakdown,
             recentTransactions = partA.transactions.sortedByDescending { it.occurredAt }.take(5),
             accountsCount = sortedAccounts.size,
             categoriesCount = partA.categories.size,

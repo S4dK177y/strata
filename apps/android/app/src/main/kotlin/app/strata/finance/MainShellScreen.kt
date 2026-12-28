@@ -153,6 +153,8 @@ fun MainShellScreen(
     onInstallApk: (File) -> Unit,
     onShareFile: (File, String) -> Unit = { _, _ -> },
     onSignOut: () -> Unit,
+    onOverviewPeriodModeChange: (OverviewPeriodMode) -> Unit = {},
+    onShiftOverviewPeriod: (Int) -> Unit = {},
     openDraftsToken: Int = 0,
     operationsViewModel: OperationsViewModel = hiltViewModel(),
     capitalViewModel: CapitalViewModel = hiltViewModel(),
@@ -418,7 +420,18 @@ fun MainShellScreen(
                                 },
                                 onCreateAccountClick = { showCreateAccountDialog = true },
                                 onSeeAllTransactions = { selectedTab = StrataNavTab.OPERATIONS },
-                                onEditTransaction = { tx -> quickAddTarget = QuickAddTarget.Edit(tx) }
+                                onEditTransaction = { tx -> quickAddTarget = QuickAddTarget.Edit(tx) },
+                                onPeriodModeChange = onOverviewPeriodModeChange,
+                                onShiftPeriod = onShiftOverviewPeriod,
+                                onCategoryClick = { catId ->
+                                    operationsViewModel.focusCategoryForPeriod(
+                                        categoryId = catId,
+                                        isWholeYear = snapshot.periodState.mode == OverviewPeriodMode.YEAR,
+                                        year = snapshot.periodState.year,
+                                        month = snapshot.periodState.month
+                                    )
+                                    selectedTab = StrataNavTab.OPERATIONS
+                                }
                             )
                         }
 
@@ -1015,7 +1028,10 @@ private fun OverviewTabContent(
     onOpenStory: (StoryFeedItemDto) -> Unit,
     onCreateAccountClick: () -> Unit,
     onSeeAllTransactions: () -> Unit,
-    onEditTransaction: (FinanceTransaction) -> Unit
+    onEditTransaction: (FinanceTransaction) -> Unit,
+    onPeriodModeChange: (OverviewPeriodMode) -> Unit,
+    onShiftPeriod: (Int) -> Unit,
+    onCategoryClick: (String) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1037,6 +1053,27 @@ private fun OverviewTabContent(
                 accent = accent,
                 locale = locale,
                 pendingCount = pendingMutationsCount
+            )
+        }
+        item(key = "overview_kpis") {
+            OverviewPeriodKpiCard(
+                snapshot = snapshot,
+                locale = locale,
+                onPeriodModeChange = onPeriodModeChange,
+                onShiftPeriod = onShiftPeriod
+            )
+        }
+        item(key = "overview_trend") {
+            OverviewTrendChartCard(
+                snapshot = snapshot,
+                locale = locale
+            )
+        }
+        item(key = "overview_categories") {
+            OverviewCategoryBreakdownCard(
+                snapshot = snapshot,
+                locale = locale,
+                onCategoryClick = onCategoryClick
             )
         }
         item {

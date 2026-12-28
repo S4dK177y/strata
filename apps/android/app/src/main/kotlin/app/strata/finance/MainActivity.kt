@@ -195,6 +195,8 @@ class MainActivity : AppCompatActivity() {
                                     onInstallApk = ::installVerifiedApk,
                                     onShareFile = ::shareExportedFile,
                                     onSignOut = viewModel::signOut,
+                                    onOverviewPeriodModeChange = viewModel::setOverviewPeriodMode,
+                                    onShiftOverviewPeriod = viewModel::shiftOverviewPeriod,
                                     openDraftsToken = openDraftsToken
                                 )
                             }
