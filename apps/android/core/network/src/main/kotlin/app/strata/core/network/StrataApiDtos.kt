@@ -77,6 +77,7 @@ data class ProfilePatchRequestDto(
     @SerialName("privacy_blur_default") val privacyBlurDefault: Boolean? = null,
     @SerialName("onboarding_completed") val onboardingCompleted: Boolean? = null,
     @SerialName("tour_completed_at") val tourCompletedAt: String? = null,
+    @SerialName("dashboard_layout") val dashboardLayout: List<String>? = null,
     @SerialName("wrapped_settings") val wrappedSettings: WrappedSettingsDto? = null
 )
 

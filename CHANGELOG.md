@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.8.0] — Android Native Dashboard Layout
+### Added
+- **Нативная модель порядка секций Обзора (`DashboardLayout.kt` + `DashboardLayoutTest`):** enum `DashboardSectionId` и `DashboardLayoutOrder` (`DEFAULT`, `normalize`, `moveBy`, `toWireNames`, `decodeJson`) с полным 1:1 паритетом с контрактом `packages/api-contract` (`analytics_kpis`, `cashflow_trend`, `category_breakdown`, `accounts`, `recent_operations`).
+- **Синхронизация `dashboard_layout` (`StrataApiDtos.kt`, `AuthRepository.kt` + `DashboardLayoutPatchTest`):** поле `dashboard_layout` в `ProfilePatchRequestDto` (с сохранением `explicitNulls = false` / `encodeDefaults = false`), оптимистичное сохранение в Room `cached_profile` и отправка `PATCH /api/v1/me` с отложенным доотправлением при офлайне.
+- **UI редактора порядка на Обзоре Android (`OverviewLayoutEditor.kt` + EN/RU строки):** кнопка «Порядок» / «Готово» под карточкой Hero, баннер с подсказкой и кнопкой «Сбросить», пунктирная рамка в режиме редактирования, заголовки секций и кнопки вверх/вниз с плавной анимацией `LazyColumn.animateItem()`.
+
+### Changed
+- **Сквозное QA `v1.8.0`:** монорепозиторный гейт (`29s`, `Version sync OK: v1.8.0`, `typecheck`, `lint`, `test`, `build`, `0 vulnerabilities`), Android `ktlintCheck` + `detekt` + `testDebugUnitTest` + `lintDebug` + `assembleDebug` + подписанные ABI-split R8 APK (`10800002`/`10800003`/`10800000`, `SIGNATURE_OK`, `ZERO_GMS_OK`), живое QA на `pixel-dev-api36` против live HTTPS Vercel (Web → Android порядок, перемещение вверх → `PATCH /api/v1/me` в Supabase, `Reset` → `DEFAULT`, Dark+Emerald / Light+Ocean, `360dp`/`412dp`, EN/RU `Порядок`/`Готово`/`Сбросить`/`Показатели периода`, `FLAG_SECURE`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+
 ## [1.7.0] — Receipt Multi-Category Splits & Bulk Edit (`Web ⇄ Android`)
 ### Added
 - **Аддитивная таблица `transaction_splits` (`20261229000001_transaction_splits.sql`):** строго аддитивная миграция Supabase с `amount_minor > 0`, мягким удалением `deleted_at`, индексами `(user_id, updated_at)`, `(transaction_id) WHERE deleted_at IS NULL`, `(category_id)`, владельческим RLS и `RESTRICTIVE` политикой `transaction_splits_require_session_and_mfa`.

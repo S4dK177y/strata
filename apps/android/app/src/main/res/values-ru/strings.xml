@@ -176,4 +176,18 @@
     <string name="overview_draft_badge">Черновик</string>
     <string name="overview_primary_card">Основная</string>
     <string name="overview_split_badge">Сплит (%1$d)</string>
+    <string name="overview_layout_order">Порядок</string>
+    <string name="overview_layout_done">Готово</string>
+    <string name="overview_layout_reset">Сбросить</string>
+    <string name="overview_layout_hint">Меняйте порядок блоков стрелками — настройки сохраняются в профиле.</string>
+    <string name="overview_layout_reset_toast">Порядок карточек сброшен.</string>
+    <string name="overview_layout_offline_toast">Сохранено локально — синхронизируется при сети</string>
+    <string name="overview_layout_move_up">Поднять «%1$s»</string>
+    <string name="overview_layout_move_down">Опустить «%1$s»</string>
+    <string name="overview_layout_section_analytics_kpis">Показатели периода</string>
+    <string name="overview_layout_section_cashflow_trend">Динамика по месяцам</string>
+    <string name="overview_layout_section_category_breakdown">Структура расходов</string>
+    <string name="overview_layout_section_accounts">Ваши счета</string>
+    <string name="overview_layout_section_recent_operations">Последние операции</string>
+    <string name="overview_recent_empty">Операций пока нет. Нажмите +, чтобы добавить первую.</string>
 </resources>

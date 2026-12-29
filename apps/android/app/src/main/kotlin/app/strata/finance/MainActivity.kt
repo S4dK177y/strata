@@ -206,6 +206,7 @@ class MainActivity : AppCompatActivity() {
                                     onSignOut = viewModel::signOut,
                                     onOverviewPeriodModeChange = viewModel::setOverviewPeriodMode,
                                     onShiftOverviewPeriod = viewModel::shiftOverviewPeriod,
+                                    onUpdateDashboardLayout = viewModel::updateDashboardLayout,
                                     openDraftsToken = openDraftsToken
                                 )
                             }

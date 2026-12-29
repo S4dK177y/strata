@@ -57,12 +57,10 @@ import app.strata.core.data.SyncRunState
 import app.strata.core.data.UserPreferences
 import app.strata.core.designsystem.AmountText
 import app.strata.core.designsystem.AuroraBackground
-import app.strata.core.designsystem.FrostedGlassCard
 import app.strata.core.designsystem.LiquidPillBottomBar
 import app.strata.core.designsystem.MoneyFormatter
 import app.strata.core.designsystem.StrataNavTab
 import app.strata.core.designsystem.StrataPrimaryButton
-import app.strata.core.designsystem.StrataSecondaryButton
 import app.strata.core.designsystem.StrataTextField
 import app.strata.core.designsystem.StrataTheme
 import app.strata.core.designsystem.StrataToastHost
@@ -74,6 +72,8 @@ import app.strata.core.finance.FinanceTransaction
 import app.strata.core.model.AccentPalette
 import app.strata.core.model.AppLocale
 import app.strata.core.model.AppReleaseInfo
+import app.strata.core.model.DashboardLayoutOrder
+import app.strata.core.model.DashboardSectionId
 import app.strata.core.model.QuickAddPreset
 import app.strata.core.model.ThemeMode
 import app.strata.core.model.UpdateCheckState
@@ -154,6 +154,7 @@ fun MainShellScreen(
     onSignOut: () -> Unit,
     onOverviewPeriodModeChange: (OverviewPeriodMode) -> Unit = {},
     onShiftOverviewPeriod: (Int) -> Unit = {},
+    onUpdateDashboardLayout: (List<DashboardSectionId>, ((Result<Unit>) -> Unit)?) -> Unit = { _, _ -> },
     openDraftsToken: Int = 0,
     operationsViewModel: OperationsViewModel = hiltViewModel(),
     capitalViewModel: CapitalViewModel = hiltViewModel(),
@@ -196,6 +197,8 @@ fun MainShellScreen(
     val deletedMsg = stringResource(OpsR.string.ops_deleted_toast)
     val undoLabel = stringResource(OpsR.string.ops_undo)
     val restoredMsg = stringResource(OpsR.string.ops_restored_toast)
+    val layoutResetMsg = stringResource(R.string.overview_layout_reset_toast)
+    val layoutOfflineMsg = stringResource(R.string.overview_layout_offline_toast)
 
     val capSavedMsg = stringResource(CapR.string.cap_toast_saved)
     val capDeletedMsg = stringResource(CapR.string.cap_toast_deleted)
@@ -431,6 +434,16 @@ fun MainShellScreen(
                                 onShiftPeriod = onShiftOverviewPeriod,
                                 onOpenSettings = { showSettings = true },
                                 onOpenCapital = { selectedTab = StrataNavTab.CAPITAL },
+                                onUpdateDashboardLayout = { order, isReset ->
+                                    if (isReset) {
+                                        toastState.show(layoutResetMsg, StrataToastKind.SUCCESS)
+                                    }
+                                    onUpdateDashboardLayout(order) { res ->
+                                        if (res.isFailure) {
+                                            toastState.show(layoutOfflineMsg, StrataToastKind.INFO)
+                                        }
+                                    }
+                                },
                                 onCategoryClick = { catId ->
                                     operationsViewModel.focusCategoryForPeriod(
                                         categoryId = catId,
@@ -1053,16 +1066,19 @@ private fun OverviewTabContent(
     onShiftPeriod: (Int) -> Unit,
     onOpenSettings: () -> Unit = {},
     onOpenCapital: () -> Unit = {},
+    onUpdateDashboardLayout: (List<DashboardSectionId>, Boolean) -> Unit = { _, _ -> },
     onCategoryClick: (String) -> Unit
 ) {
     val categoryNames = remember(snapshot.categories) { snapshot.categories.associate { it.id to it.name } }
     val accountNames = remember(snapshot.accounts) { snapshot.accounts.associate { it.id to it.name } }
+    var editingLayout by rememberSaveable { mutableStateOf(false) }
+    val layoutOrder = snapshot.dashboardLayout
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
+        item(key = "overview_stories") {
             StoriesStripRow(
                 stories = storiesState.stories,
                 wrappedEligibility = storiesState.wrappedEligibility,
@@ -1071,7 +1087,7 @@ private fun OverviewTabContent(
                 onOpenStory = onOpenStory
             )
         }
-        item {
+        item(key = "overview_hero") {
             HeroSummaryCard(
                 snapshot = snapshot,
                 accent = accent,
@@ -1081,122 +1097,82 @@ private fun OverviewTabContent(
                 onOpenCapital = onOpenCapital
             )
         }
-        item(key = "overview_kpis") {
-            OverviewPeriodKpiCard(
-                snapshot = snapshot,
-                locale = locale,
-                onPeriodModeChange = onPeriodModeChange,
-                onShiftPeriod = onShiftPeriod
+        item(key = "overview_layout_toolbar") {
+            OverviewLayoutToolbarRow(
+                editingLayout = editingLayout,
+                onToggleEditing = { editingLayout = !editingLayout },
+                onReset = { onUpdateDashboardLayout(DashboardLayoutOrder.DEFAULT, true) }
             )
         }
-        item(key = "overview_trend") {
-            OverviewTrendChartCard(
-                snapshot = snapshot,
-                locale = locale
-            )
-        }
-        item(key = "overview_categories") {
-            OverviewCategoryBreakdownCard(
-                snapshot = snapshot,
-                locale = locale,
-                onCategoryClick = onCategoryClick
-            )
-        }
-        item {
-            Text(
-                text = stringResource(R.string.overview_accounts_title, snapshot.accountsCount),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = StrataTheme.colors.textPrimary,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
-        if (snapshot.accounts.isEmpty()) {
-            item {
-                FrostedGlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = stringResource(R.string.overview_accounts_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = StrataTheme.colors.textSecondary
-                        )
-                        StrataSecondaryButton(
-                            text = stringResource(OpsR.string.qa_create_account),
-                            onClick = onCreateAccountClick
-                        )
+        items(layoutOrder, key = { "section_${it.wireName}" }) { sectionId ->
+            val idx = layoutOrder.indexOf(sectionId)
+            val shouldRender =
+                editingLayout ||
+                    sectionId != DashboardSectionId.RECENT_OPERATIONS ||
+                    snapshot.recentTransactions.isNotEmpty()
+            if (shouldRender) {
+                val sectionContent: @Composable () -> Unit = {
+                    when (sectionId) {
+                        DashboardSectionId.ANALYTICS_KPIS ->
+                            OverviewPeriodKpiCard(
+                                snapshot = snapshot,
+                                locale = locale,
+                                onPeriodModeChange = onPeriodModeChange,
+                                onShiftPeriod = onShiftPeriod
+                            )
+                        DashboardSectionId.CASHFLOW_TREND ->
+                            OverviewTrendChartCard(
+                                snapshot = snapshot,
+                                locale = locale
+                            )
+                        DashboardSectionId.CATEGORY_BREAKDOWN ->
+                            OverviewCategoryBreakdownCard(
+                                snapshot = snapshot,
+                                locale = locale,
+                                onCategoryClick = onCategoryClick
+                            )
+                        DashboardSectionId.ACCOUNTS ->
+                            OverviewAccountsSection(
+                                snapshot = snapshot,
+                                accountCurrencies = accountCurrencies,
+                                locale = locale,
+                                onCreateAccountClick = onCreateAccountClick,
+                                onOpenCapital = onOpenCapital
+                            )
+                        DashboardSectionId.RECENT_OPERATIONS ->
+                            OverviewRecentSection(
+                                snapshot = snapshot,
+                                categoryNames = categoryNames,
+                                accountNames = accountNames,
+                                accountCurrencies = accountCurrencies,
+                                locale = locale,
+                                showEmptyState = editingLayout,
+                                onSeeAllTransactions = onSeeAllTransactions,
+                                onEditTransaction = onEditTransaction
+                            )
                     }
                 }
-            }
-        } else {
-            items(snapshot.accounts, key = { it.id }) { acc ->
-                AccountPreviewRow(
-                    account = acc,
-                    balanceMinor = snapshot.balances[acc.id] ?: acc.initialBalanceMinor,
-                    currency = accountCurrencies[acc.id] ?: snapshot.baseCurrency,
-                    baseCurrency = snapshot.baseCurrency,
-                    exchangeRates = snapshot.exchangeRates,
-                    radar = snapshot.savingsRadarByAccount[acc.id],
-                    locale = locale,
-                    onClick = onOpenCapital
-                )
-            }
-        }
-        if (snapshot.recentTransactions.isNotEmpty()) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.overview_recent_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = StrataTheme.colors.textPrimary
+                if (editingLayout) {
+                    OverviewEditableSectionContainer(
+                        sectionTitle = dashboardSectionTitle(sectionId),
+                        isFirst = idx <= 0,
+                        isLast = idx == layoutOrder.lastIndex,
+                        onMoveUp = {
+                            val next = DashboardLayoutOrder.moveBy(layoutOrder, idx, -1)
+                            if (next != layoutOrder) onUpdateDashboardLayout(next, false)
+                        },
+                        onMoveDown = {
+                            val next = DashboardLayoutOrder.moveBy(layoutOrder, idx, 1)
+                            if (next != layoutOrder) onUpdateDashboardLayout(next, false)
+                        },
+                        modifier = Modifier.animateItem(),
+                        content = sectionContent
                     )
-                    TextButton(onClick = onSeeAllTransactions) {
-                        Text(
-                            text = stringResource(R.string.overview_see_all),
-                            color = StrataTheme.colors.accentBrand
-                        )
+                } else {
+                    Box(modifier = Modifier.fillMaxWidth().animateItem()) {
+                        sectionContent()
                     }
                 }
-            }
-            items(snapshot.recentTransactions, key = { "recent_${it.id}" }) { tx ->
-                val activeSplits = tx.splits.filter { it.deletedAt == null }
-                val isSplit = activeSplits.size >= 2
-                val splitNames =
-                    if (isSplit) {
-                        activeSplits.mapNotNull { sp -> sp.categoryId?.let { categoryNames[it] } }
-                            .distinct()
-                            .take(2)
-                    } else {
-                        emptyList()
-                    }
-                val resolvedCategoryName =
-                    if (isSplit) {
-                        splitNames.joinToString(", ").ifBlank { null }
-                    } else {
-                        tx.categoryId?.let { categoryNames[it] }
-                    }
-                val resolvedIconKey =
-                    if (isSplit) {
-                        activeSplits.firstOrNull()?.categoryId?.let { snapshot.categoryIcons[it] }
-                    } else {
-                        tx.categoryId?.let { snapshot.categoryIcons[it] }
-                    }
-                RecentTransactionRow(
-                    tx = tx,
-                    currency = tx.accountFromId?.let { accountCurrencies[it] } ?: snapshot.baseCurrency,
-                    baseCurrency = snapshot.baseCurrency,
-                    exchangeRates = snapshot.exchangeRates,
-                    categoryName = resolvedCategoryName,
-                    categoryIconKey = resolvedIconKey,
-                    accountFromName = tx.accountFromId?.let { accountNames[it] },
-                    accountToName = tx.accountToId?.let { accountNames[it] },
-                    locale = locale,
-                    onClick = { onEditTransaction(tx) }
-                )
             }
         }
     }

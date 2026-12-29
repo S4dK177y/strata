@@ -5,6 +5,8 @@ import app.strata.core.database.CachedProfileDao
 import app.strata.core.database.CachedProfileEntity
 import app.strata.core.model.AccentPalette
 import app.strata.core.model.AppLocale
+import app.strata.core.model.DashboardLayoutOrder
+import app.strata.core.model.DashboardSectionId
 import app.strata.core.model.ThemeMode
 import app.strata.core.network.AuthSessionCoordinator
 import app.strata.core.network.OnboardingCompleteRequestDto
@@ -57,6 +59,9 @@ constructor(
 ) {
     private val profileJson = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    private var pendingDashboardLayout: List<String>? = null
     private val _gateState = MutableStateFlow<AuthGateState>(AuthGateState.Loading)
     val gateState: StateFlow<AuthGateState> = _gateState.asStateFlow()
 
@@ -64,6 +69,7 @@ constructor(
         scope.launch {
             sessionCoordinator.events.collect { event ->
                 if (event is SessionEvent.Revoked) {
+                    pendingDashboardLayout = null
                     DeltaSyncWorker.cancelAll(appContext)
                     syncEngine.clearAllUserLocalData()
                     _gateState.value = AuthGateState.Unauthenticated(reason = event.reason)
@@ -223,6 +229,31 @@ constructor(
         }
     }
 
+    suspend fun updateDashboardLayout(order: List<DashboardSectionId>): Result<Unit> {
+        val normalizedWire =
+            DashboardLayoutOrder.toWireNames(
+                DashboardLayoutOrder.normalize(order.map { it.wireName })
+            )
+        val encoded = profileJson.encodeToString(normalizedWire)
+        val current = cachedProfileDao.get()
+        if (current != null) {
+            val optimistic = current.copy(dashboardLayoutJson = encoded)
+            cachedProfileDao.upsert(optimistic)
+            if (_gateState.value is AuthGateState.Authenticated) {
+                _gateState.value = AuthGateState.Authenticated(optimistic)
+            }
+        }
+        pendingDashboardLayout = normalizedWire
+        return runCatching {
+            val updated = apiClient.patchMe(ProfilePatchRequestDto(dashboardLayout = normalizedWire)).toCachedEntity()
+            pendingDashboardLayout = null
+            cachedProfileDao.upsert(updated)
+            if (_gateState.value is AuthGateState.Authenticated) {
+                _gateState.value = AuthGateState.Authenticated(updated)
+            }
+        }
+    }
+
     suspend fun refreshGateQuietly() {
         val fallbackEmail = sessionCoordinator.getCurrentSession()?.email
         refreshGateFromServer(fallbackEmail = fallbackEmail, hasCached = true)
@@ -233,6 +264,7 @@ constructor(
         if (session != null) {
             goTrueClient.signOutLocal(session.accessToken)
         }
+        pendingDashboardLayout = null
         sessionCoordinator.clearSession()
         DeltaSyncWorker.cancelAll(appContext)
         syncEngine.clearAllUserLocalData()
@@ -241,10 +273,18 @@ constructor(
 
     private suspend fun refreshGateFromServer(fallbackEmail: String?, hasCached: Boolean) {
         try {
+            val pendingLayout = pendingDashboardLayout
+            if (pendingLayout != null) {
+                runCatching {
+                    apiClient.patchMe(ProfilePatchRequestDto(dashboardLayout = pendingLayout))
+                    pendingDashboardLayout = null
+                }
+            }
             val me = apiClient.getMe()
             val cached = me.toCachedEntity()
             val previous = cachedProfileDao.get()
             if (previous != null && previous.id != cached.id) {
+                pendingDashboardLayout = null
                 syncEngine.clearAllUserLocalData()
             }
             cachedProfileDao.upsert(cached)

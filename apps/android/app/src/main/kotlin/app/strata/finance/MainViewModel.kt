@@ -42,6 +42,8 @@ import app.strata.core.finance.SavingsEngine
 import app.strata.core.model.AccentPalette
 import app.strata.core.model.AppLocale
 import app.strata.core.model.AppReleaseInfo
+import app.strata.core.model.DashboardLayoutOrder
+import app.strata.core.model.DashboardSectionId
 import app.strata.core.model.ThemeMode
 import app.strata.core.model.UpdateCheckState
 import app.strata.core.network.WrappedSettingsDto
@@ -102,7 +104,8 @@ data class OverviewSnapshot(
     val savingsRulesCount: Int = 0,
     val goalsCount: Int = 0,
     val debtsCount: Int = 0,
-    val recurringCount: Int = 0
+    val recurringCount: Int = 0,
+    val dashboardLayout: List<DashboardSectionId> = DashboardLayoutOrder.DEFAULT
 )
 
 private data class LedgerPartA(
@@ -265,6 +268,13 @@ constructor(
             if (gateState.value is AuthGateState.Authenticated) {
                 authRepository.updateProfilePreferences(locale = locale)
             }
+        }
+    }
+
+    fun updateDashboardLayout(order: List<DashboardSectionId>, onResult: ((Result<Unit>) -> Unit)? = null) {
+        viewModelScope.launch {
+            val result = authRepository.updateDashboardLayout(order)
+            onResult?.invoke(result)
         }
     }
 
@@ -540,7 +550,8 @@ constructor(
             savingsRulesCount = partB.savingsRules.size,
             goalsCount = partB.goals.size,
             debtsCount = partA.debts.size,
-            recurringCount = partB.recurringPayments.size
+            recurringCount = partB.recurringPayments.size,
+            dashboardLayout = DashboardLayoutOrder.decodeJson(profile?.dashboardLayoutJson, json)
         )
     }
 }

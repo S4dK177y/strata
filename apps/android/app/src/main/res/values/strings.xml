@@ -176,4 +176,18 @@
     <string name="overview_draft_badge">Draft</string>
     <string name="overview_primary_card">Primary</string>
     <string name="overview_split_badge">Split (%1$d)</string>
+    <string name="overview_layout_order">Order</string>
+    <string name="overview_layout_done">Done</string>
+    <string name="overview_layout_reset">Reset</string>
+    <string name="overview_layout_hint">Reorder overview blocks with arrows — synced with your profile.</string>
+    <string name="overview_layout_reset_toast">Card order reset to default.</string>
+    <string name="overview_layout_offline_toast">Saved locally — will sync when online</string>
+    <string name="overview_layout_move_up">Move %1$s up</string>
+    <string name="overview_layout_move_down">Move %1$s down</string>
+    <string name="overview_layout_section_analytics_kpis">Period metrics</string>
+    <string name="overview_layout_section_cashflow_trend">Monthly trend</string>
+    <string name="overview_layout_section_category_breakdown">Spending breakdown</string>
+    <string name="overview_layout_section_accounts">Your accounts</string>
+    <string name="overview_layout_section_recent_operations">Recent operations</string>
+    <string name="overview_recent_empty">No operations yet. Tap + to add your first one.</string>
 </resources>
