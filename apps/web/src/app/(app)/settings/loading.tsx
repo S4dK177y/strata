@@ -37,10 +37,13 @@ export default function SettingsLoading() {
         <div className="strata-skeleton h-11 w-full rounded-full bg-[var(--strata-bg-elevated)]" />
       </div>
 
-      {/* Data Export Card */}
-      <div className="grid grid-cols-1 gap-3 rounded-3xl border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)] p-5 sm:grid-cols-2 sm:p-6">
-        <div className="strata-skeleton h-32 rounded-2xl bg-[var(--strata-bg-elevated)]" />
-        <div className="strata-skeleton h-32 rounded-2xl bg-[var(--strata-bg-elevated)]" />
+      {/* Data Export & Backup Restore Card */}
+      <div className="space-y-3 rounded-3xl border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)] p-5 sm:p-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="strata-skeleton h-32 rounded-2xl bg-[var(--strata-bg-elevated)]" />
+          <div className="strata-skeleton h-32 rounded-2xl bg-[var(--strata-bg-elevated)]" />
+        </div>
+        <div className="strata-skeleton h-24 rounded-2xl bg-[var(--strata-bg-elevated)]" />
       </div>
 
       {/* Yearly Wrapped Settings Card */}

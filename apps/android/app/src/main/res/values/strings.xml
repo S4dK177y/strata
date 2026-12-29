@@ -190,4 +190,21 @@
     <string name="overview_layout_section_accounts">Your accounts</string>
     <string name="overview_layout_section_recent_operations">Recent operations</string>
     <string name="overview_recent_empty">No operations yet. Tap + to add your first one.</string>
+    <string name="backup_restore_button">Restore JSON v1.0</string>
+    <string name="backup_restore_title">Restore Strata JSON v1.0</string>
+    <string name="backup_restore_strategy_label">Conflict strategy</string>
+    <string name="backup_restore_strategy_skip">Skip</string>
+    <string name="backup_restore_strategy_newer">Keep newer</string>
+    <string name="backup_restore_strategy_overwrite">Overwrite</string>
+    <string name="backup_restore_profile_toggle">Restore profile preferences</string>
+    <string name="backup_restore_loading">Analyzing backup…</string>
+    <string name="backup_restore_stat_new">New</string>
+    <string name="backup_restore_stat_update">Update</string>
+    <string name="backup_restore_stat_unchanged">Unchanged</string>
+    <string name="backup_restore_stat_skipped">Skipped</string>
+    <string name="backup_restore_nothing">Everything is already up to date.</string>
+    <string name="backup_restore_apply">Restore backup</string>
+    <string name="backup_restore_success_toast">Restored: %1$d added, %2$d updated</string>
+    <string name="backup_restore_invalid_file">Choose a valid Strata JSON v1.0 backup file</string>
+    <string name="backup_restore_too_large">Backup file exceeds the 10 MB limit</string>
 </resources>

@@ -488,6 +488,33 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                        val restoredFmt = stringResource(R.string.backup_restore_success_toast)
+                        BackupRestoreTrigger(
+                            secState = secState,
+                            onFileLoaded = securityViewModel::loadBackupForPreview,
+                            onError = { msg -> onToast(msg, false) },
+                            onStrategyChange = { strategy ->
+                                securityViewModel.updateBackupOptions(strategy = strategy)
+                            },
+                            onRestoreProfileChange = { flag ->
+                                securityViewModel.updateBackupOptions(restoreProfile = flag)
+                            },
+                            onApply = {
+                                securityViewModel.applyLoadedBackup { res ->
+                                    res.onSuccess { data ->
+                                        onToast(
+                                            String.format(
+                                                restoredFmt,
+                                                data.summary.toCreate,
+                                                data.summary.toUpdate
+                                            ),
+                                            true
+                                        )
+                                    }.onFailure { err -> onToast(err.message ?: errGeneric, false) }
+                                }
+                            },
+                            onDismiss = securityViewModel::clearBackupPreview
+                        )
                     }
                 }
             }

@@ -190,4 +190,21 @@
     <string name="overview_layout_section_accounts">Ваши счета</string>
     <string name="overview_layout_section_recent_operations">Последние операции</string>
     <string name="overview_recent_empty">Операций пока нет. Нажмите +, чтобы добавить первую.</string>
+    <string name="backup_restore_button">Восстановить из JSON v1.0</string>
+    <string name="backup_restore_title">Восстановление Strata JSON v1.0</string>
+    <string name="backup_restore_strategy_label">При конфликте ID</string>
+    <string name="backup_restore_strategy_skip">Пропускать</string>
+    <string name="backup_restore_strategy_newer">Брать новее</string>
+    <string name="backup_restore_strategy_overwrite">Перезаписать</string>
+    <string name="backup_restore_profile_toggle">Восстановить настройки профиля</string>
+    <string name="backup_restore_loading">Анализ резервной копии…</string>
+    <string name="backup_restore_stat_new">Новых</string>
+    <string name="backup_restore_stat_update">Обновить</string>
+    <string name="backup_restore_stat_unchanged">Без изм.</string>
+    <string name="backup_restore_stat_skipped">Пропущено</string>
+    <string name="backup_restore_nothing">Все данные уже актуальны.</string>
+    <string name="backup_restore_apply">Восстановить копию</string>
+    <string name="backup_restore_success_toast">Восстановлено: добавлено %1$d, обновлено %2$d</string>
+    <string name="backup_restore_invalid_file">Выберите корректный файл Strata JSON v1.0</string>
+    <string name="backup_restore_too_large">Файл превышает лимит 10 МБ</string>
 </resources>

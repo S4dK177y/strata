@@ -11,6 +11,7 @@ import { createExportRouter } from "./routes/export";
 import { createFeatureFlagsRouter } from "./routes/feature-flags";
 import { createGoalsRouter } from "./routes/goals";
 import { createHealthRouter } from "./routes/health";
+import { createImportRouter } from "./routes/import";
 import { createInvitesRouter } from "./routes/invites";
 import { createMeRouter } from "./routes/me";
 import { createOnboardingRouter } from "./routes/onboarding";
@@ -112,6 +113,7 @@ export function createApiApp(deps: ApiDependencies = defaultDeps) {
   app.route("/", createSyncRouter(deps));
   app.route("/", createExchangeRatesRouter(deps));
   app.route("/", createExportRouter(deps));
+  app.route("/", createImportRouter(deps));
   app.route("/", createStoriesRouter(deps));
   app.route("/", createWrappedRouter(deps));
   app.route("/", createAdminRouter(deps));

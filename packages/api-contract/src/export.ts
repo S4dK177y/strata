@@ -21,6 +21,7 @@ import {
   TransactionSchema,
   TransactionSplitSchema,
 } from "./entities";
+import { SyncEntityNameSchema } from "./sync";
 
 export const ExportJsonQuerySchema = z.object({
   include_deleted: z
@@ -71,3 +72,59 @@ export const ExportCsvQuerySchema = z.object({
   status: TransactionStatusSchema.optional().openapi({ param: { name: "status", in: "query" } }),
 });
 export type ExportCsvQuery = z.infer<typeof ExportCsvQuerySchema>;
+
+export const BackupConflictStrategySchema = z
+  .enum(["skip_existing", "prefer_newer", "overwrite_existing"])
+  .openapi("BackupConflictStrategy");
+export type BackupConflictStrategy = z.infer<typeof BackupConflictStrategySchema>;
+
+export const BackupEntitySummarySchema = z
+  .object({
+    in_backup: z.int().nonnegative(),
+    to_create: z.int().nonnegative(),
+    to_update: z.int().nonnegative(),
+    unchanged: z.int().nonnegative(),
+    conflicts_skipped: z.int().nonnegative(),
+    duplicates_skipped: z.int().nonnegative(),
+  })
+  .openapi("BackupEntitySummary");
+export type BackupEntitySummary = z.infer<typeof BackupEntitySummarySchema>;
+
+export const BackupSummaryTotalsSchema = z
+  .object({
+    total_in_backup: z.int().nonnegative(),
+    to_create: z.int().nonnegative(),
+    to_update: z.int().nonnegative(),
+    unchanged: z.int().nonnegative(),
+    conflicts_skipped: z.int().nonnegative(),
+    duplicates_skipped: z.int().nonnegative(),
+    profile_will_update: z.boolean(),
+  })
+  .openapi("BackupSummaryTotals");
+export type BackupSummaryTotals = z.infer<typeof BackupSummaryTotalsSchema>;
+
+export const ImportBackupRequestSchema = z
+  .object({
+    backup: ExportJsonResponseSchema,
+    conflict_strategy: BackupConflictStrategySchema.default("skip_existing"),
+    restore_profile: z.boolean().default(false),
+    dry_run: z.boolean().default(true),
+  })
+  .openapi("ImportBackupRequest");
+export type ImportBackupRequest = z.infer<typeof ImportBackupRequestSchema>;
+
+export const ImportBackupResponseSchema = z
+  .object({
+    dry_run: z.boolean(),
+    conflict_strategy: BackupConflictStrategySchema,
+    schema_version: z.literal("1.0"),
+    exported_at: IsoDateTimeSchema,
+    can_apply: z.boolean(),
+    applied: z.boolean(),
+    summary: BackupSummaryTotalsSchema,
+    entities: z.record(SyncEntityNameSchema, BackupEntitySummarySchema),
+    warnings: z.array(z.string()),
+    errors: z.array(z.string()),
+  })
+  .openapi("ImportBackupResponse");
+export type ImportBackupResponse = z.infer<typeof ImportBackupResponseSchema>;

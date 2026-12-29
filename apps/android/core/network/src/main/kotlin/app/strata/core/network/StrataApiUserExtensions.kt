@@ -15,10 +15,13 @@ suspend fun StrataApiClient.revokeOtherSessions(): RevokeOtherSessionsResponseDt
 suspend fun StrataApiClient.deleteAccount(password: String, totpCode: String?): DeleteAccountResponseDto =
     authedPost("/api/v1/security/delete-account", DeleteAccountRequestDto(password, totpCode))
 
-// --- Export ---
+// --- Export & Restore ---
 suspend fun StrataApiClient.downloadExportJson(): ByteArray = authedGetBytes("/api/v1/export/json")
 
 suspend fun StrataApiClient.downloadExportCsv(): ByteArray = authedGetBytes("/api/v1/export/csv")
+
+suspend fun StrataApiClient.importBackupJson(request: ImportBackupRequestDto): ImportBackupResponseDto =
+    authedPost("/api/v1/import/json", request)
 
 // --- Stories ---
 suspend fun StrataApiClient.getStoriesFeed(): StoriesFeedResponseDto = authedGet("/api/v1/stories")

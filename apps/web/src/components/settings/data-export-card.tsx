@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { BackupRestorePanel } from "@/components/settings/backup-restore-panel";
 import { useI18n } from "@/lib/i18n/client";
 
 type CsvRange = "month" | "year" | "all";
@@ -171,6 +172,8 @@ export function DataExportCard() {
           </div>
         </div>
       </div>
+
+      <BackupRestorePanel />
     </Card>
   );
 }

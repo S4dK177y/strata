@@ -905,6 +905,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_strata_backup_v1: { Args: { p_payload: Json }; Returns: Json }
       create_transaction_with_debt: {
         Args: {
           p_account_from_id?: string

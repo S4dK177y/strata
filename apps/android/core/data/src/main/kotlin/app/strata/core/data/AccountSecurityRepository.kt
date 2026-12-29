@@ -7,6 +7,8 @@ import app.strata.core.network.AuthSessionCoordinator
 import app.strata.core.network.ExchangeRatesResponseDto
 import app.strata.core.network.ExchangeRatesSettingsDto
 import app.strata.core.network.GoTrueEnrollTotpResponseDto
+import app.strata.core.network.ImportBackupRequestDto
+import app.strata.core.network.ImportBackupResponseDto
 import app.strata.core.network.ProfilePatchRequestDto
 import app.strata.core.network.StrataApiClient
 import app.strata.core.network.StrataApiException
@@ -16,6 +18,7 @@ import app.strata.core.network.deleteAccount
 import app.strata.core.network.downloadExportCsv
 import app.strata.core.network.downloadExportJson
 import app.strata.core.network.getActiveSessions
+import app.strata.core.network.importBackupJson
 import app.strata.core.network.revokeOtherSessions
 import app.strata.core.network.revokeSession
 import app.strata.core.network.suspendRunCatching
@@ -26,6 +29,25 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+internal fun parseAndValidateStrataBackupV1(
+    rawJson: String,
+    json: Json = Json {
+        ignoreUnknownKeys = true
+    }
+): JsonObject {
+    val element =
+        runCatching { json.parseToJsonElement(rawJson.trim()) }.getOrElse {
+            throw IllegalArgumentException("Invalid JSON file")
+        }
+    val obj = requireNotNull(element as? JsonObject) { "Backup must be a JSON object" }
+    val schemaVersion = (obj["schema_version"] as? JsonPrimitive)?.contentOrNull
+    require(schemaVersion == "1.0") { "Only Strata JSON v1.0 backups are supported" }
+    return obj
+}
 
 @Singleton
 class AccountSecurityRepository
@@ -36,7 +58,8 @@ constructor(
     private val sessionCoordinator: AuthSessionCoordinator,
     private val apiClient: StrataApiClient,
     private val cachedProfileDao: CachedProfileDao,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val syncEngine: DeltaSyncEngine
 ) {
     private val profileJson = Json { ignoreUnknownKeys = true }
 
@@ -166,6 +189,42 @@ constructor(
         val file = File(dir, "strata-transactions-${LocalDate.now()}.csv")
         file.writeBytes(bytes)
         file
+    }
+
+    suspend fun previewBackupJson(
+        rawJson: String,
+        strategy: String,
+        restoreProfile: Boolean
+    ): Result<ImportBackupResponseDto> = suspendRunCatching {
+        val backupObj = parseAndValidateStrataBackupV1(rawJson, profileJson)
+        apiClient.importBackupJson(
+            ImportBackupRequestDto(
+                backup = backupObj,
+                conflictStrategy = strategy,
+                restoreProfile = restoreProfile,
+                dryRun = true
+            )
+        )
+    }
+
+    suspend fun applyBackupJson(
+        rawJson: String,
+        strategy: String,
+        restoreProfile: Boolean
+    ): Result<ImportBackupResponseDto> = suspendRunCatching {
+        val backupObj = parseAndValidateStrataBackupV1(rawJson, profileJson)
+        val res =
+            apiClient.importBackupJson(
+                ImportBackupRequestDto(
+                    backup = backupObj,
+                    conflictStrategy = strategy,
+                    restoreProfile = restoreProfile,
+                    dryRun = false
+                )
+            )
+        syncEngine.syncNow(triggerAccrual = false)
+        authRepository.refreshGateQuietly()
+        res
     }
 
     private suspend fun requireAccessToken(): String = sessionCoordinator.getValidAccessToken()

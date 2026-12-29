@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [1.9.0] — Restore/Import from Strata JSON `v1.0` Backup (`Web ⇄ Android`)
+### Added
+- **Аддитивная транзакционная RPC `public.apply_strata_backup_v1(JSONB)` (`20261229000002_backup_restore_rpc.sql`):** `SECURITY INVOKER` с сохранением RLS/MFA, `pg_advisory_xact_lock`, принудительным `user_id = auth.uid()`, FK-порядком вставки всех 10 таблиц (включая `transaction_splits`), обновлением `updated_at` для автоматического Delta Sync, безопасным переключением единственного активного `is_default` счёта и опциональным восстановлением не-привилегированных настроек профиля.
+- **API & контракт (`@strata/api-contract` + `POST /api/v1/import/json`):** схемы `ImportBackupRequestSchema`, `ImportBackupResponseSchema`, `BackupConflictStrategySchema` (`skip_existing` / `prefer_newer` / `overwrite_existing`), чистый планировщик `backup-restore-planner.ts` (dry-run предпросмотр, дедупликация по `id` / `external_hash` / `savings_rules.account_id` / `recurring_payment_marks`, проверка целостности FK и суммы сплитов, опциональные висячие FK с предупреждением), обратная совместимость с бэкапами до `v1.7.0`.
+- **UI Web & Android:** панель восстановления `BackupRestorePanel` внутри карточки экспорта `/settings` (строго `.json` до 10 МБ, автоматический dry-run, переключатель стратегии и профиля, бейджи по сущностям, предупреждения/ошибки, синхронизация скелета `settings/loading.tsx`), а также нативный выбор файла `OpenDocument` + диалог предпросмотра `BackupRestoreSection.kt` в Android `SettingsScreen` с автосинхронизацией Room после восстановления.
+
 ## [1.8.0] — Android Native Dashboard Layout
 ### Added
 - **Нативная модель порядка секций Обзора (`DashboardLayout.kt` + `DashboardLayoutTest`):** enum `DashboardSectionId` и `DashboardLayoutOrder` (`DEFAULT`, `normalize`, `moveBy`, `toWireNames`, `decodeJson`) с полным 1:1 паритетом с контрактом `packages/api-contract` (`analytics_kpis`, `cashflow_trend`, `category_breakdown`, `accounts`, `recent_operations`).
