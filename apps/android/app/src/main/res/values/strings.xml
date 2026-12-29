@@ -207,4 +207,15 @@
     <string name="backup_restore_success_toast">Restored: %1$d added, %2$d updated</string>
     <string name="backup_restore_invalid_file">Choose a valid Strata JSON v1.0 backup file</string>
     <string name="backup_restore_too_large">Backup file exceeds the 10 MB limit</string>
+    <string name="reminders_card_title">Smart local reminders</string>
+    <string name="reminders_card_subtitle">WorkManager · 0 GMS / 0 FCM · respects Privacy Blur</string>
+    <string name="reminders_master_toggle">Enable reminders</string>
+    <string name="reminders_type_recurring">Recurring bills</string>
+    <string name="reminders_type_credit">Credit card due &amp; grace period</string>
+    <string name="reminders_type_promo">Promo-rate expiration</string>
+    <string name="reminders_lead_days_label">Notify before</string>
+    <string name="reminders_lead_days_value">%1$dd</string>
+    <string name="reminders_quiet_hours">Quiet hours</string>
+    <string name="reminders_check_now">Check reminders now</string>
+    <string name="reminders_checked_toast">Checking local reminders…</string>
 </resources>

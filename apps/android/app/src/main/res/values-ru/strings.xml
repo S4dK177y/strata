@@ -207,4 +207,15 @@
     <string name="backup_restore_success_toast">Восстановлено: добавлено %1$d, обновлено %2$d</string>
     <string name="backup_restore_invalid_file">Выберите корректный файл Strata JSON v1.0</string>
     <string name="backup_restore_too_large">Файл превышает лимит 10 МБ</string>
+    <string name="reminders_card_title">Умные локальные уведомления</string>
+    <string name="reminders_card_subtitle">WorkManager · 0 GMS / 0 FCM · с учётом Privacy Blur</string>
+    <string name="reminders_master_toggle">Включить уведомления</string>
+    <string name="reminders_type_recurring">Регулярные платежи</string>
+    <string name="reminders_type_credit">Дата платежа и грейс по кредитке</string>
+    <string name="reminders_type_promo">Окончание промо-ставки</string>
+    <string name="reminders_lead_days_label">Предупреждать за</string>
+    <string name="reminders_lead_days_value">%1$d дн.</string>
+    <string name="reminders_quiet_hours">Тихие часы</string>
+    <string name="reminders_check_now">Проверить сейчас</string>
+    <string name="reminders_checked_toast">Проверяю локальные напоминания…</string>
 </resources>

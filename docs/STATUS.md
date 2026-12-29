@@ -41,6 +41,7 @@
   - **v1.7.0 — Receipt Multi-Category Splits & Bulk Edit (`transaction_splits` migration + RLS, TS/Kotlin 1:1 split & FX residual math, `POST /transactions/bulk`, Room v3 `MIGRATION_2_3`, Web/Android split editor & bulk action bar + Undo, P1 bulk bar inset fix)** ✅ **Completed & Verified**.
   - **v1.8.0 — Android Native Dashboard Layout (`DashboardSectionId` & `DashboardLayoutOrder` 1:1 with Web, `ProfilePatchRequestDto.dashboardLayout`, optimistic Room + `PATCH /api/v1/me` sync, `OverviewLayoutEditor.kt` with Order/Done/Reset & Up/Down controls)** ✅ **Completed & Verified**.
   - **v1.9.0 — Restore/Import from Strata JSON `v1.0` Backup (`apply_strata_backup_v1` `SECURITY INVOKER` RPC, `POST /api/v1/import/json`, dry-run preview, 3 conflict strategies, FK & split checks, Web `BackupRestorePanel` + Android `BackupRestoreSection`)** ✅ **Completed & Verified**.
+  - **v1.10.0 — Android Local Smart Notifications (`WorkManager`, 0 GMS / 0 FCM: `SmartRemindersPlanner`, `SmartRemindersWorker`, recurring/credit/promo alerts, 1–3d lead time, quiet hours, dedup & Privacy Blur masking)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.

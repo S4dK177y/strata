@@ -12,6 +12,8 @@ import app.strata.core.data.DeltaSyncEngine
 import app.strata.core.data.DeltaSyncWorker
 import app.strata.core.data.DownloadUpdateEvent
 import app.strata.core.data.FinanceLocalRepository
+import app.strata.core.data.SmartReminderSettings
+import app.strata.core.data.SmartRemindersWorker
 import app.strata.core.data.SyncRunState
 import app.strata.core.data.UpdateCheckOutcome
 import app.strata.core.data.UpdateCheckWorker
@@ -184,7 +186,7 @@ constructor(
 
     val overviewSnapshot: StateFlow<OverviewSnapshot> =
         combine(gateState, ledgerPartA, ledgerPartB, overviewPeriod) { gate, partA, partB, period ->
-            buildOverviewSnapshot(gate, partA, partB, period)
+            buildOverviewSnapshot(gate, partA, partB, period, json)
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -299,6 +301,24 @@ constructor(
                 wifiOnly = prefs.backgroundSyncWifiOnly,
                 intervalHours = prefs.backgroundSyncIntervalHours
             )
+        }
+    }
+
+    fun updateSmartReminders(
+        transform: (SmartReminderSettings) -> SmartReminderSettings,
+        runImmediateCheck: Boolean = false
+    ) {
+        viewModelScope.launch {
+            preferencesStore.updateSmartReminders(transform)
+            val prefs = preferencesStore.snapshot()
+            val authed = gateState.value is AuthGateState.Authenticated
+            SmartRemindersWorker.schedulePeriodic(
+                context = appContext,
+                enabled = authed && prefs.smartReminders.enabled
+            )
+            if (runImmediateCheck && authed && prefs.smartReminders.enabled) {
+                SmartRemindersWorker.enqueueImmediateCheck(appContext, ignoreQuietHours = true)
+            }
         }
     }
 
@@ -418,140 +438,141 @@ constructor(
             }
         }
     }
+}
 
-    private fun buildOverviewSnapshot(
-        gate: AuthGateState,
-        partA: LedgerPartA,
-        partB: LedgerPartB,
-        period: OverviewPeriodState
-    ): OverviewSnapshot {
-        val profile = (gate as? AuthGateState.Authenticated)?.profile
-        val wrapped =
-            profile?.wrappedSettingsJson?.let {
-                runCatching { json.decodeFromString<WrappedSettingsDto>(it) }.getOrNull()
-            }
-        val creditMode = SafeToSpendCreditMode.fromWireName(wrapped?.safeToSpendCreditMode)
-        val sortedAccounts = AccountSelection.sortAccountsForSelector(partA.accounts)
-        val balances = BalancesEngine.computeAllAccountBalances(sortedAccounts, partA.transactions)
-        val baseCurrency = profile?.baseCurrency ?: "RUB"
-        val exchangeRates =
-            wrapped?.exchangeRates?.let { r ->
-                ExchangeRatesConfig(
-                    baseCurrency = r.baseCurrency,
-                    ratesMicro = r.ratesMicro,
-                    manualOverridesMicro = r.manualOverridesMicro,
-                    updatedAt = r.updatedAt,
-                    source = r.source
-                )
-            }
-        val convAccounts =
-            CurrencyConverter.convertAccountBalancesToBase(
-                accounts = sortedAccounts,
-                nativeBalances = balances,
-                baseCurrency = baseCurrency,
-                config = exchangeRates
+private fun buildOverviewSnapshot(
+    gate: AuthGateState,
+    partA: LedgerPartA,
+    partB: LedgerPartB,
+    period: OverviewPeriodState,
+    json: Json
+): OverviewSnapshot {
+    val profile = (gate as? AuthGateState.Authenticated)?.profile
+    val wrapped =
+        profile?.wrappedSettingsJson?.let {
+            runCatching { json.decodeFromString<WrappedSettingsDto>(it) }.getOrNull()
+        }
+    val creditMode = SafeToSpendCreditMode.fromWireName(wrapped?.safeToSpendCreditMode)
+    val sortedAccounts = AccountSelection.sortAccountsForSelector(partA.accounts)
+    val balances = BalancesEngine.computeAllAccountBalances(sortedAccounts, partA.transactions)
+    val baseCurrency = profile?.baseCurrency ?: "RUB"
+    val exchangeRates =
+        wrapped?.exchangeRates?.let { r ->
+            ExchangeRatesConfig(
+                baseCurrency = r.baseCurrency,
+                ratesMicro = r.ratesMicro,
+                manualOverridesMicro = r.manualOverridesMicro,
+                updatedAt = r.updatedAt,
+                source = r.source
             )
-        val convTxs =
-            CurrencyConverter.convertTransactionsToBase(
-                transactions = partA.transactions,
-                accounts = sortedAccounts,
-                baseCurrency = baseCurrency,
-                config = exchangeRates
-            )
-        val missingCurrencies = (convAccounts.missingCurrencies + convTxs.missingCurrencies).distinct().sorted()
-        val today = LocalDate.now()
-        val todayIso = today.toString()
-        val debtsLedger = DebtsEngine.computeDebtsLedger(partA.debts, partA.transactions, asOfDate = todayIso)
-        val recurringSummary =
-            RecurringEngine.evaluateRecurringPayments(
-                payments = partB.recurringPayments,
-                marks = partB.recurringMarks,
-                transactions = partA.transactions,
-                year = today.year,
-                month = today.monthValue,
-                asOfDate = todayIso
-            )
-
-        val netWorth =
-            BalancesEngine.computeNetWorth(
-                accounts = convAccounts.convertedAccounts,
-                balances = convAccounts.convertedBalances,
-                totalBorrowedRemainingMinor = debtsLedger.totalBorrowedRemainingMinor
-            )
-        val safeToSpend =
-            BalancesEngine.computeSafeToSpend(
-                accounts = convAccounts.convertedAccounts,
-                balances = convAccounts.convertedBalances,
-                unpaidActiveRecurringMinor = recurringSummary.unpaidActiveRecurringMinor,
-                creditMode = creditMode
-            )
-        val creditDebt =
-            BalancesEngine.computeCreditCardDebt(convAccounts.convertedAccounts, convAccounts.convertedBalances)
-        val creditSummary =
-            BalancesEngine.computeCreditCardSummary(
-                convAccounts.convertedAccounts,
-                convAccounts.convertedBalances,
-                todayIso
-            )
-        val promoWarningDays = wrapped?.promoWarningDays ?: 14
-        val savingsRadarByAccount =
-            partB.savingsRules
-                .filter { it.deletedAt == null }
-                .associate { it.accountId to SavingsEngine.getPromoRadarStatus(it, todayIso, promoWarningDays) }
-        val monthOrNull = if (period.mode == OverviewPeriodMode.YEAR) null else period.month
-        val periodSummary = BalancesEngine.computePeriodSummary(convTxs.convertedTransactions, period.year, monthOrNull)
-        val monthlySeries =
-            BalancesEngine.computeMonthlySeries(
-                accounts = sortedAccounts,
-                transactions = partA.transactions,
-                debts = partA.debts,
-                year = period.year,
-                currencyOptions = CurrencyConversionOptions(baseCurrency = baseCurrency, exchangeRates = exchangeRates)
-            )
-        val categoryBreakdown =
-            BalancesEngine.computeCategoryBreakdown(
-                partA.categories,
-                convTxs.convertedTransactions,
-                period.year,
-                monthOrNull
-            )
-                .filter { it.netSpentMinor > 0L || it.periodLimitMinor != null }
-                .sortedByDescending { it.netSpentMinor }
-
-        return OverviewSnapshot(
-            userId = profile?.id.orEmpty(),
-            role = profile?.role ?: "user",
-            aal = profile?.aal ?: "aal1",
-            mfaEnabled = profile?.mfaEnabled ?: false,
-            wrappedSettings = wrapped ?: WrappedSettingsDto(),
-            displayName = profile?.displayName.orEmpty(),
-            email = profile?.email,
-            baseCurrency = baseCurrency,
-            netWorthMinor = netWorth,
-            safeToSpendMinor = safeToSpend,
-            creditDebtMinor = creditDebt,
-            creditSummary = creditSummary,
-            savingsRadarByAccount = savingsRadarByAccount,
+        }
+    val convAccounts =
+        CurrencyConverter.convertAccountBalancesToBase(
             accounts = sortedAccounts,
-            balances = balances,
-            convertedBalances = convAccounts.convertedBalances,
-            exchangeRates = exchangeRates,
-            missingRateCurrencies = missingCurrencies,
-            categories = partA.categories,
-            categoryIcons = partB.categoryIcons,
-            periodState = period,
-            periodSummary = periodSummary,
-            monthlySeries = monthlySeries,
-            categoryBreakdown = categoryBreakdown,
-            recentTransactions = partA.transactions.sortedByDescending { it.occurredAt }.take(5),
-            accountsCount = sortedAccounts.size,
-            categoriesCount = partA.categories.size,
-            transactionsCount = partA.transactions.size,
-            savingsRulesCount = partB.savingsRules.size,
-            goalsCount = partB.goals.size,
-            debtsCount = partA.debts.size,
-            recurringCount = partB.recurringPayments.size,
-            dashboardLayout = DashboardLayoutOrder.decodeJson(profile?.dashboardLayoutJson, json)
+            nativeBalances = balances,
+            baseCurrency = baseCurrency,
+            config = exchangeRates
         )
-    }
+    val convTxs =
+        CurrencyConverter.convertTransactionsToBase(
+            transactions = partA.transactions,
+            accounts = sortedAccounts,
+            baseCurrency = baseCurrency,
+            config = exchangeRates
+        )
+    val missingCurrencies = (convAccounts.missingCurrencies + convTxs.missingCurrencies).distinct().sorted()
+    val today = LocalDate.now()
+    val todayIso = today.toString()
+    val debtsLedger = DebtsEngine.computeDebtsLedger(partA.debts, partA.transactions, asOfDate = todayIso)
+    val recurringSummary =
+        RecurringEngine.evaluateRecurringPayments(
+            payments = partB.recurringPayments,
+            marks = partB.recurringMarks,
+            transactions = partA.transactions,
+            year = today.year,
+            month = today.monthValue,
+            asOfDate = todayIso
+        )
+
+    val netWorth =
+        BalancesEngine.computeNetWorth(
+            accounts = convAccounts.convertedAccounts,
+            balances = convAccounts.convertedBalances,
+            totalBorrowedRemainingMinor = debtsLedger.totalBorrowedRemainingMinor
+        )
+    val safeToSpend =
+        BalancesEngine.computeSafeToSpend(
+            accounts = convAccounts.convertedAccounts,
+            balances = convAccounts.convertedBalances,
+            unpaidActiveRecurringMinor = recurringSummary.unpaidActiveRecurringMinor,
+            creditMode = creditMode
+        )
+    val creditDebt =
+        BalancesEngine.computeCreditCardDebt(convAccounts.convertedAccounts, convAccounts.convertedBalances)
+    val creditSummary =
+        BalancesEngine.computeCreditCardSummary(
+            convAccounts.convertedAccounts,
+            convAccounts.convertedBalances,
+            todayIso
+        )
+    val promoWarningDays = wrapped?.promoWarningDays ?: 14
+    val savingsRadarByAccount =
+        partB.savingsRules
+            .filter { it.deletedAt == null }
+            .associate { it.accountId to SavingsEngine.getPromoRadarStatus(it, todayIso, promoWarningDays) }
+    val monthOrNull = if (period.mode == OverviewPeriodMode.YEAR) null else period.month
+    val periodSummary = BalancesEngine.computePeriodSummary(convTxs.convertedTransactions, period.year, monthOrNull)
+    val monthlySeries =
+        BalancesEngine.computeMonthlySeries(
+            accounts = sortedAccounts,
+            transactions = partA.transactions,
+            debts = partA.debts,
+            year = period.year,
+            currencyOptions = CurrencyConversionOptions(baseCurrency = baseCurrency, exchangeRates = exchangeRates)
+        )
+    val categoryBreakdown =
+        BalancesEngine.computeCategoryBreakdown(
+            partA.categories,
+            convTxs.convertedTransactions,
+            period.year,
+            monthOrNull
+        )
+            .filter { it.netSpentMinor > 0L || it.periodLimitMinor != null }
+            .sortedByDescending { it.netSpentMinor }
+
+    return OverviewSnapshot(
+        userId = profile?.id.orEmpty(),
+        role = profile?.role ?: "user",
+        aal = profile?.aal ?: "aal1",
+        mfaEnabled = profile?.mfaEnabled ?: false,
+        wrappedSettings = wrapped ?: WrappedSettingsDto(),
+        displayName = profile?.displayName.orEmpty(),
+        email = profile?.email,
+        baseCurrency = baseCurrency,
+        netWorthMinor = netWorth,
+        safeToSpendMinor = safeToSpend,
+        creditDebtMinor = creditDebt,
+        creditSummary = creditSummary,
+        savingsRadarByAccount = savingsRadarByAccount,
+        accounts = sortedAccounts,
+        balances = balances,
+        convertedBalances = convAccounts.convertedBalances,
+        exchangeRates = exchangeRates,
+        missingRateCurrencies = missingCurrencies,
+        categories = partA.categories,
+        categoryIcons = partB.categoryIcons,
+        periodState = period,
+        periodSummary = periodSummary,
+        monthlySeries = monthlySeries,
+        categoryBreakdown = categoryBreakdown,
+        recentTransactions = partA.transactions.sortedByDescending { it.occurredAt }.take(5),
+        accountsCount = sortedAccounts.size,
+        categoriesCount = partA.categories.size,
+        transactionsCount = partA.transactions.size,
+        savingsRulesCount = partB.savingsRules.size,
+        goalsCount = partB.goals.size,
+        debtsCount = partA.debts.size,
+        recurringCount = partB.recurringPayments.size,
+        dashboardLayout = DashboardLayoutOrder.decodeJson(profile?.dashboardLayoutJson, json)
+    )
 }

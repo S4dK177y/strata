@@ -104,6 +104,10 @@ fun SettingsScreen(
     onBackgroundSyncEnabledChange: (Boolean) -> Unit = {},
     onBackgroundSyncWifiOnlyChange: (Boolean) -> Unit = {},
     onBackgroundSyncIntervalChange: (Int) -> Unit = {},
+    onUpdateSmartReminders: (
+        (app.strata.core.data.SmartReminderSettings) -> app.strata.core.data.SmartReminderSettings,
+        Boolean
+    ) -> Unit = { _, _ -> },
     onLocaleChange: (AppLocale) -> Unit,
     onEnableAppLock: (String, Boolean) -> Unit,
     onSetBiometricEnabled: (Boolean) -> Unit,
@@ -370,6 +374,17 @@ fun SettingsScreen(
                     onEnabledChange = onBackgroundSyncEnabledChange,
                     onWifiOnlyChange = onBackgroundSyncWifiOnlyChange,
                     onIntervalChange = onBackgroundSyncIntervalChange
+                )
+            }
+
+            item(key = "smart_reminders") {
+                val checkedMsg = stringResource(R.string.reminders_checked_toast)
+                SmartRemindersSettingsCard(
+                    settings = preferences.smartReminders,
+                    needsNotificationPermission = needsNotificationPermission,
+                    onRequestPermission = onRequestNotificationPermission,
+                    onUpdate = onUpdateSmartReminders,
+                    onCheckNowToast = { onToast(checkedMsg, true) }
                 )
             }
 

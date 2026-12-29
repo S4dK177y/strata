@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.10.0] — Android Local Smart Notifications (`WorkManager`, 0 GMS / 0 FCM)
+### Added
+- **Чистый планировщик напоминаний (`SmartRemindersPlanner.kt` + `SmartRemindersPlannerTest`):** оценка предстоящих регулярных платежей (с переходом через границу месяца), даты платежа / конца грейс-периода кредиток (только при наличии долга и с клампингом коротких месяцев вроде февраля) и истечения промо-ставки (Промо-радар), дедупликация по `dedupKey` (`maxSize = 200`), проверка тихих часов (включая ночной диапазон `22–09`) и маскировка сумм под **Privacy Blur** (`••••`).
+- **Фоновый воркер `SmartRemindersWorker` (100% локально, без GMS/FCM и сети):** канал уведомлений `strata_smart_reminders`, цикл `WorkManager` 4 ч (`requiresBatteryNotLow = true`), мгновенная проверка по кнопке «Проверить сейчас», отмена задач и очистка ключей дедупликации при выходе/отзыве сессии/`401`, учёт `POST_NOTIFICATIONS` и локализация EN/RU.
+- **Карточка настроек `SmartRemindersSettingsCard.kt`:** мастер-переключатель, 3 переключателя типов (регулярные, кредитки, промо-радар), выбор заблаговременности (`1 / 2 / 3 дн.`), тихие часы с пресетами (`22–09`, `23–08`, `21–08`), запрос разрешения уведомлений и кнопка «Проверить сейчас».
+
+### Changed
+- **Сквозное QA `v1.10.0`:** монорепозиторный гейт (`28s`, `Version sync OK: v1.10.0`, `0 vulnerabilities`), Android `ktlintCheck` + `detekt` (чистый вынос `buildOverviewSnapshot` из `MainViewModel`) + `testDebugUnitTest` (`SmartRemindersPlannerTest`) + `lintDebug` (inline `POST_NOTIFICATIONS` проверка) + `assembleDebug` + подписанные ABI-split R8 APK (`11000002`/`11000003`/`11000000`, `SIGNATURE_OK`, `ZERO_GMS_OK`), живое QA на `pixel-dev-api36` (3 реальных уведомления в шторке Android: `Promo rate: Promo Vault`, `Grace period: Visa Platinum`, `Upcoming bill: Internet QA`; `0` дублей при повторном нажатии; `STRATA_JOBS=29`; `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+
 ## [1.9.0] — Restore/Import from Strata JSON `v1.0` Backup (`Web ⇄ Android`)
 ### Added
 - **Аддитивная транзакционная RPC `public.apply_strata_backup_v1(JSONB)` (`20261229000002_backup_restore_rpc.sql`):** `SECURITY INVOKER` с сохранением RLS/MFA, `pg_advisory_xact_lock`, принудительным `user_id = auth.uid()`, FK-порядком вставки всех 10 таблиц (включая `transaction_splits`), обновлением `updated_at` для автоматического Delta Sync, безопасным переключением единственного активного `is_default` счёта и опциональным восстановлением не-привилегированных настроек профиля.

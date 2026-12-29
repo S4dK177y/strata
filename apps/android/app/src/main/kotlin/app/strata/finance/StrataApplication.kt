@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import app.strata.core.data.DeltaSyncWorker
+import app.strata.core.data.SmartRemindersWorker
 import app.strata.core.data.UpdateCheckWorker
 import app.strata.core.data.UpdatePreferencesStore
 import app.strata.core.network.AuthSessionCoordinator
@@ -39,6 +40,7 @@ class StrataApplication :
     override fun onCreate() {
         super.onCreate()
         UpdateCheckWorker.ensureChannel(this)
+        SmartRemindersWorker.ensureChannel(this)
         appScope.launch {
             val prefs = preferencesStore.snapshot()
             UpdateCheckWorker.schedulePeriodic(this@StrataApplication, wifiOnly = prefs.backgroundSyncWifiOnly)
@@ -51,6 +53,11 @@ class StrataApplication :
                 )
             } else {
                 DeltaSyncWorker.cancelAll(this@StrataApplication)
+            }
+            if (sessionCoordinator.getCurrentSession() != null && prefs.smartReminders.enabled) {
+                SmartRemindersWorker.schedulePeriodic(this@StrataApplication, enabled = true)
+            } else {
+                SmartRemindersWorker.cancelAll(this@StrataApplication)
             }
         }
     }

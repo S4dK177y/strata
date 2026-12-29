@@ -139,6 +139,10 @@ fun MainShellScreen(
     onBackgroundSyncEnabledChange: (Boolean) -> Unit = {},
     onBackgroundSyncWifiOnlyChange: (Boolean) -> Unit = {},
     onBackgroundSyncIntervalChange: (Int) -> Unit = {},
+    onUpdateSmartReminders: (
+        (app.strata.core.data.SmartReminderSettings) -> app.strata.core.data.SmartReminderSettings,
+        Boolean
+    ) -> Unit = { _, _ -> },
     onLocaleChange: (AppLocale) -> Unit,
     onEnableAppLock: (String, Boolean) -> Unit,
     onSetBiometricEnabled: (Boolean) -> Unit,
@@ -324,6 +328,7 @@ fun MainShellScreen(
                     onBackgroundSyncEnabledChange = onBackgroundSyncEnabledChange,
                     onBackgroundSyncWifiOnlyChange = onBackgroundSyncWifiOnlyChange,
                     onBackgroundSyncIntervalChange = onBackgroundSyncIntervalChange,
+                    onUpdateSmartReminders = onUpdateSmartReminders,
                     onLocaleChange = onLocaleChange,
                     onEnableAppLock = onEnableAppLock,
                     onSetBiometricEnabled = onSetBiometricEnabled,

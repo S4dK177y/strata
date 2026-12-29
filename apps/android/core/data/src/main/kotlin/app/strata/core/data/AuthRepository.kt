@@ -71,6 +71,8 @@ constructor(
                 if (event is SessionEvent.Revoked) {
                     pendingDashboardLayout = null
                     DeltaSyncWorker.cancelAll(appContext)
+                    SmartRemindersWorker.cancelAll(appContext)
+                    preferencesStore.clearSentReminderKeys()
                     syncEngine.clearAllUserLocalData()
                     _gateState.value = AuthGateState.Unauthenticated(reason = event.reason)
                 }
@@ -82,6 +84,7 @@ constructor(
         val session = sessionCoordinator.getCurrentSession()
         if (session == null) {
             DeltaSyncWorker.cancelAll(appContext)
+            SmartRemindersWorker.cancelAll(appContext)
             if (cachedProfileDao.get() != null) {
                 syncEngine.clearAllUserLocalData()
             }
@@ -267,6 +270,8 @@ constructor(
         pendingDashboardLayout = null
         sessionCoordinator.clearSession()
         DeltaSyncWorker.cancelAll(appContext)
+        SmartRemindersWorker.cancelAll(appContext)
+        preferencesStore.clearSentReminderKeys()
         syncEngine.clearAllUserLocalData()
         _gateState.value = AuthGateState.Unauthenticated(reason = reason)
     }
@@ -302,6 +307,10 @@ constructor(
                             wifiOnly = prefs.backgroundSyncWifiOnly,
                             intervalHours = prefs.backgroundSyncIntervalHours
                         )
+                        SmartRemindersWorker.schedulePeriodic(
+                            context = appContext,
+                            enabled = prefs.smartReminders.enabled
+                        )
                         scope.launch { syncEngine.syncNow(triggerAccrual = true) }
                         AuthGateState.Authenticated(cached)
                     }
@@ -310,6 +319,8 @@ constructor(
             when {
                 e.statusCode == 401 -> {
                     DeltaSyncWorker.cancelAll(appContext)
+                    SmartRemindersWorker.cancelAll(appContext)
+                    preferencesStore.clearSentReminderKeys()
                     syncEngine.clearAllUserLocalData()
                     _gateState.value =
                         AuthGateState.Unauthenticated(

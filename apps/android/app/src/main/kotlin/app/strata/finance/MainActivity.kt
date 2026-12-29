@@ -188,6 +188,9 @@ class MainActivity : AppCompatActivity() {
                                     onBackgroundSyncIntervalChange = {
                                         viewModel.updateBackgroundSync(intervalHours = it)
                                     },
+                                    onUpdateSmartReminders = { transform, runNow ->
+                                        viewModel.updateSmartReminders(transform, runNow)
+                                    },
                                     onLocaleChange = { locale ->
                                         viewModel.syncLocalePreference(locale)
                                         applyLocale(locale)

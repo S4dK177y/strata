@@ -5,8 +5,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.strata.core.model.AccentPalette
 import app.strata.core.model.ThemeMode
@@ -30,7 +32,9 @@ data class UserPreferences(
     val lastUpdateCheckMs: Long = 0L,
     val backgroundSyncEnabled: Boolean = true,
     val backgroundSyncWifiOnly: Boolean = false,
-    val backgroundSyncIntervalHours: Int = BackgroundSyncPolicy.DEFAULT_INTERVAL_HOURS
+    val backgroundSyncIntervalHours: Int = BackgroundSyncPolicy.DEFAULT_INTERVAL_HOURS,
+    val smartReminders: SmartReminderSettings = SmartReminderSettings(),
+    val sentReminderKeys: Set<String> = emptySet()
 )
 
 @Singleton
@@ -50,7 +54,19 @@ constructor(@param:ApplicationContext private val context: Context) {
                 backgroundSyncWifiOnly = prefs[KEY_BG_SYNC_WIFI_ONLY] ?: false,
                 backgroundSyncIntervalHours = BackgroundSyncPolicy.normalizeIntervalHours(
                     prefs[KEY_BG_SYNC_INTERVAL_HOURS] ?: BackgroundSyncPolicy.DEFAULT_INTERVAL_HOURS
-                )
+                ),
+                smartReminders =
+                SmartReminderSettings(
+                    enabled = prefs[KEY_REMINDERS_ENABLED] ?: true,
+                    recurringEnabled = prefs[KEY_REMINDERS_RECURRING] ?: true,
+                    creditEnabled = prefs[KEY_REMINDERS_CREDIT] ?: true,
+                    promoRadarEnabled = prefs[KEY_REMINDERS_PROMO] ?: true,
+                    leadDays = SmartRemindersPlanner.normalizeLeadDays(prefs[KEY_REMINDERS_LEAD_DAYS] ?: 3),
+                    quietHoursEnabled = prefs[KEY_REMINDERS_QUIET_ENABLED] ?: true,
+                    quietStartHour = prefs[KEY_REMINDERS_QUIET_START] ?: 22,
+                    quietEndHour = prefs[KEY_REMINDERS_QUIET_END] ?: 9
+                ),
+                sentReminderKeys = prefs[KEY_REMINDERS_SENT_KEYS] ?: emptySet()
             )
         }
 
@@ -93,6 +109,43 @@ constructor(@param:ApplicationContext private val context: Context) {
         context.strataPreferencesDataStore.edit { it[KEY_BG_SYNC_INTERVAL_HOURS] = safeHours }
     }
 
+    suspend fun updateSmartReminders(transform: (SmartReminderSettings) -> SmartReminderSettings) {
+        context.strataPreferencesDataStore.edit { prefs ->
+            val current =
+                SmartReminderSettings(
+                    enabled = prefs[KEY_REMINDERS_ENABLED] ?: true,
+                    recurringEnabled = prefs[KEY_REMINDERS_RECURRING] ?: true,
+                    creditEnabled = prefs[KEY_REMINDERS_CREDIT] ?: true,
+                    promoRadarEnabled = prefs[KEY_REMINDERS_PROMO] ?: true,
+                    leadDays = SmartRemindersPlanner.normalizeLeadDays(prefs[KEY_REMINDERS_LEAD_DAYS] ?: 3),
+                    quietHoursEnabled = prefs[KEY_REMINDERS_QUIET_ENABLED] ?: true,
+                    quietStartHour = prefs[KEY_REMINDERS_QUIET_START] ?: 22,
+                    quietEndHour = prefs[KEY_REMINDERS_QUIET_END] ?: 9
+                )
+            val next = transform(current)
+            prefs[KEY_REMINDERS_ENABLED] = next.enabled
+            prefs[KEY_REMINDERS_RECURRING] = next.recurringEnabled
+            prefs[KEY_REMINDERS_CREDIT] = next.creditEnabled
+            prefs[KEY_REMINDERS_PROMO] = next.promoRadarEnabled
+            prefs[KEY_REMINDERS_LEAD_DAYS] = SmartRemindersPlanner.normalizeLeadDays(next.leadDays)
+            prefs[KEY_REMINDERS_QUIET_ENABLED] = next.quietHoursEnabled
+            prefs[KEY_REMINDERS_QUIET_START] = next.quietStartHour.coerceIn(0, 23)
+            prefs[KEY_REMINDERS_QUIET_END] = next.quietEndHour.coerceIn(0, 23)
+        }
+    }
+
+    suspend fun recordSentReminderKeys(newKeys: Set<String>) {
+        if (newKeys.isEmpty()) return
+        context.strataPreferencesDataStore.edit { prefs ->
+            val merged = (prefs[KEY_REMINDERS_SENT_KEYS] ?: emptySet()) + newKeys
+            prefs[KEY_REMINDERS_SENT_KEYS] = SmartRemindersPlanner.pruneSentKeys(merged)
+        }
+    }
+
+    suspend fun clearSentReminderKeys() {
+        context.strataPreferencesDataStore.edit { it.remove(KEY_REMINDERS_SENT_KEYS) }
+    }
+
     private companion object {
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_ACCENT_PALETTE = stringPreferencesKey("accent_palette")
@@ -102,8 +155,15 @@ constructor(@param:ApplicationContext private val context: Context) {
         val KEY_LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
         val KEY_BG_SYNC_ENABLED = booleanPreferencesKey("background_sync_enabled")
         val KEY_BG_SYNC_WIFI_ONLY = booleanPreferencesKey("background_sync_wifi_only")
-        val KEY_BG_SYNC_INTERVAL_HOURS = androidx.datastore.preferences.core.intPreferencesKey(
-            "background_sync_interval_hours"
-        )
+        val KEY_BG_SYNC_INTERVAL_HOURS = intPreferencesKey("background_sync_interval_hours")
+        val KEY_REMINDERS_ENABLED = booleanPreferencesKey("reminders_enabled")
+        val KEY_REMINDERS_RECURRING = booleanPreferencesKey("reminders_recurring")
+        val KEY_REMINDERS_CREDIT = booleanPreferencesKey("reminders_credit")
+        val KEY_REMINDERS_PROMO = booleanPreferencesKey("reminders_promo")
+        val KEY_REMINDERS_LEAD_DAYS = intPreferencesKey("reminders_lead_days")
+        val KEY_REMINDERS_QUIET_ENABLED = booleanPreferencesKey("reminders_quiet_enabled")
+        val KEY_REMINDERS_QUIET_START = intPreferencesKey("reminders_quiet_start")
+        val KEY_REMINDERS_QUIET_END = intPreferencesKey("reminders_quiet_end")
+        val KEY_REMINDERS_SENT_KEYS = stringSetPreferencesKey("reminders_sent_keys")
     }
 }
