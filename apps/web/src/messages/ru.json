@@ -1313,5 +1313,39 @@
     "savedOfflineToast": "Сохранено офлайн — синхронизируется при появлении сети.",
     "syncedToast": "Синхронизировано офлайн-изменений: {count}.",
     "syncFailedToast": "Нет сети — изменения остаются в очереди."
+  },
+  "commandPalette": {
+    "openLabel": "Поиск и команды (Ctrl+K)",
+    "placeholder": "Поиск операций, счетов, целей или команда…",
+    "searching": "Ищем операции…",
+    "empty": "Ничего не найдено.",
+    "unnamedOperation": "Операция",
+    "searchAllInOperations": "Найти «{query}» в Операциях",
+    "hintNavigate": "Выбор",
+    "hintSelect": "Открыть",
+    "hintClose": "Закрыть",
+    "groups": {
+      "actions": "Быстрые действия",
+      "navigation": "Навигация",
+      "transactions": "Операции",
+      "accounts": "Счета",
+      "categories": "Категории",
+      "goals": "Цели",
+      "debts": "Долги"
+    },
+    "actions": {
+      "newOperation": "Новая операция",
+      "newOperationSub": "Открыть быстрый ввод с калькулятором",
+      "enablePrivacy": "Включить Privacy Blur",
+      "disablePrivacy": "Выключить Privacy Blur",
+      "switchToLight": "Светлая тема",
+      "switchToDark": "Тёмная тема",
+      "switchLocale": "Сменить язык",
+      "exportJson": "Экспорт JSON-бэкапа",
+      "exportCsv": "Экспорт операций в CSV"
+    },
+    "nav": {
+      "wrapped": "Итоги года (Wrapped)"
+    }
   }
 }

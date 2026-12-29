@@ -14,6 +14,7 @@ import {
   LogOut,
   Moon,
   Plus,
+  Search,
   Settings,
   Shield,
   Sun,
@@ -36,6 +37,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
+import { CommandPalette } from "./command-palette";
 import { LiquidNavIndicator } from "./liquid-nav-indicator";
 import { notifyRouteChanged, TransitionLink } from "./transition-link";
 
@@ -308,7 +310,18 @@ function AppShellInner({
   const mobileNavRef = useRef<HTMLElement>(null);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [fabPulsing, setFabPulsing] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteSeq, setPaletteSeq] = useState(0);
+  const [paletteInitialQuery, setPaletteInitialQuery] = useState("");
   const fabPulseTimerRef = useRef<number | null>(null);
+
+  function handlePaletteOpenChange(nextOpen: boolean, nextQuery = "") {
+    if (nextOpen) {
+      setPaletteInitialQuery(nextQuery);
+      setPaletteSeq((n) => n + 1);
+    }
+    setPaletteOpen(nextOpen);
+  }
 
   useEffect(() => {
     return () => {
@@ -479,6 +492,20 @@ function AppShellInner({
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
+              data-testid="command-palette-trigger"
+              onClick={() => handlePaletteOpenChange(true, "")}
+              aria-label={t.commandPalette.openLabel}
+              title={t.commandPalette.openLabel}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)] px-3 text-xs font-semibold text-[var(--strata-text-secondary)] transition hover:border-[var(--strata-border-strong)] hover:text-[var(--strata-text-primary)]"
+            >
+              <Search className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              <kbd className="strata-mono rounded bg-black/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--strata-text-muted)] dark:bg-white/10">
+                ⌘K
+              </kbd>
+            </button>
+
+            <button
+              type="button"
               data-tour="quick-add"
               onClick={handleQuickAddPress}
               className="group inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-[var(--strata-border-strong)] bg-[var(--strata-bg-elevated)]/90 pl-1.5 pr-3.5 text-[13px] font-semibold text-[var(--strata-text-primary)] shadow-xs transition duration-200 hover:border-[var(--strata-accent-brand)]/55 hover:brightness-105 active:scale-[0.96]"
@@ -517,8 +544,18 @@ function AppShellInner({
             </span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <OfflineQueuePill />
+            <button
+              type="button"
+              data-testid="command-palette-trigger-mobile"
+              onClick={() => handlePaletteOpenChange(true, "")}
+              aria-label={t.commandPalette.openLabel}
+              title={t.commandPalette.openLabel}
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)] text-[var(--strata-text-secondary)] transition hover:border-[var(--strata-border-strong)] hover:text-[var(--strata-text-primary)]"
+            >
+              <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
             <PrivacyIconButton />
             <TransitionLink
               href="/settings"
@@ -671,6 +708,14 @@ function AppShellInner({
           <span className="max-w-full truncate">{t.nav.plans}</span>
         </TransitionLink>
       </nav>
+
+      <CommandPalette
+        profile={profile}
+        open={paletteOpen}
+        openSeq={paletteSeq}
+        initialQuery={paletteInitialQuery}
+        onOpenChange={handlePaletteOpenChange}
+      />
     </div>
   );
 }

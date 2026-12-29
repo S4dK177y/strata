@@ -45,6 +45,7 @@
   - **v1.11.0 — Web PWA Offline Mode (`IndexedDB` snapshot cache + FK-ordered mutation queue, minimal shell-only `sw.js`, `OfflineSyncProvider` / `OfflineQueuePill`, `QuickAddDialog` offline fallback & auto `POST /api/v1/sync/push`)** ✅ **Completed & Verified**.
   - **v1.12.0 — Cashflow Forecast 30/90 Days (`Web ⇄ Android`: `forecast.ts` + `CashflowForecastEngine.kt`, recurring/credit/promo-expiry savings interest projection, cash-gap detector, Recharts/Compose `Canvas` charts, Privacy Blur & 5-tab `/plans`)** ✅ **Completed & Verified**.
   - **v1.13.0 — Android Local Room DB Encryption (`net.zetetic:sqlcipher-android:4.22.0` 16 KB page-size + `DatabaseKeyManager` wrapped in `AndroidKeyStore` + safe one-time `SqlCipherMigration` with live `v1.12.0 → v1.13.0` upgrade verification)** ✅ **Completed & Verified**.
+  - **v1.14.0 — Web Keyboard Shortcuts & Command Palette (`Cmd/Ctrl + K`, `?`, `B` Privacy Blur, `G+O/L/C/P/F/S` EN/RU chords, instant entity & debounced tx search, non-admin `/admin` stealth — ALL P2 COMPLETE!)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -197,6 +198,9 @@
   - Added JVM unit tests `DatabaseKeyManagerTest` and `SqlCipherMigrationTest`.
   - Fixed two real-world migration bugs caught during live R8 upgrade QA: `OPEN_READWRITE or CREATE_IF_NECESSARY` + `tempFile.createNewFile()` (`ENOENT` on `ATTACH`), and parameterized `ATTACH` so keys never appear in `SQLiteLog`.
   - Verified full monorepo gate (`0 vulnerabilities`), Android checks + signed ABI-split R8 APKs (`11300002` `9.8M`, `11300000` `16M`, `11300003` `9.9M`, `SIGNATURE_OK`, `ZERO_GMS_OK`), live in-place upgrade `v1.12.0 → v1.13.0` on `pixel-dev-api36` (`v1.12.0` COLD `791ms` → migration start `984ms` → steady-state encrypted COLD `797ms`; `125,000.00 ₽` & `Pre-SQLCipher QA` preserved intact; `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+- **v1.14.0 — Web Keyboard Shortcuts & Command Palette (`Cmd/Ctrl + K`):**
+  - Added pure matcher & RU/EN chord resolver (`apps/web/src/lib/command-palette/command-matcher.ts` + `tests/command-palette.test.ts`), exposed live reference data from `QuickAddProvider`, built native `<dialog>` `CommandPalette` (ARIA `combobox`/`listbox`/`option`, actions/navigation/accounts/categories/goals/debts/debounced `transactions?search=`, non-admin `/admin` stealth, `B` Privacy Blur, `G+O/L/C/P/F/S` chords, `?` help), wired Desktop `⌘K` & Mobile `Search` triggers in `AppShell`, and added EN/RU copy.
+  - Verified full monorepo gate (`version:sync -- --check`, `typecheck`, `lint` `0` errors, `test`, `next build`, `npm audit` `0 vulnerabilities`) and Playwright E2E `7/7` (`v114-command-palette.spec.ts`, `core-user-journey.spec.ts`, `public-and-auth-gates.spec.ts`).
 
 ## QA & Testing Stage Requirements
 - **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**

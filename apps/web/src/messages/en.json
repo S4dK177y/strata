@@ -1313,5 +1313,39 @@
     "savedOfflineToast": "Saved offline — will sync automatically when back online.",
     "syncedToast": "Synced {count} offline changes.",
     "syncFailedToast": "Still offline — changes stay queued."
+  },
+  "commandPalette": {
+    "openLabel": "Search & commands (Ctrl+K)",
+    "placeholder": "Search operations, accounts, goals, or run a command…",
+    "searching": "Searching operations…",
+    "empty": "Nothing matched your search.",
+    "unnamedOperation": "Operation",
+    "searchAllInOperations": "Search \"{query}\" in Operations",
+    "hintNavigate": "Navigate",
+    "hintSelect": "Open",
+    "hintClose": "Close",
+    "groups": {
+      "actions": "Quick actions",
+      "navigation": "Navigation",
+      "transactions": "Operations",
+      "accounts": "Accounts",
+      "categories": "Categories",
+      "goals": "Goals",
+      "debts": "Debts"
+    },
+    "actions": {
+      "newOperation": "New operation",
+      "newOperationSub": "Open Quick Add calculator",
+      "enablePrivacy": "Enable Privacy Blur",
+      "disablePrivacy": "Disable Privacy Blur",
+      "switchToLight": "Switch to light theme",
+      "switchToDark": "Switch to dark theme",
+      "switchLocale": "Switch language",
+      "exportJson": "Export JSON backup",
+      "exportCsv": "Export operations CSV"
+    },
+    "nav": {
+      "wrapped": "Yearly Wrapped"
+    }
   }
 }

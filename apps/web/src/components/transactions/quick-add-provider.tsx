@@ -20,10 +20,15 @@ import { QuickAddDialog, type QuickAddPreset } from "./quick-add-dialog";
 
 interface QuickAddContextValue {
   isOpen: boolean;
+  accounts: Account[];
+  categories: Category[];
+  goals: Goal[];
+  debts: Debt[];
   openQuickAdd: (preset?: QuickAddPreset) => void;
   closeQuickAdd: () => void;
   notifyMutated: () => void;
   registerOnMutated: (listener: () => void) => () => void;
+  refreshReferenceData: () => Promise<void>;
   setReferenceData: (data: {
     accounts?: Account[];
     categories?: Category[];
@@ -221,13 +226,30 @@ export function QuickAddProvider({
   const value = useMemo<QuickAddContextValue>(
     () => ({
       isOpen: open,
+      accounts,
+      categories,
+      goals,
+      debts,
       openQuickAdd,
       closeQuickAdd,
       notifyMutated,
       registerOnMutated,
+      refreshReferenceData: fetchReferenceData,
       setReferenceData,
     }),
-    [open, openQuickAdd, closeQuickAdd, notifyMutated, registerOnMutated, setReferenceData]
+    [
+      open,
+      accounts,
+      categories,
+      goals,
+      debts,
+      openQuickAdd,
+      closeQuickAdd,
+      notifyMutated,
+      registerOnMutated,
+      fetchReferenceData,
+      setReferenceData,
+    ]
   );
 
   return (

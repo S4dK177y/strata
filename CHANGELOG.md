@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.14.0] — Web Keyboard Shortcuts & Command Palette (`Cmd/Ctrl + K`)
+### Added
+- **Чистый движок поиска и аккордов (`command-matcher.ts` + `command-palette.test.ts`):** нормализация `ё → е`, многотокенный поиск по названию/подзаголовку/ключам, фильтр редактируемых полей (`input`/`textarea`/`select`/`contentEditable`) и RU/EN физические коды клавиш для `G`-аккордов (`O`/`L`/`C`/`P`/`F`/`S`).
+- **`CommandPalette` (`Cmd/Ctrl + K`, `?`) и глобальные шорткаты (`AppShell`, `QuickAddProvider`):** мгновенный поиск по быстрым действиям (новая операция, `Privacy Blur`, тема, язык, экспорт JSON/CSV), навигации (включая `/plans?tab=forecast` и `/admin` строго для админов), счетам, категориям, целям, долгам и операциям (debounced `180ms` `GET /api/v1/transactions?search=`), плюс `B` (`Privacy Blur`) и `G+O/L/C/P/F/S`.
+- **UI & i18n:** нативный `<dialog>` строго на `--strata-*` токенах с ARIA `combobox`/`listbox`/`option`, компактные триггеры в шапке Desktop (`⌘K`) и Mobile (`360px` без overflow), переводы EN/RU и E2E-тест `v114-command-palette.spec.ts`.
+
+### Changed
+- **Сквозное QA `v1.14.0`:** монорепозиторный гейт (`Version sync OK: v1.14.0`, `build:tokens`, `typecheck`, `lint` `0` ошибок, `test` включая `command-palette.test.ts`, `next build`, `npm audit` `0 vulnerabilities`), Playwright E2E `7/7` (`v114-command-palette.spec.ts` + `core-user-journey.spec.ts` + `public-and-auth-gates.spec.ts`, проверка `Ctrl+K`, поиска операций/счетов/целей/долгов, скрытия `/admin`, `B` Privacy Blur, `G+L` аккорда и `360px`/`412px`/`768px`/`1280px` без overflow), Android `ktlintCheck` / `detekt` / `testDebugUnitTest` / `assembleDebug` под JDK 21.
+
 ## [1.13.0] — Android Local Room Database Encryption (`SQLCipher` + `AndroidKeyStore`)
 ### Added
 - **Шифрование локальной БД Room (`net.zetetic:sqlcipher-android:4.22.0`, 16 KB page-size):** 256-битный случайный ключ генерируется через `SecureRandom`, оборачивается `KeystoreCrypto` (`AES/GCM/NoPadding` в `AndroidKeyStore`) и синхронно сохраняется в `DatabaseKeyManager` (`:core:security`, `MODE_PRIVATE`, `allowBackup="false"`). Используется raw-ключ `x'<64-hex>'` (без PBKDF2 для сохранения быстрого cold start).
