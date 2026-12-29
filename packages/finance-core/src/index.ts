@@ -7,3 +7,4 @@ export * from "./goals";
 export * from "./debts";
 export * from "./wrapped";
 export * from "./currency";
+export * from "./forecast";

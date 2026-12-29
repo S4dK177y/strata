@@ -591,6 +591,7 @@ fun MainShellScreen(
                             PlansScreen(
                                 uiState = plansState,
                                 locale = currentLocale,
+                                exchangeRates = snapshot.exchangeRates,
                                 savingsTabContent = {
                                     SavingsRadarSection(
                                         uiState = capitalState,

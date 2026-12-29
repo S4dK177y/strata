@@ -488,6 +488,17 @@
         "expectedTxMinor": 6,
         "expectedSplits": [2, 4]
       }
+    },
+    "cashflowForecast": {
+      "asOfDate": "2026-01-20",
+      "horizonDays": 90,
+      "startingLiquidMinor": 15000000,
+      "expectedEnding30Minor": 14450000,
+      "expectedHasCashGap30": false,
+      "expectedEnding90Minor": 13520000,
+      "expectedTotalOutflow90Minor": 1700000,
+      "expectedTotalInflow90Minor": 220000,
+      "promoExpiryDropsRate": true
     }
   }
 }

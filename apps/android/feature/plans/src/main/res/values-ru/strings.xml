@@ -3,6 +3,7 @@
     <string name="plans_tab_recurring">Платежи</string>
     <string name="plans_tab_goals">Цели</string>
     <string name="plans_tab_debts">Долги</string>
+    <string name="plans_tab_forecast">Прогноз</string>
 
     <string name="plans_save">Сохранить</string>
     <string name="plans_cancel">Отмена</string>
@@ -156,4 +157,26 @@
         <item quantity="many">Просрочено на %1$d дней</item>
         <item quantity="other">Просрочено на %1$d дней</item>
     </plurals>
+
+    <!-- Cashflow Forecast -->
+    <string name="forecast_title">Прогноз денежного потока</string>
+    <string name="forecast_subtitle">Ожидаемый остаток ликвидных счетов с учётом регулярных платежей, кредиток и процентов.</string>
+    <string name="forecast_days_chip">%1$d дн.</string>
+    <string name="forecast_kpi_start">Ликвидно сейчас</string>
+    <string name="forecast_kpi_end">Остаток в конце</string>
+    <string name="forecast_kpi_inflow">Ожидается плюсов</string>
+    <string name="forecast_kpi_outflow">Ожидается списаний</string>
+    <string name="forecast_chart_title">График ликвидного остатка</string>
+    <string name="forecast_min_line">Минимум %1$s: %2$s</string>
+    <string name="forecast_status_safe">Без разрыва</string>
+    <string name="forecast_status_gap">Риск разрыва</string>
+    <string name="forecast_gap_title">Прогнозируемый кассовый разрыв</string>
+    <string name="forecast_gap_body">Остаток уйдёт в минус %1$s. Максимальный дефицит %2$s: %3$s</string>
+    <string name="forecast_missing_fx">Нет курсов валют (исключено): %1$s</string>
+    <string name="forecast_events_title">Запланированные события (%1$d)</string>
+    <string name="forecast_kind_recurring">Регулярный</string>
+    <string name="forecast_kind_credit">Кредитка</string>
+    <string name="forecast_kind_savings">Проценты</string>
+    <string name="forecast_partial_badge">Остаток</string>
+    <string name="forecast_empty">На выбранном горизонте нет запланированных списаний, платежей по кредиткам и процентов.</string>
 </resources>

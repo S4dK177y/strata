@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.12.0] — Cashflow Forecast 30/90 Days (`Web ⇄ Android`)
+### Added
+- **Чистый движок прогноза денежного потока (`packages/finance-core/src/forecast.ts` + `CashflowForecastEngine.kt` + golden-тесты):** расчёт стартовой ликвидности (`debit`, `cash`, `savings`, `deposit` с FX-конвертацией), будущих регулярных платежей (`weekly`/`monthly`/`quarterly`/`yearly`, пропуск оплаченных и остаток по частичным), платежей по кредиткам (`creditGraceEndDate` / `creditPaymentDueDay` с ограничением по остатку долга) и ожидаемых процентов по копилкам (пересчёт на дату выплаты при истечении промо-ставки), ежедневная кривая на 30/90 дней и детектор кассового разрыва.
+- **Web UI (`CashflowForecastSection`, вкладка «Прогноз» в `/plans`):** переключатель `30/90 дн.`, баннер кассового разрыва, 4 KPI-плитки, Recharts `AreaChart` с нулевой линией и маскировкой Privacy Blur, хронологический список событий, синхронизированный скелет `plans/loading.tsx`, строки RU/EN и E2E-тест `v112-cashflow-forecast.spec.ts`.
+- **Android UI (`CashflowForecastSection.kt`, вкладка `FORECAST` в `PlansScreen`):** горизонтально прокручиваемая панель из 5 вкладок для `360dp`, чистый Compose `Canvas` график с линией нуля и подсветкой разрыва, маскировка Privacy Blur, 2×2 KPI, баннер дефицита, список событий и RU/EN строки.
+
+### Changed
+- **Сквозное QA `v1.12.0`:** `finance-core` `25/25` тестов + `golden-scenarios.json`, монорепозиторный гейт (`Version sync OK: v1.12.0`, `build:tokens`, `typecheck`, `lint` `0` ошибок, `test`, `next build`, `npm audit` `0 vulnerabilities`), Playwright E2E `2/2` (`v112-cashflow-forecast.spec.ts` + `core-user-journey.spec.ts`), Android `ktlintCheck` / `detekt` / `testDebugUnitTest` / `lintDebug` / `assembleDebug` / подписанные ABI-split R8 APK (`11200002`/`11200003`/`11200000`, `SIGNATURE_OK`, `ZERO_GMS_OK`), живое R8 QA на `pixel-dev-api36` (`COLD 1157ms`, `30d`: `7,000 ₽ → −3,483.33 ₽`, `90d`: `7,000 ₽ → −24,449.99 ₽`, падение промо-ставки `20% → 10%` после `23 Jan`, `Privacy Blur` → `••••`, `FLAG_SECURE` ON, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+
 ## [1.11.0] — Web PWA Offline Mode (`IndexedDB` Queue & Auto `sync/push`)
 ### Added
 - **Хранилище и очередь мутаций `IndexedDB` (`offline-db.ts`, `offline-sync-queue.ts` + `offline-queue.test.ts`):** изоляция по `user_id`, кэширование снапшотов счетов/категорий/целей/долгов, сортировка очереди строго в `SYNC_ENTITY_ORDER` (`debts` → `transactions` → `transaction_splits`), коалесцирование повторных правок одного ID, сохранение при сбоях сети с ростом `attempts` и автоочистка при выходе из аккаунта.

@@ -43,6 +43,7 @@
   - **v1.9.0 — Restore/Import from Strata JSON `v1.0` Backup (`apply_strata_backup_v1` `SECURITY INVOKER` RPC, `POST /api/v1/import/json`, dry-run preview, 3 conflict strategies, FK & split checks, Web `BackupRestorePanel` + Android `BackupRestoreSection`)** ✅ **Completed & Verified**.
   - **v1.10.0 — Android Local Smart Notifications (`WorkManager`, 0 GMS / 0 FCM: `SmartRemindersPlanner`, `SmartRemindersWorker`, recurring/credit/promo alerts, 1–3d lead time, quiet hours, dedup & Privacy Blur masking)** ✅ **Completed & Verified**.
   - **v1.11.0 — Web PWA Offline Mode (`IndexedDB` snapshot cache + FK-ordered mutation queue, minimal shell-only `sw.js`, `OfflineSyncProvider` / `OfflineQueuePill`, `QuickAddDialog` offline fallback & auto `POST /api/v1/sync/push`)** ✅ **Completed & Verified**.
+  - **v1.12.0 — Cashflow Forecast 30/90 Days (`Web ⇄ Android`: `forecast.ts` + `CashflowForecastEngine.kt`, recurring/credit/promo-expiry savings interest projection, cash-gap detector, Recharts/Compose `Canvas` charts, Privacy Blur & 5-tab `/plans`)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -186,6 +187,10 @@
   - Added minimal shell-only service worker (`apps/web/public/sw.js`) with CSP `worker-src 'self'` and strict `no-cache` exclusions for `/api/*`, `/auth/*`, `/login`, `/mfa-verify`, `/invite`, `/admin`.
   - Added `OfflineSyncProvider` / `OfflineQueuePill` (desktop + mobile headers, `useSyncExternalStore` online tracking, cancellable `setTimeout(0)` init refresh) and offline `QuickAddDialog` fallbacks (atomic debt+tx, normal/split create/edit with split deletes, tx delete).
   - Verified full monorepo gate (`version:sync -- --check`, `typecheck` `5/5`, `lint` `0` errors, `test`, `next build`, `npm audit` `0 vulnerabilities`) and Playwright E2E `7/7` (`v111-offline-queue.spec.ts`, `core-user-journey.spec.ts`, `public-and-auth-gates.spec.ts`).
+- **v1.12.0 — Cashflow Forecast 30/90 Days (`Web ⇄ Android`):**
+  - Added pure forecast engines `packages/finance-core/src/forecast.ts` (`25/25` Vitest + golden vectors) and `apps/android/core/finance/src/main/kotlin/app/strata/core/finance/CashflowForecastEngine.kt` (`CashflowForecastEngineTest`) covering liquid balance projection (FX-aware), recurring payments (`weekly`/`monthly`/`quarterly`/`yearly`, paid skip & partial remainder), credit card grace/min-payment capping, mid-horizon savings promo expiry, and cash-gap detection.
+  - Added Web `CashflowForecastSection` + 5th `"forecast"` tab in `/plans` (`plans/page.tsx`, `plans/loading.tsx`, RU/EN, `e2e/v112-cashflow-forecast.spec.ts`) and Android `CashflowForecastSection.kt` (Compose `Canvas` chart, zero dashed line, Privacy Blur masking, scrollable 5-tab row in `PlansScreen.kt`, EN/RU strings).
+  - Verified full monorepo gate (`npm audit` `0 vulnerabilities`), Playwright E2E `2/2`, Android `ktlintCheck` / `detekt` / `testDebugUnitTest` / `lintDebug` / signed ABI-split R8 APKs (`11200002`/`11200003`/`11200000`, `SIGNATURE_OK`, `ZERO_GMS_OK`), and live R8 QA on `pixel-dev-api36` (`COLD 1157ms`, `30d`/`90d` exact math parity, promo drop `20% → 10%`, `Privacy Blur` → `••••`, `FLAG_SECURE`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
 
 ## QA & Testing Stage Requirements
 - **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**

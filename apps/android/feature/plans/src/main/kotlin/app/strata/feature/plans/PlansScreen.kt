@@ -2,6 +2,7 @@ package app.strata.feature.plans
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -35,6 +37,7 @@ import app.strata.core.data.GoalDraftInput
 import app.strata.core.data.RecurringPaymentDraftInput
 import app.strata.core.designsystem.StrataTheme
 import app.strata.core.finance.DebtDirection
+import app.strata.core.finance.ExchangeRatesConfig
 import app.strata.core.finance.FinanceDebt
 import app.strata.core.finance.FinanceGoal
 import app.strata.core.finance.FinanceRecurringPayment
@@ -75,7 +78,8 @@ fun PlansScreen(
     onPromoteToDebt: (String, DebtDirection, String, Long, String, String) -> Unit,
     onDeleteDebt: (String) -> Unit,
     onOpenQuickAdd: (QuickAddPreset) -> Unit,
-    onEditTransaction: (FinanceTransaction) -> Unit
+    onEditTransaction: (FinanceTransaction) -> Unit,
+    exchangeRates: ExchangeRatesConfig? = null
 ) {
     val colors = StrataTheme.colors
     var recurringEditor by remember { mutableStateOf<Pair<Boolean, FinanceRecurringPayment?>?>(null) }
@@ -87,32 +91,37 @@ fun PlansScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+            modifier =
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             PlansTabPill(
                 label = stringResource(R.string.plans_tab_savings),
                 selected = uiState.selectedTab == PlansTab.SAVINGS,
-                onClick = { onSelectTab(PlansTab.SAVINGS) },
-                modifier = Modifier.weight(1f)
+                onClick = { onSelectTab(PlansTab.SAVINGS) }
             )
             PlansTabPill(
                 label = stringResource(R.string.plans_tab_recurring),
                 selected = uiState.selectedTab == PlansTab.RECURRING,
-                onClick = { onSelectTab(PlansTab.RECURRING) },
-                modifier = Modifier.weight(1f)
+                onClick = { onSelectTab(PlansTab.RECURRING) }
             )
             PlansTabPill(
                 label = stringResource(R.string.plans_tab_goals),
                 selected = uiState.selectedTab == PlansTab.GOALS,
-                onClick = { onSelectTab(PlansTab.GOALS) },
-                modifier = Modifier.weight(1f)
+                onClick = { onSelectTab(PlansTab.GOALS) }
             )
             PlansTabPill(
                 label = stringResource(R.string.plans_tab_debts),
                 selected = uiState.selectedTab == PlansTab.DEBTS,
-                onClick = { onSelectTab(PlansTab.DEBTS) },
-                modifier = Modifier.weight(1f)
+                onClick = { onSelectTab(PlansTab.DEBTS) }
+            )
+            PlansTabPill(
+                label = stringResource(R.string.plans_tab_forecast),
+                selected = uiState.selectedTab == PlansTab.FORECAST,
+                onClick = { onSelectTab(PlansTab.FORECAST) }
             )
         }
 
@@ -163,6 +172,13 @@ fun PlansScreen(
                     onDelete = { deleteTarget = PlansDeleteTarget.Debt(it) },
                     onOpenQuickAdd = onOpenQuickAdd,
                     onEditTransaction = onEditTransaction
+                )
+
+            PlansTab.FORECAST ->
+                CashflowForecastSection(
+                    uiState = uiState,
+                    locale = locale,
+                    exchangeRates = exchangeRates
                 )
         }
     }
@@ -270,7 +286,7 @@ private fun PlansTabPill(label: String, selected: Boolean, onClick: () -> Unit, 
         border = BorderStroke(1.dp, if (selected) colors.accentBrand else colors.borderSubtle)
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(

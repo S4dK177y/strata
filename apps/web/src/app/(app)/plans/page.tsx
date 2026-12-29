@@ -16,7 +16,7 @@ import { getServerSessionGate } from "@/lib/auth/session-gate";
 export const dynamic = "force-dynamic";
 
 function resolveInitialTab(raw: unknown): PlansTab {
-  if (raw === "recurring" || raw === "goals" || raw === "debts") {
+  if (raw === "recurring" || raw === "goals" || raw === "debts" || raw === "forecast") {
     return raw;
   }
   return "savings";
@@ -149,6 +149,7 @@ export default async function PlansPage({
         initialDebts={debts}
         initialTransactions={transactions}
         initialPromoWarningDays={promoWarningDays}
+        exchangeRates={gate.profile.wrapped_settings?.exchangeRates ?? null}
         currentYear={currentYear}
         currentMonth={currentMonth}
         asOfDate={asOfDate}

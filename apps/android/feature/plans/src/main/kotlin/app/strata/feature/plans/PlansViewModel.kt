@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class PlansTab { SAVINGS, RECURRING, GOALS, DEBTS }
+enum class PlansTab { SAVINGS, RECURRING, GOALS, DEBTS, FORECAST }
 
 enum class DebtFilter { ALL, LENT, BORROWED }
 
@@ -52,8 +52,12 @@ data class PlansUiState(
     val asOfDate: String = LocalDate.now().toString(),
     val accounts: List<FinanceAccount> = emptyList(),
     val accountCurrencies: Map<String, String> = emptyMap(),
+    val balances: Map<String, Long> = emptyMap(),
     val categories: List<FinanceCategory> = emptyList(),
     val savingsRules: List<FinanceSavingsRule> = emptyList(),
+    val recurringPayments: List<FinanceRecurringPayment> = emptyList(),
+    val recurringMarks: List<FinanceRecurringPaymentMark> = emptyList(),
+    val transactions: List<FinanceTransaction> = emptyList(),
     val transactionsById: Map<String, FinanceTransaction> = emptyMap(),
     val debtsById: Map<String, FinanceDebt> = emptyMap(),
     val recurringSummary: RecurringMonthSummary =
@@ -317,8 +321,12 @@ constructor(
             asOfDate = asOfDate,
             accounts = a.accounts,
             accountCurrencies = a.accountCurrencies,
+            balances = balances,
             categories = a.categories,
             savingsRules = a.savingsRules,
+            recurringPayments = b.recurringPayments,
+            recurringMarks = b.recurringMarks,
+            transactions = b.transactions,
             transactionsById = b.transactions.associateBy { it.id },
             debtsById = b.debts.associateBy { it.id },
             recurringSummary = recurringSummary,

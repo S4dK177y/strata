@@ -4,10 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import {
   computeAllAccountBalances,
+  computeCashflowForecast,
   computeDebtsLedger,
   computeGoalsPortfolioSummary,
   computeSavingsPortfolioSummary,
   evaluateRecurringPayments,
+  type CashflowForecastHorizon,
+  type ExchangeRatesConfig,
 } from "@strata/finance-core";
 import type {
   Account,
@@ -36,6 +39,7 @@ import {
 } from "@/lib/finance-mappers";
 import { useI18n } from "@/lib/i18n/client";
 import { useSyncedState } from "@/lib/use-synced-state";
+import { CashflowForecastSection } from "./cashflow-forecast-section";
 import { DebtFormDialog } from "./debt-form-dialog";
 import { DebtsSection } from "./debts-section";
 import { GoalFormDialog } from "./goal-form-dialog";
@@ -46,7 +50,7 @@ import { RecurringPaymentsSection } from "./recurring-payments-section";
 import { SavingsRadarSection } from "./savings-radar-section";
 import { SavingsRuleFormDialog } from "./savings-rule-form-dialog";
 
-export type PlansTab = "savings" | "recurring" | "goals" | "debts";
+export type PlansTab = "savings" | "recurring" | "goals" | "debts" | "forecast";
 
 interface PlansClientProps {
   baseCurrency: string;
@@ -61,6 +65,7 @@ interface PlansClientProps {
   initialDebts: Debt[];
   initialTransactions: Transaction[];
   initialPromoWarningDays: number;
+  exchangeRates?: ExchangeRatesConfig | null;
   currentYear: number;
   currentMonth: number;
   asOfDate: string;
@@ -79,6 +84,7 @@ export function PlansClient({
   initialDebts,
   initialTransactions,
   initialPromoWarningDays,
+  exchangeRates = null,
   currentYear,
   currentMonth,
   asOfDate,
@@ -87,6 +93,7 @@ export function PlansClient({
   const { notifyMutated, registerOnMutated, setReferenceData } = useQuickAdd();
 
   const [activeTab, setActiveTab] = useState<PlansTab>(initialTab);
+  const [forecastHorizon, setForecastHorizon] = useState<CashflowForecastHorizon>(30);
   const [accounts, setAccounts] = useSyncedState<Account[]>(initialAccounts);
   const [categories, setCategories] = useSyncedState<Category[]>(initialCategories);
   const [savingsRules, setSavingsRules] = useSyncedState<SavingsRule[]>(initialSavingsRules);
@@ -357,6 +364,34 @@ export function PlansClient({
     [coreDebts, coreTransactions, asOfDate]
   );
 
+  const cashflowForecast = useMemo(
+    () =>
+      computeCashflowForecast({
+        horizonDays: forecastHorizon,
+        asOfDate,
+        accounts: coreAccounts,
+        transactions: coreTransactions,
+        recurringPayments: corePayments,
+        recurringMarks: coreMarks,
+        savingsRules: coreRules,
+        baseCurrency,
+        exchangeRates,
+        precomputedBalances: balances,
+      }),
+    [
+      forecastHorizon,
+      asOfDate,
+      coreAccounts,
+      coreTransactions,
+      corePayments,
+      coreMarks,
+      coreRules,
+      baseCurrency,
+      exchangeRates,
+      balances,
+    ]
+  );
+
   const existingRuleAccountIds = useMemo(
     () => new Set(savingsRules.map((r) => r.account_id)),
     [savingsRules]
@@ -444,7 +479,7 @@ export function PlansClient({
           }
         }}
       >
-        <TabsList className="grid w-full grid-cols-2 sm:inline-grid sm:w-auto sm:grid-cols-4">
+        <TabsList className="grid w-full grid-cols-2 sm:inline-grid sm:w-auto sm:grid-cols-5">
           <TabsTrigger value="savings" className="gap-1.5">
             <span className="truncate">{t.plans.tabs.savings}</span>
             <span className="strata-mono text-[11px] opacity-75">
@@ -481,6 +516,19 @@ export function PlansClient({
               ({debtsSummary.openCount})
             </span>
             {hasDebtAlerts ? (
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--strata-radar-expired)]"
+              />
+            ) : null}
+          </TabsTrigger>
+          <TabsTrigger
+            value="forecast"
+            data-testid="plans-tab-forecast"
+            className="col-span-2 gap-1.5 sm:col-span-1"
+          >
+            <span className="truncate">{t.plans.tabs.forecast}</span>
+            {cashflowForecast.hasCashGap ? (
               <span
                 aria-hidden="true"
                 className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--strata-radar-expired)]"
@@ -541,6 +589,15 @@ export function PlansClient({
             summary={debtsSummary}
             onOpenDebtForm={openDebtForm}
             onRefresh={refreshDebts}
+          />
+        </TabsContent>
+
+        <TabsContent value="forecast" className="space-y-5">
+          <CashflowForecastSection
+            forecast={cashflowForecast}
+            horizonDays={forecastHorizon}
+            onChangeHorizon={setForecastHorizon}
+            baseCurrency={baseCurrency}
           />
         </TabsContent>
       </Tabs>

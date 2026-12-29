@@ -3,6 +3,7 @@
     <string name="plans_tab_recurring">Bills</string>
     <string name="plans_tab_goals">Goals</string>
     <string name="plans_tab_debts">Debts</string>
+    <string name="plans_tab_forecast">Forecast</string>
 
     <string name="plans_save">Save</string>
     <string name="plans_cancel">Cancel</string>
@@ -150,4 +151,26 @@
         <item quantity="one">%1$d day overdue</item>
         <item quantity="other">%1$d days overdue</item>
     </plurals>
+
+    <!-- Cashflow Forecast -->
+    <string name="forecast_title">Cashflow forecast</string>
+    <string name="forecast_subtitle">Projected liquid balance from recurring bills, credit card dues, and expected interest.</string>
+    <string name="forecast_days_chip">%1$dd</string>
+    <string name="forecast_kpi_start">Liquid now</string>
+    <string name="forecast_kpi_end">Projected end</string>
+    <string name="forecast_kpi_inflow">Expected inflow</string>
+    <string name="forecast_kpi_outflow">Expected outflow</string>
+    <string name="forecast_chart_title">Projected liquid balance</string>
+    <string name="forecast_min_line">Lowest on %1$s: %2$s</string>
+    <string name="forecast_status_safe">No cash gap</string>
+    <string name="forecast_status_gap">Cash gap risk</string>
+    <string name="forecast_gap_title">Projected cash gap</string>
+    <string name="forecast_gap_body">Balance dips below zero on %1$s. Deepest shortfall on %2$s: %3$s</string>
+    <string name="forecast_missing_fx">Missing FX rates (excluded): %1$s</string>
+    <string name="forecast_events_title">Scheduled events (%1$d)</string>
+    <string name="forecast_kind_recurring">Recurring</string>
+    <string name="forecast_kind_credit">Credit card</string>
+    <string name="forecast_kind_savings">Interest</string>
+    <string name="forecast_partial_badge">Remainder</string>
+    <string name="forecast_empty">No scheduled bills, credit payments, or interest payouts inside this horizon.</string>
 </resources>
