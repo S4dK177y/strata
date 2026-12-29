@@ -214,6 +214,10 @@ fun MainShellScreen(
     val plansClosedMsg = stringResource(PlansR.string.plans_toast_closed)
     val plansReopenedMsg = stringResource(PlansR.string.plans_toast_reopened)
     val plansTransferredMsg = stringResource(PlansR.string.plans_toast_transferred)
+    val bulkUpdatedFmt = stringResource(OpsR.string.ops_bulk_updated_toast)
+    val bulkDeletedFmt = stringResource(OpsR.string.ops_bulk_deleted_toast)
+    val bulkRestoredFmt = stringResource(OpsR.string.ops_bulk_restored_toast)
+    val bulkUndoLabel = stringResource(OpsR.string.ops_bulk_undo)
 
     fun handleAccrualRun(ruleId: String?) {
         capitalViewModel.runSavingsAccrual(ruleId) { result ->
@@ -467,7 +471,33 @@ fun MainShellScreen(
                                     )
                                 },
                                 onSoftDelete = ::triggerSoftDelete,
-                                onAddClick = { quickAddTarget = QuickAddTarget.New() }
+                                onAddClick = { quickAddTarget = QuickAddTarget.New() },
+                                onEnterSelectionMode = operationsViewModel::enterSelectionMode,
+                                onToggleSelection = operationsViewModel::toggleSelection,
+                                onToggleSelectAll = operationsViewModel::toggleSelectAllVisible,
+                                onClearSelection = operationsViewModel::clearSelection,
+                                onBulkUpdate = { spec ->
+                                    operationsViewModel.bulkUpdate(spec) { count ->
+                                        toastState.show(String.format(bulkUpdatedFmt, count), StrataToastKind.SUCCESS)
+                                    }
+                                },
+                                onBulkDelete = {
+                                    operationsViewModel.bulkDelete { count ->
+                                        toastState.show(
+                                            text = String.format(bulkDeletedFmt, count),
+                                            kind = StrataToastKind.INFO,
+                                            actionLabel = bulkUndoLabel,
+                                            onAction = {
+                                                operationsViewModel.undoLastBulkDelete { restored ->
+                                                    toastState.show(
+                                                        String.format(bulkRestoredFmt, restored),
+                                                        StrataToastKind.SUCCESS
+                                                    )
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
                             )
                         }
 
@@ -1133,13 +1163,35 @@ private fun OverviewTabContent(
                 }
             }
             items(snapshot.recentTransactions, key = { "recent_${it.id}" }) { tx ->
+                val activeSplits = tx.splits.filter { it.deletedAt == null }
+                val isSplit = activeSplits.size >= 2
+                val splitNames =
+                    if (isSplit) {
+                        activeSplits.mapNotNull { sp -> sp.categoryId?.let { categoryNames[it] } }
+                            .distinct()
+                            .take(2)
+                    } else {
+                        emptyList()
+                    }
+                val resolvedCategoryName =
+                    if (isSplit) {
+                        splitNames.joinToString(", ").ifBlank { null }
+                    } else {
+                        tx.categoryId?.let { categoryNames[it] }
+                    }
+                val resolvedIconKey =
+                    if (isSplit) {
+                        activeSplits.firstOrNull()?.categoryId?.let { snapshot.categoryIcons[it] }
+                    } else {
+                        tx.categoryId?.let { snapshot.categoryIcons[it] }
+                    }
                 RecentTransactionRow(
                     tx = tx,
                     currency = tx.accountFromId?.let { accountCurrencies[it] } ?: snapshot.baseCurrency,
                     baseCurrency = snapshot.baseCurrency,
                     exchangeRates = snapshot.exchangeRates,
-                    categoryName = tx.categoryId?.let { categoryNames[it] },
-                    categoryIconKey = tx.categoryId?.let { snapshot.categoryIcons[it] },
+                    categoryName = resolvedCategoryName,
+                    categoryIconKey = resolvedIconKey,
                     accountFromName = tx.accountFromId?.let { accountNames[it] },
                     accountToName = tx.accountToId?.let { accountNames[it] },
                     locale = locale,

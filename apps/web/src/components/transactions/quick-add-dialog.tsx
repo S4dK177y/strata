@@ -28,6 +28,12 @@ import type {
   TransactionStatus,
   TransactionType,
 } from "@strata/api-contract";
+import {
+  ReceiptSplitEditor,
+  computeSplitRowsSummary,
+  createSplitDraftRow,
+  type SplitDraftRow,
+} from "@/components/transactions/receipt-split-editor";
 import { AmountText } from "@/components/ui/amount-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -205,6 +211,23 @@ function QuickAddFormBody({
   const [categoryId, setCategoryId] = useState<string>(
     editingTx ? editingTx.category_id ?? "" : preset?.categoryId ?? ""
   );
+  const initialActiveSplits = useMemo(
+    () => (editingTx?.splits ?? []).filter((s) => !s.deleted_at),
+    [editingTx]
+  );
+  const hadExistingSplits = initialActiveSplits.length >= 2;
+  const [splitEnabled, setSplitEnabled] = useState<boolean>(hadExistingSplits);
+  const [splitRows, setSplitRows] = useState<SplitDraftRow[]>(() =>
+    initialActiveSplits.length >= 2
+      ? initialActiveSplits.map((s) =>
+          createSplitDraftRow({
+            categoryId: s.category_id ?? "",
+            amountExpr: minorToEditableInput(s.amount_minor),
+            comment: s.comment ?? "",
+          })
+        )
+      : []
+  );
   const [goalId, setGoalId] = useState<string>(
     editingTx ? editingTx.goal_id ?? "" : preset?.goalId ?? ""
   );
@@ -313,6 +336,7 @@ function QuickAddFormBody({
       setAccountToId("");
       if (!nextMeta.categoryFilter) {
         setCategoryId("");
+        setSplitEnabled(false);
       } else if (categoryId) {
         const cat = activeCategories.find((c) => c.id === categoryId);
         const expectedKind = nextMeta.categoryFilter === "expense" ? "expense" : "income";
@@ -320,6 +344,39 @@ function QuickAddFormBody({
           setCategoryId("");
         }
       }
+      if (nextMeta.categoryFilter && splitEnabled) {
+        const expectedKind = nextMeta.categoryFilter === "expense" ? "expense" : "income";
+        setSplitRows((prev) =>
+          prev.map((row) => {
+            const cat = activeCategories.find((c) => c.id === row.categoryId);
+            return cat && cat.kind !== expectedKind ? { ...row, categoryId: "" } : row;
+          })
+        );
+      }
+    }
+  }
+
+  function handleToggleSplitMode() {
+    if (!splitEnabled) {
+      if (splitRows.length < 2) {
+        const half =
+          parsedMinor !== null && parsedMinor >= 2 ? Math.floor(parsedMinor / 2) : null;
+        const rest =
+          parsedMinor !== null && half !== null ? parsedMinor - half : null;
+        setSplitRows([
+          createSplitDraftRow({
+            categoryId,
+            amountExpr: half !== null ? minorToEditableInput(half) : "",
+          }),
+          createSplitDraftRow({
+            categoryId: "",
+            amountExpr: rest !== null ? minorToEditableInput(rest) : "",
+          }),
+        ]);
+      }
+      setSplitEnabled(true);
+    } else {
+      setSplitEnabled(false);
     }
   }
 
@@ -468,11 +525,31 @@ function QuickAddFormBody({
         return;
       }
 
+      const isSplitActive = Boolean(typeMeta.categoryFilter) && splitEnabled;
+      let splitsPayload:
+        | Array<{ category_id: string | null; amount_minor: number; comment: string }>
+        | undefined;
+      if (isSplitActive) {
+        const splitSummary = computeSplitRowsSummary(splitRows, parsedMinor);
+        if (!splitSummary.matched) {
+          toast.error(t.transactions.split.validationError);
+          setSubmitting(false);
+          return;
+        }
+        splitsPayload = splitSummary.parsedRows.map((entry) => ({
+          category_id: entry.row.categoryId || null,
+          amount_minor: entry.amountMinor!,
+          comment: entry.row.comment.trim(),
+        }));
+      } else if (isEditing && hadExistingSplits) {
+        splitsPayload = [];
+      }
+
       const payload = {
         occurred_at: localDateTimeInputToIso(occurredAtInput),
         type: txType,
         amount_minor: parsedMinor,
-        category_id: typeMeta.categoryFilter ? categoryId || null : null,
+        category_id: typeMeta.categoryFilter && !isSplitActive ? categoryId || null : null,
         account_from_id: resolvedFrom,
         account_to_id: resolvedTo,
         goal_id: goalId || null,
@@ -480,6 +557,7 @@ function QuickAddFormBody({
         recurring_payment_id: recurringPaymentId,
         comment: comment.trim(),
         status: nextStatus,
+        ...(splitsPayload !== undefined ? { splits: splitsPayload } : {}),
         ...(isEditing ? {} : { source: "web" as const }),
       };
 
@@ -957,60 +1035,81 @@ function QuickAddFormBody({
             </div>
           )}
 
-          {/* Category Wrapped Scrollable Pills Row */}
+          {/* Category Wrapped Scrollable Pills Row OR Multi-Category Split Editor */}
           {typeMeta.categoryFilter ? (
-            <div className="space-y-2 px-3.5 py-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-xs font-medium text-[var(--strata-text-secondary)]">
-                  <Tag className="h-3.5 w-3.5 shrink-0 text-[var(--strata-text-muted)]" strokeWidth={1.75} aria-hidden="true" />
-                  {t.transactions.categoryLabel}
-                </span>
-                <span className="truncate text-xs font-semibold text-[var(--strata-text-primary)]">
-                  {selectedCategoryName}
-                </span>
-              </div>
+            splitEnabled ? (
+              <ReceiptSplitEditor
+                enabled={splitEnabled}
+                onToggle={handleToggleSplitMode}
+                rows={splitRows}
+                onChangeRows={setSplitRows}
+                categories={filteredCategories}
+                totalMinor={parsedMinor}
+                currency={activeCurrency}
+              />
+            ) : (
+              <div className="space-y-2 px-3.5 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-xs font-medium text-[var(--strata-text-secondary)]">
+                    <Tag className="h-3.5 w-3.5 shrink-0 text-[var(--strata-text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                    {t.transactions.categoryLabel}
+                  </span>
+                  <span className="truncate text-xs font-semibold text-[var(--strata-text-primary)]">
+                    {selectedCategoryName}
+                  </span>
+                </div>
 
-              <div className="strata-scroll flex max-h-36 flex-wrap items-center gap-1.5 overflow-y-auto pr-0.5">
-                <button
-                  type="button"
-                  onClick={() => setCategoryId("")}
-                  aria-pressed={categoryId === ""}
-                  className={cn(
-                    "inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-full border px-3 text-xs font-medium transition-colors duration-150",
-                    categoryId === ""
-                      ? "border-[var(--strata-border-strong)] bg-[var(--strata-bg-surface)] text-[var(--strata-text-primary)]"
-                      : "border-[var(--strata-border-subtle)] text-[var(--strata-text-muted)] hover:text-[var(--strata-text-primary)]"
-                  )}
-                >
-                  {t.transactions.noCategory}
-                </button>
-                {filteredCategories.map((cat) => {
-                  const Icon = getCategoryIcon(cat.icon, cat.name);
-                  const selected = categoryId === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setCategoryId(selected ? "" : cat.id)}
-                      aria-pressed={selected}
-                      className={cn(
-                        "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-150",
-                        selected
-                          ? "border-[var(--strata-accent-brand)] bg-[var(--strata-bg-surface)] text-[var(--strata-text-primary)] shadow-xs"
-                          : "border-[var(--strata-border-subtle)] text-[var(--strata-text-secondary)] hover:border-[var(--strata-border-strong)]"
-                      )}
-                    >
-                      <Icon
-                        className="h-3.5 w-3.5 text-[var(--strata-text-muted)]"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <span>{cat.name}</span>
-                    </button>
-                  );
-                })}
+                <div className="strata-scroll flex max-h-36 flex-wrap items-center gap-1.5 overflow-y-auto pr-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setCategoryId("")}
+                    aria-pressed={categoryId === ""}
+                    className={cn(
+                      "inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-full border px-3 text-xs font-medium transition-colors duration-150",
+                      categoryId === ""
+                        ? "border-[var(--strata-border-strong)] bg-[var(--strata-bg-surface)] text-[var(--strata-text-primary)]"
+                        : "border-[var(--strata-border-subtle)] text-[var(--strata-text-muted)] hover:text-[var(--strata-text-primary)]"
+                    )}
+                  >
+                    {t.transactions.noCategory}
+                  </button>
+                  {filteredCategories.map((cat) => {
+                    const Icon = getCategoryIcon(cat.icon, cat.name);
+                    const selected = categoryId === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setCategoryId(selected ? "" : cat.id)}
+                        aria-pressed={selected}
+                        className={cn(
+                          "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-150",
+                          selected
+                            ? "border-[var(--strata-accent-brand)] bg-[var(--strata-bg-surface)] text-[var(--strata-text-primary)] shadow-xs"
+                            : "border-[var(--strata-border-subtle)] text-[var(--strata-text-secondary)] hover:border-[var(--strata-border-strong)]"
+                        )}
+                      >
+                        <Icon
+                          className="h-3.5 w-3.5 text-[var(--strata-text-muted)]"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>{cat.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <ReceiptSplitEditor
+                  enabled={false}
+                  onToggle={handleToggleSplitMode}
+                  rows={splitRows}
+                  onChangeRows={setSplitRows}
+                  categories={filteredCategories}
+                  totalMinor={parsedMinor}
+                  currency={activeCurrency}
+                />
               </div>
-            </div>
+            )
           ) : null}
 
           {/* Date & Quick Day Chips Row */}

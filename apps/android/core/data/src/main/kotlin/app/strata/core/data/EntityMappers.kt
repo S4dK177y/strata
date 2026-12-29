@@ -23,6 +23,7 @@ import app.strata.core.finance.FinanceRecurringPayment
 import app.strata.core.finance.FinanceRecurringPaymentMark
 import app.strata.core.finance.FinanceSavingsRule
 import app.strata.core.finance.FinanceTransaction
+import app.strata.core.finance.FinanceTransactionSplit
 import app.strata.core.finance.FinanceWrappedSettings
 import app.strata.core.finance.GoalPriority
 import app.strata.core.finance.RecurringCadence
@@ -328,7 +329,7 @@ fun DebtEntity.toFinance() = FinanceDebt(
     deletedAt = deletedAt
 )
 
-fun TransactionEntity.toFinance() = FinanceTransaction(
+fun TransactionEntity.toFinance(splits: List<FinanceTransactionSplit> = emptyList()) = FinanceTransaction(
     id = id,
     occurredAt = occurredAt,
     type = TransactionType.fromWireName(type),
@@ -342,7 +343,8 @@ fun TransactionEntity.toFinance() = FinanceTransaction(
     comment = comment,
     status = TransactionStatus.fromWireName(status),
     externalHash = externalHash,
-    deletedAt = deletedAt
+    deletedAt = deletedAt,
+    splits = splits
 )
 
 fun WrappedSettingsDto.toExchangeRatesConfig(): ExchangeRatesConfig? {

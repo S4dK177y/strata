@@ -3,7 +3,78 @@ import {
   convertTransactionsToBase,
   type CurrencyConversionOptions,
 } from "./currency";
-import type { Account, Category, Debt, SafeToSpendCreditMode, Transaction } from "./types";
+import type {
+  Account,
+  Category,
+  Debt,
+  SafeToSpendCreditMode,
+  Transaction,
+  TransactionType,
+} from "./types";
+
+export const SPLITTABLE_TRANSACTION_TYPES: ReadonlySet<TransactionType> = new Set<TransactionType>([
+  "expense",
+  "compensation",
+  "income",
+  "passive_income",
+]);
+
+export const MAX_TRANSACTION_SPLITS = 20;
+
+export type SplitValidationReason =
+  | "unsupported_type"
+  | "too_few_splits"
+  | "too_many_splits"
+  | "non_positive_amount"
+  | "sum_mismatch";
+
+export interface SplitValidationResult {
+  valid: boolean;
+  reason?: SplitValidationReason;
+  sumMinor: number;
+}
+
+export function validateTransactionSplits(
+  type: TransactionType,
+  amountMinor: number,
+  splits: ReadonlyArray<{ amountMinor: number; deletedAt?: string | null }>,
+): SplitValidationResult {
+  const active = splits.filter((s) => !s.deletedAt);
+  if (active.length === 0) {
+    return { valid: true, sumMinor: 0 };
+  }
+  if (!SPLITTABLE_TRANSACTION_TYPES.has(type)) {
+    return { valid: false, reason: "unsupported_type", sumMinor: 0 };
+  }
+  if (active.length < 2) {
+    return {
+      valid: false,
+      reason: "too_few_splits",
+      sumMinor: active.reduce((acc, s) => acc + (Number.isFinite(s.amountMinor) ? Math.trunc(s.amountMinor) : 0), 0),
+    };
+  }
+  if (active.length > MAX_TRANSACTION_SPLITS) {
+    return {
+      valid: false,
+      reason: "too_many_splits",
+      sumMinor: active.reduce((acc, s) => acc + (Number.isFinite(s.amountMinor) ? Math.trunc(s.amountMinor) : 0), 0),
+    };
+  }
+
+  let sumMinor = 0;
+  for (const s of active) {
+    if (!Number.isInteger(s.amountMinor) || s.amountMinor <= 0) {
+      return { valid: false, reason: "non_positive_amount", sumMinor };
+    }
+    sumMinor += s.amountMinor;
+  }
+
+  if (sumMinor !== Math.trunc(amountMinor)) {
+    return { valid: false, reason: "sum_mismatch", sumMinor };
+  }
+
+  return { valid: true, sumMinor };
+}
 
 export function isConfirmedActiveTx(tx: Transaction): boolean {
   return !tx.deletedAt && tx.status === "confirmed";
@@ -353,15 +424,21 @@ export function computeCategoryBreakdown(
   const compByCat = new Map<string, number>();
 
   for (const tx of transactions) {
-    if (!isConfirmedActiveTx(tx) || !tx.categoryId) continue;
+    if (!isConfirmedActiveTx(tx)) continue;
+    if (tx.type !== "expense" && tx.type !== "compensation") continue;
     const ym = extractYearMonth(tx.occurredAt);
     if (ym.year !== year) continue;
     if (month !== null && month !== 0 && ym.month !== month) continue;
 
-    if (tx.type === "expense") {
-      grossByCat.set(tx.categoryId, (grossByCat.get(tx.categoryId) ?? 0) + tx.amountMinor);
-    } else if (tx.type === "compensation") {
-      compByCat.set(tx.categoryId, (compByCat.get(tx.categoryId) ?? 0) + tx.amountMinor);
+    const targetMap = tx.type === "expense" ? grossByCat : compByCat;
+    const activeSplits = (tx.splits ?? []).filter((s) => !s.deletedAt);
+    if (activeSplits.length > 0) {
+      for (const split of activeSplits) {
+        if (!split.categoryId) continue;
+        targetMap.set(split.categoryId, (targetMap.get(split.categoryId) ?? 0) + split.amountMinor);
+      }
+    } else if (tx.categoryId) {
+      targetMap.set(tx.categoryId, (targetMap.get(tx.categoryId) ?? 0) + tx.amountMinor);
     }
   }
 

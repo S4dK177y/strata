@@ -10,6 +10,7 @@ import app.strata.core.database.GoalTransferEntity
 import app.strata.core.database.PendingMutationEntity
 import app.strata.core.database.StrataDatabase
 import app.strata.core.database.TransactionEntity
+import app.strata.core.database.TransactionSplitEntity
 import app.strata.core.finance.FinanceAccount
 import app.strata.core.finance.FinanceCategory
 import app.strata.core.finance.FinanceDebt
@@ -27,6 +28,7 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 internal fun nextMonotonicUpdatedAt(previousUpdatedAt: String?, now: Instant = Instant.now()): String {
@@ -48,6 +50,13 @@ private fun TransactionType.isDebtType(): Boolean = this == TransactionType.DEBT
     this == TransactionType.DEBT_BORROWED ||
     this == TransactionType.DEBT_PAID_BACK
 
+data class TransactionSplitDraftInput(
+    val id: String? = null,
+    val categoryId: String? = null,
+    val amountMinor: Long,
+    val comment: String = ""
+)
+
 data class TransactionDraftInput(
     val occurredAt: String,
     val type: TransactionType,
@@ -61,7 +70,8 @@ data class TransactionDraftInput(
     val comment: String = "",
     val status: TransactionStatus = TransactionStatus.CONFIRMED,
     val createDebtCounterparty: String? = null,
-    val createDebtDueDate: String? = null
+    val createDebtDueDate: String? = null,
+    val splits: List<TransactionSplitDraftInput>? = null
 )
 
 @Singleton
@@ -114,7 +124,15 @@ constructor(
         database.debtDao().observeActive().map { list -> list.map { it.toFinance() } }
 
     val transactions: Flow<List<FinanceTransaction>> =
-        database.transactionDao().observeActive().map { list -> list.map { it.toFinance() } }
+        combine(
+            database.transactionDao().observeActive(),
+            database.transactionSplitDao().observeActive()
+        ) { txs, splits ->
+            val byTx = splits.groupBy { it.transactionId }
+            txs.map { tx ->
+                tx.toFinance(splits = byTx[tx.id].orEmpty().map { it.toFinance() })
+            }
+        }
 
     val pendingMutationsCount: Flow<Int> = database.pendingMutationDao().observeCount()
 
@@ -220,6 +238,8 @@ constructor(
                 null
             }
 
+        val incomingSplits =
+            input.splits?.takeIf { it.size >= 2 && input.type.allowsCategory() }
         val resolvedComment =
             input.comment.trim().ifBlank { debtEntity?.counterparty.orEmpty() }
         val txEntity =
@@ -229,7 +249,14 @@ constructor(
                 occurredAt = input.occurredAt,
                 type = input.type.wireName,
                 amountMinor = input.amountMinor,
-                categoryId = if (input.type.allowsCategory()) input.categoryId?.takeIf { it.isNotBlank() } else null,
+                categoryId =
+                if (incomingSplits != null) {
+                    null
+                } else if (input.type.allowsCategory()) {
+                    input.categoryId?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                },
                 accountFromId = input.accountFromId?.takeIf { it.isNotBlank() },
                 accountToId =
                 if (input.type == TransactionType.TRANSFER) {
@@ -284,6 +311,33 @@ constructor(
                     createdAtMs = createdAtMs + if (debtEntity != null) 1L else 0L
                 )
             )
+            incomingSplits?.forEachIndexed { idx, sp ->
+                val splitId = sp.id?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+                val splitEntity =
+                    TransactionSplitEntity(
+                        id = splitId,
+                        userId = userId,
+                        transactionId = txId,
+                        categoryId = sp.categoryId?.takeIf { it.isNotBlank() },
+                        amountMinor = sp.amountMinor,
+                        comment = sp.comment.trim(),
+                        createdAt = nowIso,
+                        updatedAt = nowIso,
+                        deletedAt = null
+                    )
+                database.transactionSplitDao().upsert(splitEntity)
+                database.pendingMutationDao().upsert(
+                    PendingMutationEntity(
+                        id = "transaction_splits:$splitId",
+                        entity = "transaction_splits",
+                        entityId = splitId,
+                        operation = "upsert",
+                        payloadJson = encodeTransactionSplitPayload(splitEntity),
+                        updatedAt = nowIso,
+                        createdAtMs = createdAtMs + 10L + idx
+                    )
+                )
+            }
         }
         DeltaSyncWorker.enqueueImmediate(context)
         runCatching { widgetRefreshTrigger.refreshAll() }
@@ -358,6 +412,7 @@ constructor(
     suspend fun updateTransactionOffline(userId: String, transactionId: String, input: TransactionDraftInput): Boolean {
         val existing = database.transactionDao().getById(transactionId) ?: return false
         val updatedAt = nextMonotonicUpdatedAt(existing.updatedAt)
+        val incomingSplits = input.splits?.takeIf { it.size >= 2 && input.type.allowsCategory() }
         val updated =
             TransactionEntity(
                 id = existing.id,
@@ -365,7 +420,14 @@ constructor(
                 occurredAt = input.occurredAt,
                 type = input.type.wireName,
                 amountMinor = input.amountMinor,
-                categoryId = if (input.type.allowsCategory()) input.categoryId?.takeIf { it.isNotBlank() } else null,
+                categoryId =
+                if (incomingSplits != null) {
+                    null
+                } else if (input.type.allowsCategory()) {
+                    input.categoryId?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                },
                 accountFromId = input.accountFromId?.takeIf { it.isNotBlank() },
                 accountToId =
                 if (input.type == TransactionType.TRANSFER) {
@@ -386,6 +448,7 @@ constructor(
                 deletedAt = null
             )
         val payload = encodeTransactionPayload(updated)
+        val nowMs = System.currentTimeMillis()
         database.withTransaction {
             database.transactionDao().upsert(updated)
             database.pendingMutationDao().upsert(
@@ -396,9 +459,54 @@ constructor(
                     operation = "upsert",
                     payloadJson = payload,
                     updatedAt = updatedAt,
-                    createdAtMs = System.currentTimeMillis()
+                    createdAtMs = nowMs
                 )
             )
+            if (input.splits != null) {
+                val oldSplits = database.transactionSplitDao().getActiveForTransaction(updated.id)
+                oldSplits.forEachIndexed { idx, old ->
+                    val delAt = nextMonotonicUpdatedAt(old.updatedAt)
+                    database.transactionSplitDao().upsert(old.copy(deletedAt = delAt, updatedAt = delAt))
+                    database.pendingMutationDao().upsert(
+                        PendingMutationEntity(
+                            id = "transaction_splits:${old.id}",
+                            entity = "transaction_splits",
+                            entityId = old.id,
+                            operation = "delete",
+                            payloadJson = null,
+                            updatedAt = delAt,
+                            createdAtMs = nowMs + 1L + idx
+                        )
+                    )
+                }
+                incomingSplits?.forEachIndexed { idx, sp ->
+                    val spId = UUID.randomUUID().toString()
+                    val spEntity =
+                        TransactionSplitEntity(
+                            id = spId,
+                            userId = userId,
+                            transactionId = updated.id,
+                            categoryId = sp.categoryId?.takeIf { it.isNotBlank() },
+                            amountMinor = sp.amountMinor,
+                            comment = sp.comment.trim(),
+                            createdAt = updatedAt,
+                            updatedAt = updatedAt,
+                            deletedAt = null
+                        )
+                    database.transactionSplitDao().upsert(spEntity)
+                    database.pendingMutationDao().upsert(
+                        PendingMutationEntity(
+                            id = "transaction_splits:$spId",
+                            entity = "transaction_splits",
+                            entityId = spId,
+                            operation = "upsert",
+                            payloadJson = encodeTransactionSplitPayload(spEntity),
+                            updatedAt = updatedAt,
+                            createdAtMs = nowMs + 50L + idx
+                        )
+                    )
+                }
+            }
         }
         DeltaSyncWorker.enqueueImmediate(context)
         runCatching { widgetRefreshTrigger.refreshAll() }
@@ -451,6 +559,7 @@ constructor(
         val existing = database.transactionDao().getById(transactionId) ?: return null
         val updatedAt = nextMonotonicUpdatedAt(existing.updatedAt)
         val tombstone = existing.copy(deletedAt = updatedAt, updatedAt = updatedAt)
+        val nowMs = System.currentTimeMillis()
         database.withTransaction {
             database.transactionDao().upsert(tombstone)
             database.pendingMutationDao().upsert(
@@ -461,9 +570,25 @@ constructor(
                     operation = "delete",
                     payloadJson = null,
                     updatedAt = updatedAt,
-                    createdAtMs = System.currentTimeMillis()
+                    createdAtMs = nowMs
                 )
             )
+            val activeSplits = database.transactionSplitDao().getActiveForTransaction(transactionId)
+            activeSplits.forEachIndexed { idx, sp ->
+                val spUpdatedAt = nextMonotonicUpdatedAt(sp.updatedAt)
+                database.transactionSplitDao().upsert(sp.copy(deletedAt = updatedAt, updatedAt = spUpdatedAt))
+                database.pendingMutationDao().upsert(
+                    PendingMutationEntity(
+                        id = "transaction_splits:${sp.id}",
+                        entity = "transaction_splits",
+                        entityId = sp.id,
+                        operation = "delete",
+                        payloadJson = null,
+                        updatedAt = spUpdatedAt,
+                        createdAtMs = nowMs + 1L + idx
+                    )
+                )
+            }
         }
         DeltaSyncWorker.enqueueImmediate(context)
         runCatching { widgetRefreshTrigger.refreshAll() }
@@ -480,6 +605,8 @@ constructor(
                 updatedAt = updatedAt
             )
         val payload = encodeTransactionPayload(restored)
+        val nowMs = System.currentTimeMillis()
+        val deletedStamp = current?.deletedAt
         database.withTransaction {
             database.transactionDao().upsert(restored)
             database.pendingMutationDao().upsert(
@@ -490,10 +617,54 @@ constructor(
                     operation = "upsert",
                     payloadJson = payload,
                     updatedAt = updatedAt,
-                    createdAtMs = System.currentTimeMillis()
+                    createdAtMs = nowMs
                 )
             )
+            if (!deletedStamp.isNullOrBlank()) {
+                val matchingSplits =
+                    database.transactionSplitDao().getByTransactionAndDeletedAt(restored.id, deletedStamp)
+                matchingSplits.forEachIndexed { idx, sp ->
+                    val spUpdatedAt = nextMonotonicUpdatedAt(sp.updatedAt)
+                    val restoredSp = sp.copy(deletedAt = null, updatedAt = spUpdatedAt)
+                    database.transactionSplitDao().upsert(restoredSp)
+                    database.pendingMutationDao().upsert(
+                        PendingMutationEntity(
+                            id = "transaction_splits:${restoredSp.id}",
+                            entity = "transaction_splits",
+                            entityId = restoredSp.id,
+                            operation = "upsert",
+                            payloadJson = encodeTransactionSplitPayload(restoredSp),
+                            updatedAt = spUpdatedAt,
+                            createdAtMs = nowMs + 1L + idx
+                        )
+                    )
+                }
+            }
         }
+        DeltaSyncWorker.enqueueImmediate(context)
+        runCatching { widgetRefreshTrigger.refreshAll() }
+    }
+
+    suspend fun bulkUpdateTransactionsOffline(ids: Set<String>, spec: BulkUpdateSpec): BulkActionResult {
+        val result = TransactionBulkHelper.bulkUpdate(database, ids, spec)
+        if (result.affectedCount > 0) {
+            DeltaSyncWorker.enqueueImmediate(context)
+            runCatching { widgetRefreshTrigger.refreshAll() }
+        }
+        return result
+    }
+
+    suspend fun bulkSoftDeleteTransactionsOffline(ids: Set<String>): BulkActionResult {
+        val result = TransactionBulkHelper.bulkSoftDelete(database, ids)
+        if (result.affectedCount > 0) {
+            DeltaSyncWorker.enqueueImmediate(context)
+            runCatching { widgetRefreshTrigger.refreshAll() }
+        }
+        return result
+    }
+
+    suspend fun restoreBulkSnapshotOffline(snapshot: BulkUndoSnapshot) {
+        TransactionBulkHelper.restoreSnapshot(database, snapshot)
         DeltaSyncWorker.enqueueImmediate(context)
         runCatching { widgetRefreshTrigger.refreshAll() }
     }

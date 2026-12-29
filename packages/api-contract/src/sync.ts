@@ -29,6 +29,7 @@ import {
   RecurringPaymentSchema,
   SavingsRuleSchema,
   TransactionSchema,
+  TransactionSplitSchema,
 } from "./entities";
 
 export const SYNC_ENTITY_ORDER = [
@@ -41,6 +42,7 @@ export const SYNC_ENTITY_ORDER = [
   "goal_transfers",
   "recurring_payment_marks",
   "transactions",
+  "transaction_splits",
 ] as const;
 
 export const SyncEntityNameSchema = z.enum(SYNC_ENTITY_ORDER).openapi("SyncEntityName");
@@ -77,6 +79,7 @@ export const SyncChangesBundleSchema = z
     recurring_payment_marks: z.array(RecurringPaymentMarkSchema),
     debts: z.array(DebtSchema),
     transactions: z.array(TransactionSchema),
+    transaction_splits: z.array(TransactionSplitSchema).default([]),
   })
   .openapi("SyncChangesBundle");
 export type SyncChangesBundle = z.infer<typeof SyncChangesBundleSchema>;
@@ -232,6 +235,14 @@ export const TransactionUpsertPayloadSchema = z
     }
   });
 
+export const TransactionSplitUpsertPayloadSchema = z.object({
+  transaction_id: z.uuid(),
+  category_id: z.uuid().nullable().default(null),
+  amount_minor: PositiveMinorUnitsSchema,
+  comment: z.string().max(500).default(""),
+  created_at: IsoDateTimeSchema.optional(),
+});
+
 export const SyncUpsertMutationSchema = z
   .discriminatedUnion("entity", [
     z.object({
@@ -296,6 +307,13 @@ export const SyncUpsertMutationSchema = z
       id: z.uuid(),
       updated_at: IsoDateTimeSchema,
       payload: TransactionUpsertPayloadSchema,
+    }),
+    z.object({
+      entity: z.literal("transaction_splits"),
+      operation: z.literal("upsert"),
+      id: z.uuid(),
+      updated_at: IsoDateTimeSchema,
+      payload: TransactionSplitUpsertPayloadSchema,
     }),
   ])
   .openapi("SyncUpsertMutation");

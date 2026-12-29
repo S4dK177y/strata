@@ -262,6 +262,7 @@ export function createSyncRouter(deps: ApiDependencies) {
       recurringPaymentMarks,
       debts,
       transactions,
+      transactionSplits,
     ] = await Promise.all([
       pullEntityDelta(auth.supabase, "accounts", auth.userId, since, limit),
       pullEntityDelta(auth.supabase, "savings_rules", auth.userId, since, limit),
@@ -272,6 +273,7 @@ export function createSyncRouter(deps: ApiDependencies) {
       pullEntityDelta(auth.supabase, "recurring_payment_marks", auth.userId, since, limit),
       pullEntityDelta(auth.supabase, "debts", auth.userId, since, limit),
       pullEntityDelta(auth.supabase, "transactions", auth.userId, since, limit),
+      pullEntityDelta(auth.supabase, "transaction_splits", auth.userId, since, limit),
     ]);
 
     const firstError =
@@ -283,7 +285,8 @@ export function createSyncRouter(deps: ApiDependencies) {
       recurringPayments.error ??
       recurringPaymentMarks.error ??
       debts.error ??
-      transactions.error;
+      transactions.error ??
+      transactionSplits.error;
 
     if (firstError) {
       return c.json({ error: "SYNC_PULL_FAILED", message: firstError }, 500);
@@ -299,6 +302,7 @@ export function createSyncRouter(deps: ApiDependencies) {
       recurringPaymentMarks,
       debts,
       transactions,
+      transactionSplits,
     ];
     const hasMore = allResults.some((res) => res.hasMore);
 
@@ -332,6 +336,10 @@ export function createSyncRouter(deps: ApiDependencies) {
         recurringPaymentMarks.rows as SyncChangesBundle["recurring_payment_marks"],
       debts: debts.rows as SyncChangesBundle["debts"],
       transactions: transactions.rows as SyncChangesBundle["transactions"],
+      transaction_splits: transactionSplits.rows.map((row) => ({
+        ...row,
+        amount_minor: Number(row.amount_minor),
+      })) as SyncChangesBundle["transaction_splits"],
     };
 
     return c.json(
@@ -454,6 +462,41 @@ export function createSyncRouter(deps: ApiDependencies) {
           }
         }
         (restPayload as { is_default?: boolean }).is_default = shouldBeDefault;
+      }
+
+      if (mutation.entity === "transaction_splits") {
+        const { data: txOwner, error: txErr } = await auth.supabase
+          .from("transactions")
+          .select("id")
+          .eq("id", mutation.payload.transaction_id)
+          .eq("user_id", auth.userId)
+          .maybeSingle();
+        if (txErr || !txOwner) {
+          results.push({
+            entity: table,
+            id: mutation.id,
+            status: "rejected",
+            reason: "Referenced transaction does not exist or belongs to another user",
+          });
+          continue;
+        }
+        if (mutation.payload.category_id) {
+          const { data: catOwner, error: catErr } = await auth.supabase
+            .from("categories")
+            .select("id")
+            .eq("id", mutation.payload.category_id)
+            .eq("user_id", auth.userId)
+            .maybeSingle();
+          if (catErr || !catOwner) {
+            results.push({
+              entity: table,
+              id: mutation.id,
+              status: "rejected",
+              reason: "Referenced category does not exist or belongs to another user",
+            });
+            continue;
+          }
+        }
       }
 
       const upsertRow = {

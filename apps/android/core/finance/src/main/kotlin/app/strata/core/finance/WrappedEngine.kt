@@ -122,6 +122,12 @@ object WrappedEngine {
         else -> DisciplineRankKey.LEGEND
     }
 
+    private fun resolveTopPurchaseCategoryId(tx: FinanceTransaction): String? = tx.categoryId
+        ?: tx.splits
+            .filter { it.deletedAt == null && it.categoryId != null }
+            .maxByOrNull { it.amountMinor }
+            ?.categoryId
+
     fun computeYearlyWrapped(
         year: Int,
         accounts: List<FinanceAccount>,
@@ -184,9 +190,10 @@ object WrappedEngine {
 
         val topPurchase =
             topExpenseTx?.let { tx ->
+                val resolvedCategoryId = resolveTopPurchaseCategoryId(tx)
                 WrappedTopPurchase(
                     amountMinor = tx.amountMinor,
-                    categoryName = tx.categoryId?.let { categoryMap[it]?.name } ?: "—",
+                    categoryName = resolvedCategoryId?.let { categoryMap[it]?.name } ?: "—",
                     accountName = tx.accountFromId?.let { accountMap[it]?.name } ?: "—",
                     comment = tx.comment,
                     dateStr = tx.occurredAt.take(10),

@@ -685,10 +685,24 @@ export function OverviewClient({
               <div className="divide-y divide-[var(--strata-border-subtle)]">
                 {recentTransactions.map((tx) => {
                   const meta = TRANSACTION_TYPE_META[tx.type];
+                  const activeSplits = (tx.splits ?? []).filter((s) => !s.deleted_at);
+                  const isSplit = activeSplits.length >= 2;
                   const category = tx.category_id ? categoryMap.get(tx.category_id) : null;
+                  const splitCategoryNames = isSplit
+                    ? activeSplits
+                        .map((s) => (s.category_id ? categoryMap.get(s.category_id)?.name : null))
+                        .filter((n): n is string => Boolean(n))
+                    : [];
+                  const primarySplitCat = isSplit && activeSplits[0]?.category_id
+                    ? categoryMap.get(activeSplits[0].category_id)
+                    : null;
                   const fromAcc = tx.account_from_id ? accountMap.get(tx.account_from_id) : null;
                   const toAcc = tx.account_to_id ? accountMap.get(tx.account_to_id) : null;
-                  const Icon = category ? getCategoryIcon(category.icon, category.name) : meta.icon;
+                  const Icon = primarySplitCat
+                    ? getCategoryIcon(primarySplitCat.icon, primarySplitCat.name)
+                    : category
+                      ? getCategoryIcon(category.icon, category.name)
+                      : meta.icon;
                   const signedMinor = meta.sign === "-" ? -tx.amount_minor : tx.amount_minor;
                   const displayCurrency = fromAcc?.currency ?? profile.base_currency;
 
@@ -704,10 +718,21 @@ export function OverviewClient({
                           <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate text-sm font-semibold text-[var(--strata-text-primary)]">
-                              {category?.name ?? t.transactions.types[tx.type]}
+                              {isSplit
+                                ? splitCategoryNames.slice(0, 2).join(", ") ||
+                                  t.transactions.types[tx.type]
+                                : category?.name ?? t.transactions.types[tx.type]}
                             </span>
+                            {isSplit ? (
+                              <Badge tone="default">
+                                {t.transactions.split.badge.replace(
+                                  "{count}",
+                                  String(activeSplits.length)
+                                )}
+                              </Badge>
+                            ) : null}
                             {tx.status === "draft" ? (
                               <Badge tone="warn">{t.transactions.draftBadge}</Badge>
                             ) : null}

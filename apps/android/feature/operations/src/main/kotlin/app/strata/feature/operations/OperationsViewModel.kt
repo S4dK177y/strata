@@ -2,6 +2,8 @@ package app.strata.feature.operations
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.strata.core.data.BulkUndoSnapshot
+import app.strata.core.data.BulkUpdateSpec
 import app.strata.core.data.FinanceLocalRepository
 import app.strata.core.data.TransactionDraftInput
 import app.strata.core.data.toExchangeRatesConfig
@@ -37,7 +39,9 @@ data class OperationsUiState(
     val goals: List<FinanceGoal> = emptyList(),
     val debts: List<FinanceDebt> = emptyList(),
     val transactions: List<FinanceTransaction> = emptyList(),
-    val exchangeRates: ExchangeRatesConfig? = null
+    val exchangeRates: ExchangeRatesConfig? = null,
+    val selectionMode: Boolean = false,
+    val selectedIds: Set<String> = emptySet()
 )
 
 private data class OpsDataPartA(
@@ -59,7 +63,9 @@ class OperationsViewModel
 @Inject
 constructor(private val financeRepository: FinanceLocalRepository) : ViewModel() {
     private val filterState = MutableStateFlow(OperationsFilterState())
+    private val selectionState = MutableStateFlow<Pair<Boolean, Set<String>>>(false to emptySet())
     private var lastDeletedSnapshot: TransactionEntity? = null
+    private var lastBulkUndoSnapshot: BulkUndoSnapshot? = null
 
     private val dataPartA =
         combine(
@@ -92,7 +98,7 @@ constructor(private val financeRepository: FinanceLocalRepository) : ViewModel()
         }
 
     val uiState: StateFlow<OperationsUiState> =
-        combine(filterState, dataPartA, dataPartB) { filter, partA, partB ->
+        combine(filterState, selectionState, dataPartA, dataPartB) { filter, selection, partA, partB ->
             val balances = BalancesEngine.computeAllAccountBalances(partA.accounts, partB.transactions)
             OperationsUiState(
                 filterState = filter,
@@ -104,7 +110,9 @@ constructor(private val financeRepository: FinanceLocalRepository) : ViewModel()
                 goals = partB.goals,
                 debts = partB.debts,
                 transactions = partB.transactions,
-                exchangeRates = partB.exchangeRates
+                exchangeRates = partB.exchangeRates,
+                selectionMode = selection.first,
+                selectedIds = selection.second
             )
         }.stateIn(
             scope = viewModelScope,
@@ -258,6 +266,58 @@ constructor(private val financeRepository: FinanceLocalRepository) : ViewModel()
                 financeRepository.createTransactionFullOffline(userId, input)
             }
             onSaved()
+        }
+    }
+
+    fun enterSelectionMode(initialId: String? = null) {
+        selectionState.value = true to (initialId?.let { setOf(it) } ?: emptySet())
+    }
+
+    fun toggleSelection(txId: String) {
+        selectionState.update { (_, ids) ->
+            val next = if (txId in ids) ids - txId else ids + txId
+            true to next
+        }
+    }
+
+    fun toggleSelectAllVisible(visibleIds: List<String>) {
+        selectionState.update { (_, ids) ->
+            val next = if (visibleIds.isNotEmpty() && ids.containsAll(visibleIds)) emptySet() else visibleIds.toSet()
+            true to next
+        }
+    }
+
+    fun clearSelection() {
+        selectionState.value = false to emptySet()
+    }
+
+    fun bulkUpdate(spec: BulkUpdateSpec, onDone: (Int) -> Unit) {
+        val ids = selectionState.value.second
+        if (ids.isEmpty()) return
+        clearSelection()
+        viewModelScope.launch {
+            val res = financeRepository.bulkUpdateTransactionsOffline(ids, spec)
+            onDone(res.affectedCount)
+        }
+    }
+
+    fun bulkDelete(onDone: (Int) -> Unit) {
+        val ids = selectionState.value.second
+        if (ids.isEmpty()) return
+        clearSelection()
+        viewModelScope.launch {
+            val res = financeRepository.bulkSoftDeleteTransactionsOffline(ids)
+            lastBulkUndoSnapshot = res.undoSnapshot
+            onDone(res.affectedCount)
+        }
+    }
+
+    fun undoLastBulkDelete(onRestored: (Int) -> Unit) {
+        val snap = lastBulkUndoSnapshot ?: return
+        lastBulkUndoSnapshot = null
+        viewModelScope.launch {
+            financeRepository.restoreBulkSnapshotOffline(snap)
+            onRestored(snap.transactions.size)
         }
     }
 }

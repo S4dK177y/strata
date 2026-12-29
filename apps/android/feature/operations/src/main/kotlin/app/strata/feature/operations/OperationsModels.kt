@@ -93,12 +93,14 @@ object OperationsFilterEngine {
         if (trimmed.isEmpty()) return true
         val needle = trimmed.lowercase()
 
+        val activeSplits = tx.splits.filter { it.deletedAt == null }
         val textMatch =
             tx.comment.lowercase().contains(needle) ||
                 categoryName.lowercase().contains(needle) ||
                 accountFromName.lowercase().contains(needle) ||
                 accountToName.lowercase().contains(needle) ||
-                typeLabel.lowercase().contains(needle)
+                typeLabel.lowercase().contains(needle) ||
+                activeSplits.any { it.comment.lowercase().contains(needle) }
         if (textMatch) return true
 
         val normalizedQuery = needle.replace(" ", "").replace("\u00A0", "").replace(",", ".")
@@ -149,12 +151,27 @@ object OperationsFilterEngine {
                                 tx.accountFromId == state.accountIdFilter ||
                                 tx.accountToId == state.accountIdFilter
                             ) &&
-                        (state.categoryIdFilter == null || tx.categoryId == state.categoryIdFilter) &&
+                        (
+                            state.categoryIdFilter == null ||
+                                tx.categoryId == state.categoryIdFilter ||
+                                tx.splits.any { it.deletedAt == null && it.categoryId == state.categoryIdFilter }
+                            ) &&
                         (state.statusFilter == null || tx.status == state.statusFilter) &&
                         matchesSearch(
                             tx = tx,
                             query = state.searchQuery,
-                            categoryName = tx.categoryId?.let { categoryNames[it] }.orEmpty(),
+                            categoryName =
+                            buildString {
+                                append(tx.categoryId?.let { categoryNames[it] }.orEmpty())
+                                tx.splits.filter { it.deletedAt == null }.forEach { sp ->
+                                    sp.categoryId?.let { cid ->
+                                        categoryNames[cid]?.let { cname ->
+                                            append(' ')
+                                            append(cname)
+                                        }
+                                    }
+                                }
+                            },
                             accountFromName = tx.accountFromId?.let { accountNames[it] }.orEmpty(),
                             accountToName = tx.accountToId?.let { accountNames[it] }.orEmpty(),
                             typeLabel = typeLabels[tx.type] ?: tx.type.wireName

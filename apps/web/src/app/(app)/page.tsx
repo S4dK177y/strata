@@ -17,6 +17,7 @@ import {
   isWithinScheduleWindow,
   resolveWrappedDefaultYear,
 } from "@/lib/feature-flags";
+import { attachSplitsToTransactions } from "@/lib/transaction-splits-server";
 
 export const dynamic = "force-dynamic";
 
@@ -114,7 +115,12 @@ export default async function HomePage() {
   const accounts = (accountsRes.data ?? []) as Account[];
   const categories = (categoriesRes.data ?? []) as Category[];
   const debts = (debtsRes.data ?? []) as Debt[];
-  const transactions = (txRes.data ?? []) as Transaction[];
+  const rawTransactions = (txRes.data ?? []) as Transaction[];
+  const transactions = await attachSplitsToTransactions(
+    gate.supabase,
+    gate.profile.id,
+    rawTransactions
+  );
   const savingsRules = ((rulesRes.data ?? []) as SavingsRule[]).map((r) => ({
     ...r,
     base_rate: Number(r.base_rate),

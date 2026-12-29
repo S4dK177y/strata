@@ -6,11 +6,15 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +31,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -65,6 +71,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.strata.core.data.BulkUpdateSpec
 import app.strata.core.designsystem.AmountText
 import app.strata.core.designsystem.FrostedGlassCard
 import app.strata.core.designsystem.MoneyFormatter
@@ -106,6 +113,12 @@ fun OperationsScreen(
     onConfirmDraft: (FinanceTransaction) -> Unit,
     onSoftDelete: (FinanceTransaction) -> Unit,
     onAddClick: () -> Unit,
+    onEnterSelectionMode: (String?) -> Unit = {},
+    onToggleSelection: (String) -> Unit = {},
+    onToggleSelectAll: (List<String>) -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onBulkUpdate: (BulkUpdateSpec) -> Unit = {},
+    onBulkDelete: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val typeLabels = ALL_TYPES.associateWith { stringResource(transactionTypeMeta(it).labelRes) }
@@ -138,112 +151,164 @@ fun OperationsScreen(
         }
 
     var activePicker by remember { mutableStateOf<ActiveFilterPicker?>(null) }
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 108.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item(key = "ops_header") {
-            OperationsHeaderRow(
-                shownCount = projection.filteredTransactions.size,
-                totalCount = projection.totalInPeriodCount,
-                draftsCount = projection.draftsCount,
-                draftsActive = uiState.filterState.statusFilter == TransactionStatus.DRAFT,
-                onDraftsClick = onToggleDraftsBadge
-            )
+    val visibleIds = remember(projection.filteredTransactions) { projection.filteredTransactions.map { it.id } }
+    val hasDraftSelected =
+        remember(projection.filteredTransactions, uiState.selectedIds) {
+            projection.filteredTransactions.any { it.id in uiState.selectedIds && it.status == TransactionStatus.DRAFT }
         }
 
-        item(key = "ops_kpi_card") {
-            OperationsPeriodKpiCard(
-                filterState = uiState.filterState,
-                projection = projection,
-                baseCurrency = baseCurrency,
-                locale = locale,
-                onPeriodModeChange = onPeriodModeChange,
-                onShiftPeriod = onShiftPeriod
-            )
-            if (projection.missingCurrencies.isNotEmpty()) {
-                StrataBadge(
-                    text = stringResource(
-                        R.string.ops_missing_rates_banner,
-                        projection.missingCurrencies.joinToString(", ")
-                    ),
-                    containerColor = StrataTheme.colors.radarWarn.copy(alpha = 0.16f),
-                    contentColor = StrataTheme.colors.radarWarn,
-                    modifier = Modifier.padding(top = 6.dp)
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding =
+            PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 6.dp,
+                bottom = if (uiState.selectedIds.isNotEmpty()) 176.dp else 108.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "ops_header") {
+                OperationsHeaderRow(
+                    shownCount = projection.filteredTransactions.size,
+                    totalCount = projection.totalInPeriodCount,
+                    draftsCount = projection.draftsCount,
+                    draftsActive = uiState.filterState.statusFilter == TransactionStatus.DRAFT,
+                    selectionMode = uiState.selectionMode,
+                    allVisibleSelected = visibleIds.isNotEmpty() && uiState.selectedIds.containsAll(visibleIds),
+                    hasTransactions = projection.filteredTransactions.isNotEmpty(),
+                    onDraftsClick = onToggleDraftsBadge,
+                    onEnterSelect = { onEnterSelectionMode(null) },
+                    onToggleSelectAll = { onToggleSelectAll(visibleIds) },
+                    onCancelSelect = onClearSelection
                 )
             }
-        }
 
-        item(key = "ops_search_filters") {
-            OperationsSearchAndFilterBlock(
-                filterState = uiState.filterState,
-                projection = projection,
-                accountNames = accountNames,
-                categoryNames = categoryNames,
-                typeLabels = typeLabels,
-                onSearchQueryChange = onSearchQueryChange,
-                onQuickChipClick = onQuickChipClick,
-                onToggleFiltersExpanded = onToggleFiltersExpanded,
-                onOpenPicker = { activePicker = it },
-                onStatusFilterChange = onStatusFilterChange,
-                onResetFilters = onResetFilters
-            )
-        }
-
-        if (uiState.transactions.isEmpty()) {
-            item(key = "ops_empty_all") {
-                OperationsEmptyCard(
-                    title = stringResource(R.string.ops_empty_title),
-                    description = stringResource(R.string.ops_empty_desc),
-                    actionLabel = stringResource(R.string.ops_empty_cta),
-                    isPrimary = true,
-                    onAction = onAddClick
+            item(key = "ops_kpi_card") {
+                OperationsPeriodKpiCard(
+                    filterState = uiState.filterState,
+                    projection = projection,
+                    baseCurrency = baseCurrency,
+                    locale = locale,
+                    onPeriodModeChange = onPeriodModeChange,
+                    onShiftPeriod = onShiftPeriod
                 )
-            }
-        } else if (projection.filteredTransactions.isEmpty()) {
-            item(key = "ops_empty_filtered") {
-                OperationsEmptyCard(
-                    title = stringResource(R.string.ops_empty_filtered_title),
-                    description = stringResource(R.string.ops_empty_filtered_desc),
-                    actionLabel = stringResource(R.string.ops_filters_reset),
-                    isPrimary = false,
-                    onAction = onResetFilters
-                )
-            }
-        } else {
-            for (group in projection.dayGroups) {
-                item(key = "day_header_${group.dateKey}") {
-                    DayGroupHeader(
-                        dateKey = group.dateKey,
-                        dayNetMinor = group.dayNetMinor,
-                        baseCurrency = baseCurrency,
-                        locale = locale
-                    )
-                }
-                items(group.items, key = { it.id }) { tx ->
-                    val txCurrency =
-                        tx.accountFromId?.let { uiState.accountCurrencies[it] } ?: baseCurrency
-                    SwipeableTransactionRow(
-                        tx = tx,
-                        currency = txCurrency,
-                        baseCurrency = baseCurrency,
-                        exchangeRates = uiState.exchangeRates,
-                        locale = locale,
-                        typeLabel = typeLabels[tx.type] ?: tx.type.wireName,
-                        categoryName = tx.categoryId?.let { categoryNames[it] },
-                        categoryIconKey = tx.categoryId?.let { uiState.categoryIcons[it] },
-                        accountFromName = tx.accountFromId?.let { accountNames[it] },
-                        accountToName = tx.accountToId?.let { accountNames[it] },
-                        goalName = tx.goalId?.let { goalNames[it] },
-                        debtName = tx.debtId?.let { debtNames[it] },
-                        onClick = { onTransactionClick(tx) },
-                        onConfirmDraft = { onConfirmDraft(tx) },
-                        onDelete = { onSoftDelete(tx) }
+                if (projection.missingCurrencies.isNotEmpty()) {
+                    StrataBadge(
+                        text = stringResource(
+                            R.string.ops_missing_rates_banner,
+                            projection.missingCurrencies.joinToString(", ")
+                        ),
+                        containerColor = StrataTheme.colors.radarWarn.copy(alpha = 0.16f),
+                        contentColor = StrataTheme.colors.radarWarn,
+                        modifier = Modifier.padding(top = 6.dp)
                     )
                 }
             }
+
+            item(key = "ops_search_filters") {
+                OperationsSearchAndFilterBlock(
+                    filterState = uiState.filterState,
+                    projection = projection,
+                    accountNames = accountNames,
+                    categoryNames = categoryNames,
+                    typeLabels = typeLabels,
+                    onSearchQueryChange = onSearchQueryChange,
+                    onQuickChipClick = onQuickChipClick,
+                    onToggleFiltersExpanded = onToggleFiltersExpanded,
+                    onOpenPicker = { activePicker = it },
+                    onStatusFilterChange = onStatusFilterChange,
+                    onResetFilters = onResetFilters
+                )
+            }
+
+            if (uiState.transactions.isEmpty()) {
+                item(key = "ops_empty_all") {
+                    OperationsEmptyCard(
+                        title = stringResource(R.string.ops_empty_title),
+                        description = stringResource(R.string.ops_empty_desc),
+                        actionLabel = stringResource(R.string.ops_empty_cta),
+                        isPrimary = true,
+                        onAction = onAddClick
+                    )
+                }
+            } else if (projection.filteredTransactions.isEmpty()) {
+                item(key = "ops_empty_filtered") {
+                    OperationsEmptyCard(
+                        title = stringResource(R.string.ops_empty_filtered_title),
+                        description = stringResource(R.string.ops_empty_filtered_desc),
+                        actionLabel = stringResource(R.string.ops_filters_reset),
+                        isPrimary = false,
+                        onAction = onResetFilters
+                    )
+                }
+            } else {
+                for (group in projection.dayGroups) {
+                    item(key = "day_header_${group.dateKey}") {
+                        DayGroupHeader(
+                            dateKey = group.dateKey,
+                            dayNetMinor = group.dayNetMinor,
+                            baseCurrency = baseCurrency,
+                            locale = locale
+                        )
+                    }
+                    items(group.items, key = { it.id }) { tx ->
+                        val txCurrency =
+                            tx.accountFromId?.let { uiState.accountCurrencies[it] } ?: baseCurrency
+                        val activeSplits = tx.splits.filter { it.deletedAt == null }
+                        val primarySplitCatId = activeSplits.takeIf { it.size >= 2 }?.firstOrNull()?.categoryId
+                        SwipeableTransactionRow(
+                            tx = tx,
+                            currency = txCurrency,
+                            baseCurrency = baseCurrency,
+                            exchangeRates = uiState.exchangeRates,
+                            locale = locale,
+                            typeLabel = typeLabels[tx.type] ?: tx.type.wireName,
+                            categoryName = (primarySplitCatId ?: tx.categoryId)?.let { categoryNames[it] },
+                            categoryIconKey = (primarySplitCatId ?: tx.categoryId)?.let { uiState.categoryIcons[it] },
+                            categoryNames = categoryNames,
+                            accountFromName = tx.accountFromId?.let { accountNames[it] },
+                            accountToName = tx.accountToId?.let { accountNames[it] },
+                            goalName = tx.goalId?.let { goalNames[it] },
+                            debtName = tx.debtId?.let { debtNames[it] },
+                            selectionMode = uiState.selectionMode,
+                            selected = tx.id in uiState.selectedIds,
+                            onClick = {
+                                if (uiState.selectionMode) {
+                                    onToggleSelection(tx.id)
+                                } else {
+                                    onTransactionClick(tx)
+                                }
+                            },
+                            onLongClick = { onEnterSelectionMode(tx.id) },
+                            onConfirmDraft = { onConfirmDraft(tx) },
+                            onDelete = { onSoftDelete(tx) }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (uiState.selectionMode && uiState.selectedIds.isNotEmpty()) {
+            OperationsBulkActionBar(
+                selectedCount = uiState.selectedIds.size,
+                hasDraftSelected = hasDraftSelected,
+                categories = uiState.categories,
+                accounts = uiState.accounts,
+                onApplyCategory = { catId ->
+                    onBulkUpdate(BulkUpdateSpec(updateCategory = true, categoryId = catId))
+                },
+                onApplyAccount = { accId ->
+                    onBulkUpdate(BulkUpdateSpec(accountFromId = accId))
+                },
+                onConfirmDrafts = {
+                    onBulkUpdate(BulkUpdateSpec(status = TransactionStatus.CONFIRMED))
+                },
+                onDeleteSelected = onBulkDelete,
+                onClearSelection = onClearSelection,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp, vertical = 88.dp)
+            )
         }
     }
 
@@ -300,7 +365,13 @@ private fun OperationsHeaderRow(
     totalCount: Int,
     draftsCount: Int,
     draftsActive: Boolean,
-    onDraftsClick: () -> Unit
+    selectionMode: Boolean = false,
+    allVisibleSelected: Boolean = false,
+    hasTransactions: Boolean = false,
+    onDraftsClick: () -> Unit,
+    onEnterSelect: () -> Unit = {},
+    onToggleSelectAll: () -> Unit = {},
+    onCancelSelect: () -> Unit = {}
 ) {
     val colors = StrataTheme.colors
     Row(
@@ -321,34 +392,74 @@ private fun OperationsHeaderRow(
                 color = colors.textMuted
             )
         }
-        if (draftsCount > 0) {
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = if (draftsActive) colors.radarWarn.copy(alpha = 0.2f) else colors.bgSurface,
-                border =
-                BorderStroke(
-                    1.dp,
-                    if (draftsActive) colors.radarWarn else colors.borderSubtle
-                ),
-                modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(onClick = onDraftsClick)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (!selectionMode && draftsCount > 0) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (draftsActive) colors.radarWarn.copy(alpha = 0.2f) else colors.bgSurface,
+                    border =
+                    BorderStroke(
+                        1.dp,
+                        if (draftsActive) colors.radarWarn else colors.borderSubtle
+                    ),
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(onClick = onDraftsClick)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Schedule,
-                        contentDescription = null,
-                        tint = colors.radarWarn,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = pluralStringResource(R.plurals.ops_drafts_badge, draftsCount, draftsCount),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.radarWarn
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Schedule,
+                            contentDescription = null,
+                            tint = colors.radarWarn,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = pluralStringResource(R.plurals.ops_drafts_badge, draftsCount, draftsCount),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.radarWarn
+                        )
+                    }
+                }
+            }
+            if (hasTransactions) {
+                if (selectionMode) {
+                    TextButton(onClick = onToggleSelectAll) {
+                        Text(
+                            text =
+                            stringResource(
+                                if (allVisibleSelected) R.string.ops_bulk_clear else R.string.ops_bulk_select_all
+                            ),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                    TextButton(onClick = onCancelSelect) {
+                        Text(
+                            text = stringResource(R.string.ops_bulk_cancel),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.textMuted
+                        )
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = colors.bgSurface,
+                        border = BorderStroke(1.dp, colors.borderSubtle),
+                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(onClick = onEnterSelect)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ops_bulk_select),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
         }
@@ -857,6 +968,70 @@ private fun DayGroupHeader(dateKey: String, dayNetMinor: Long, baseCurrency: Str
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+private fun resolveTransactionRowTitle(
+    isSplit: Boolean,
+    activeSplits: List<app.strata.core.finance.FinanceTransactionSplit>,
+    categoryNames: Map<String, String>,
+    categoryName: String?,
+    typeLabel: String
+): String {
+    if (!isSplit) return categoryName ?: typeLabel
+    return activeSplits.mapNotNull { sp -> sp.categoryId?.let { categoryNames[it] } }
+        .distinct()
+        .take(2)
+        .joinToString(", ")
+        .ifBlank { typeLabel }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TransactionSplitChipsRow(
+    splits: List<app.strata.core.finance.FinanceTransactionSplit>,
+    categoryNames: Map<String, String>,
+    currency: String,
+    locale: AppLocale
+) {
+    val colors = StrataTheme.colors
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        StrataBadge(
+            text = stringResource(R.string.ops_split_badge, splits.size),
+            containerColor = colors.bgElevated,
+            contentColor = colors.textSecondary
+        )
+        splits.forEach { sp ->
+            val spCat = sp.categoryId?.let { categoryNames[it] } ?: stringResource(R.string.ops_no_category)
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = colors.bgElevated,
+                border = BorderStroke(1.dp, colors.borderSubtle)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = spCat,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    AmountText(
+                        text = MoneyFormatter.formatMinor(sp.amountMinor, currency, locale),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textPrimary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun SwipeableTransactionRow(
     tx: FinanceTransaction,
@@ -867,11 +1042,15 @@ private fun SwipeableTransactionRow(
     typeLabel: String,
     categoryName: String?,
     categoryIconKey: String?,
+    categoryNames: Map<String, String> = emptyMap(),
     accountFromName: String?,
     accountToName: String?,
     goalName: String?,
     debtName: String?,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
     onConfirmDraft: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -886,7 +1065,7 @@ private fun SwipeableTransactionRow(
     SwipeToDismissBox(
         state = dismissState,
         enableDismissFromStartToEnd = false,
-        enableDismissFromEndToStart = true,
+        enableDismissFromEndToStart = !selectionMode,
         onDismiss = { value ->
             if (value == SwipeToDismissBoxValue.EndToStart) {
                 onDelete()
@@ -918,7 +1097,10 @@ private fun SwipeableTransactionRow(
             } else {
                 iconForTransactionType(tx.type)
             }
-        val titleText = categoryName ?: typeLabel
+        val activeSplits = tx.splits.filter { it.deletedAt == null }
+        val isSplit = activeSplits.size >= 2
+        val titleText =
+            resolveTransactionRowTitle(isSplit, activeSplits, categoryNames, categoryName, typeLabel)
         val accountText =
             if (tx.type == TransactionType.TRANSFER) {
                 "${accountFromName ?: stringResource(R.string.ops_no_account)} → " +
@@ -938,17 +1120,21 @@ private fun SwipeableTransactionRow(
 
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = colors.bgSurface,
+            color = if (selected) colors.bgElevated else colors.bgSurface,
             border =
             BorderStroke(
                 1.dp,
-                if (tx.status == TransactionStatus.DRAFT) {
-                    colors.radarWarn.copy(alpha = 0.45f)
-                } else {
-                    colors.borderSubtle
+                when {
+                    selected -> colors.accentBrand
+                    tx.status == TransactionStatus.DRAFT -> colors.radarWarn.copy(alpha = 0.45f)
+                    else -> colors.borderSubtle
                 }
             ),
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick)
+            modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -959,6 +1145,19 @@ private fun SwipeableTransactionRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (selectionMode) {
+                        Icon(
+                            imageVector =
+                            if (selected) {
+                                Icons.Rounded.CheckBox
+                            } else {
+                                Icons.Rounded.CheckBoxOutlineBlank
+                            },
+                            contentDescription = null,
+                            tint = if (selected) colors.accentBrand else colors.textMuted,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                     Box(
                         modifier =
                         Modifier
@@ -1040,6 +1239,15 @@ private fun SwipeableTransactionRow(
                             )
                         }
                     }
+                }
+
+                if (isSplit) {
+                    TransactionSplitChipsRow(
+                        splits = activeSplits,
+                        categoryNames = categoryNames,
+                        currency = currency,
+                        locale = locale
+                    )
                 }
 
                 val hasTags =

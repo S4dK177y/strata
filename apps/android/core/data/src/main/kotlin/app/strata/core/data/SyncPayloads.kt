@@ -11,6 +11,7 @@ import app.strata.core.database.RecurringPaymentMarkEntity
 import app.strata.core.database.SavingsRuleEntity
 import app.strata.core.database.StrataDatabase
 import app.strata.core.database.TransactionEntity
+import app.strata.core.database.TransactionSplitEntity
 import app.strata.core.finance.AccountType
 import app.strata.core.finance.DebtDirection
 import app.strata.core.finance.GoalPriority
@@ -148,6 +149,25 @@ internal data class SyncTransactionPayload(
     val source: String,
     @SerialName("external_hash") val externalHash: String?,
     @SerialName("created_at") val createdAt: String
+)
+
+@Serializable
+private data class SyncTransactionSplitPayload(
+    @SerialName("transaction_id") val transactionId: String,
+    @SerialName("category_id") val categoryId: String?,
+    @SerialName("amount_minor") val amountMinor: Long,
+    val comment: String,
+    @SerialName("created_at") val createdAt: String
+)
+
+internal fun encodeTransactionSplitPayload(entity: TransactionSplitEntity): String = syncPayloadJson.encodeToString(
+    SyncTransactionSplitPayload(
+        transactionId = entity.transactionId,
+        categoryId = entity.categoryId?.takeIf { it.isNotBlank() },
+        amountMinor = entity.amountMinor,
+        comment = entity.comment,
+        createdAt = entity.createdAt
+    )
 )
 
 internal fun encodeAccountPayload(entity: AccountEntity): String = syncPayloadJson.encodeToString(

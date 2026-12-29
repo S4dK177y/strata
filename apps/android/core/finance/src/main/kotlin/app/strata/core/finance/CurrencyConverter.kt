@@ -205,9 +205,47 @@ object CurrencyConverter {
                             missingTransactionIds.add(tx.id)
                             missingCurrencies.add(srcCurrency)
                         }
-                        tx.copy(amountMinor = 0L)
-                    } else {
+                        tx.copy(
+                            amountMinor = 0L,
+                            splits = tx.splits.map { it.copy(amountMinor = 0L) }
+                        )
+                    } else if (tx.splits.isEmpty()) {
                         tx.copy(amountMinor = conv.amountMinor)
+                    } else {
+                        val convertedSplits =
+                            tx.splits.map { s ->
+                                if (s.deletedAt != null) {
+                                    s
+                                } else {
+                                    s.copy(
+                                        amountMinor = convertMinorAmount(
+                                            s.amountMinor,
+                                            srcCurrency,
+                                            base,
+                                            config
+                                        ).amountMinor
+                                    )
+                                }
+                            }.toMutableList()
+                        var activeSum = 0L
+                        var largestIdx = -1
+                        var largestVal = -1L
+                        convertedSplits.forEachIndexed { idx, s ->
+                            if (s.deletedAt == null) {
+                                activeSum += s.amountMinor
+                                if (s.amountMinor >= largestVal) {
+                                    largestVal = s.amountMinor
+                                    largestIdx = idx
+                                }
+                            }
+                        }
+                        val diff = conv.amountMinor - activeSum
+                        if (diff != 0L && largestIdx >= 0) {
+                            val target = convertedSplits[largestIdx]
+                            convertedSplits[largestIdx] =
+                                target.copy(amountMinor = maxOf(0L, target.amountMinor + diff))
+                        }
+                        tx.copy(amountMinor = conv.amountMinor, splits = convertedSplits)
                     }
                 }
             }

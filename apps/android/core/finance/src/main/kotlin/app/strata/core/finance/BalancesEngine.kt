@@ -302,6 +302,60 @@ object BalancesEngine {
         )
     }
 
+    val SPLITTABLE_TRANSACTION_TYPES: Set<TransactionType> =
+        setOf(
+            TransactionType.EXPENSE,
+            TransactionType.COMPENSATION,
+            TransactionType.INCOME,
+            TransactionType.PASSIVE_INCOME
+        )
+
+    const val MAX_TRANSACTION_SPLITS = 20
+
+    data class SplitValidationResult(val valid: Boolean, val reason: String? = null, val sumMinor: Long = 0L)
+
+    fun validateTransactionSplits(
+        type: TransactionType,
+        amountMinor: Long,
+        splits: List<FinanceTransactionSplit>
+    ): SplitValidationResult {
+        val active = splits.filter { it.deletedAt == null }
+        if (active.isEmpty()) return SplitValidationResult(valid = true, sumMinor = 0L)
+        if (type !in SPLITTABLE_TRANSACTION_TYPES) {
+            return SplitValidationResult(valid = false, reason = "unsupported_type", sumMinor = 0L)
+        }
+        if (active.size < 2) {
+            return SplitValidationResult(
+                valid = false,
+                reason = "too_few_splits",
+                sumMinor = active.sumOf {
+                    it.amountMinor
+                }
+            )
+        }
+        if (active.size > MAX_TRANSACTION_SPLITS) {
+            return SplitValidationResult(
+                valid = false,
+                reason = "too_many_splits",
+                sumMinor = active.sumOf {
+                    it.amountMinor
+                }
+            )
+        }
+        var sum = 0L
+        for (s in active) {
+            if (s.amountMinor <= 0L) {
+                return SplitValidationResult(valid = false, reason = "non_positive_amount", sumMinor = sum)
+            }
+            sum += s.amountMinor
+        }
+        return if (sum == amountMinor) {
+            SplitValidationResult(valid = true, sumMinor = sum)
+        } else {
+            SplitValidationResult(valid = false, reason = "sum_mismatch", sumMinor = sum)
+        }
+    }
+
     fun computeCategoryBreakdown(
         categories: List<FinanceCategory>,
         transactions: List<FinanceTransaction>,
@@ -313,16 +367,22 @@ object BalancesEngine {
         val compByCat = mutableMapOf<String, Long>()
 
         for (tx in transactions) {
-            val catId = tx.categoryId ?: continue
             if (!isConfirmedActiveTx(tx)) continue
+            if (tx.type != TransactionType.EXPENSE && tx.type != TransactionType.COMPENSATION) continue
             val ym = extractYearMonth(tx.occurredAt)
             if (ym.year != year) continue
             if (month != null && month != 0 && ym.month != month) continue
 
-            when (tx.type) {
-                TransactionType.EXPENSE -> grossByCat[catId] = (grossByCat[catId] ?: 0L) + tx.amountMinor
-                TransactionType.COMPENSATION -> compByCat[catId] = (compByCat[catId] ?: 0L) + tx.amountMinor
-                else -> Unit
+            val targetMap = if (tx.type == TransactionType.EXPENSE) grossByCat else compByCat
+            val activeSplits = tx.splits.filter { it.deletedAt == null }
+            if (activeSplits.isNotEmpty()) {
+                for (split in activeSplits) {
+                    val splitCat = split.categoryId ?: continue
+                    targetMap[splitCat] = (targetMap[splitCat] ?: 0L) + split.amountMinor
+                }
+            } else {
+                val catId = tx.categoryId ?: continue
+                targetMap[catId] = (targetMap[catId] ?: 0L) + tx.amountMinor
             }
         }
 

@@ -219,9 +219,44 @@ export function convertTransactionsToBase(
         missingTransactionIds.push(tx.id);
         missingCurrencySet.add(srcCurrency);
       }
-      return { ...tx, amountMinor: 0 };
+      return {
+        ...tx,
+        amountMinor: 0,
+        ...(tx.splits ? { splits: tx.splits.map((s) => ({ ...s, amountMinor: 0 })) } : {}),
+      };
     }
-    return { ...tx, amountMinor: conv.amountMinor };
+    if (!tx.splits || tx.splits.length === 0) {
+      return { ...tx, amountMinor: conv.amountMinor };
+    }
+    const convertedSplits = tx.splits.map((s) =>
+      s.deletedAt
+        ? s
+        : {
+            ...s,
+            amountMinor: convertMinorAmount(s.amountMinor, srcCurrency, base, config).amountMinor,
+          },
+    );
+    let activeSum = 0;
+    let largestIdx = -1;
+    let largestVal = -1;
+    for (let i = 0; i < convertedSplits.length; i += 1) {
+      const s = convertedSplits[i]!;
+      if (s.deletedAt) continue;
+      activeSum += s.amountMinor;
+      if (s.amountMinor >= largestVal) {
+        largestVal = s.amountMinor;
+        largestIdx = i;
+      }
+    }
+    const diff = conv.amountMinor - activeSum;
+    if (diff !== 0 && largestIdx >= 0) {
+      const target = convertedSplits[largestIdx]!;
+      convertedSplits[largestIdx] = {
+        ...target,
+        amountMinor: Math.max(0, target.amountMinor + diff),
+      };
+    }
+    return { ...tx, amountMinor: conv.amountMinor, splits: convertedSplits };
   });
 
   return {

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import type { Account, Category, SavingsRule, Transaction } from "@strata/api-contract";
 import { CapitalClient } from "@/components/capital/capital-client";
 import { getServerSessionGate } from "@/lib/auth/session-gate";
+import { attachSplitsToTransactions } from "@/lib/transaction-splits-server";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +62,12 @@ export default async function CapitalPage({
 
   const accounts = (accountsRes.data ?? []) as Account[];
   const categories = (categoriesRes.data ?? []) as Category[];
-  const transactions = (txRes.data ?? []) as Transaction[];
+  const rawTransactions = (txRes.data ?? []) as Transaction[];
+  const transactions = await attachSplitsToTransactions(
+    gate.supabase,
+    gate.profile.id,
+    rawTransactions
+  );
   const savingsRules = ((rulesRes.data ?? []) as SavingsRule[]).map((r) => ({
     ...r,
     base_rate: Number(r.base_rate),

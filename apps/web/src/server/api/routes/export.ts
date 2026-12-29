@@ -13,8 +13,14 @@ import {
   type RecurringPaymentMark,
   type SavingsRule,
   type Transaction,
+  type TransactionSplit,
 } from "@strata/api-contract";
 import { PROFILE_SELECT_COLUMNS, serializeProfileRow } from "@/lib/auth/profile-serializer";
+import {
+  attachSplitsToTransactions,
+  findSplitTxIdsByCategory,
+  serializeTransactionSplitRow,
+} from "@/lib/transaction-splits-server";
 import { createRequireAuth, requireInviteGate } from "../middleware/auth";
 import type { ApiDependencies, ApiEnv } from "../types";
 
@@ -174,6 +180,12 @@ export function createExportRouter(deps: ApiDependencies) {
       .eq("user_id", auth.userId)
       .order("occurred_at", { ascending: false })
       .order("created_at", { ascending: false });
+    let txSplitsQ = auth.supabase
+      .from("transaction_splits")
+      .select("*")
+      .eq("user_id", auth.userId)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
 
     if (!includeDeleted) {
       accountsQ = accountsQ.is("deleted_at", null);
@@ -185,6 +197,7 @@ export function createExportRouter(deps: ApiDependencies) {
       recurringMarksQ = recurringMarksQ.is("deleted_at", null);
       debtsQ = debtsQ.is("deleted_at", null);
       txQ = txQ.is("deleted_at", null);
+      txSplitsQ = txSplitsQ.is("deleted_at", null);
     }
 
     const [
@@ -198,6 +211,7 @@ export function createExportRouter(deps: ApiDependencies) {
       recurringMarksRes,
       debtsRes,
       txRes,
+      txSplitsRes,
     ] = await Promise.all([
       auth.supabase
         .from("profiles")
@@ -213,6 +227,7 @@ export function createExportRouter(deps: ApiDependencies) {
       recurringMarksQ,
       debtsQ,
       txQ,
+      txSplitsQ,
     ]);
 
     const firstError =
@@ -225,7 +240,8 @@ export function createExportRouter(deps: ApiDependencies) {
       recurringRes.error ??
       recurringMarksRes.error ??
       debtsRes.error ??
-      txRes.error;
+      txRes.error ??
+      txSplitsRes.error;
 
     if (firstError || !profileRes.data) {
       return c.json(
@@ -265,6 +281,7 @@ export function createExportRouter(deps: ApiDependencies) {
         recurring_payment_marks: (recurringMarksRes.data ?? []) as RecurringPaymentMark[],
         debts: (debtsRes.data ?? []) as Debt[],
         transactions: (txRes.data ?? []) as Transaction[],
+        transaction_splits: (txSplitsRes.data ?? []).map(serializeTransactionSplitRow) as TransactionSplit[],
       },
       200
     );
@@ -289,7 +306,20 @@ export function createExportRouter(deps: ApiDependencies) {
 
     if (query.type) txQuery = txQuery.eq("type", query.type);
     if (query.status) txQuery = txQuery.eq("status", query.status);
-    if (query.category_id) txQuery = txQuery.eq("category_id", query.category_id);
+    if (query.category_id) {
+      const splitTxIds = await findSplitTxIdsByCategory(
+        auth.supabase,
+        auth.userId,
+        query.category_id
+      );
+      if (splitTxIds.length > 0) {
+        txQuery = txQuery.or(
+          `category_id.eq.${query.category_id},id.in.(${splitTxIds.join(",")})`
+        );
+      } else {
+        txQuery = txQuery.eq("category_id", query.category_id);
+      }
+    }
     if (query.account_id) {
       txQuery = txQuery.or(
         `account_from_id.eq.${query.account_id},account_to_id.eq.${query.account_id}`
@@ -346,29 +376,69 @@ export function createExportRouter(deps: ApiDependencies) {
       "category",
       "comment",
       "source",
+      "split_id",
     ].join(",");
 
-    const lines = (txRes.data ?? []).map((tx) => {
+    const hydratedTxs = await attachSplitsToTransactions(
+      auth.supabase,
+      auth.userId,
+      (txRes.data ?? []) as Transaction[]
+    );
+
+    const lines: string[] = [];
+    for (const tx of hydratedTxs) {
       const fromAcc = tx.account_from_id ? accountMap.get(tx.account_from_id) : undefined;
       const toAcc = tx.account_to_id ? accountMap.get(tx.account_to_id) : undefined;
-      const categoryName = tx.category_id ? (categoryMap.get(tx.category_id) ?? "") : "";
       const currency = fromAcc?.currency ?? toAcc?.currency ?? baseCurrency;
+      const activeSplits = (tx.splits ?? []).filter((s) => !s.deleted_at);
 
-      return [
-        escapeCsvCell(tx.id),
-        escapeCsvCell(tx.occurred_at),
-        escapeCsvCell(tx.type),
-        escapeCsvCell(tx.status),
-        String(tx.amount_minor),
-        formatMinorExact(tx.amount_minor),
-        escapeCsvCell(currency),
-        escapeCsvCell(fromAcc?.name ?? ""),
-        escapeCsvCell(toAcc?.name ?? ""),
-        escapeCsvCell(categoryName),
-        escapeCsvCell(tx.comment ?? ""),
-        escapeCsvCell(tx.source),
-      ].join(",");
-    });
+      if (activeSplits.length > 0) {
+        for (const split of activeSplits) {
+          if (query.category_id && split.category_id !== query.category_id) continue;
+          const splitCategoryName = split.category_id ? (categoryMap.get(split.category_id) ?? "") : "";
+          const combinedComment = [tx.comment ?? "", split.comment ?? ""]
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .join(" — ");
+          lines.push(
+            [
+              escapeCsvCell(tx.id),
+              escapeCsvCell(tx.occurred_at),
+              escapeCsvCell(tx.type),
+              escapeCsvCell(tx.status),
+              String(split.amount_minor),
+              formatMinorExact(split.amount_minor),
+              escapeCsvCell(currency),
+              escapeCsvCell(fromAcc?.name ?? ""),
+              escapeCsvCell(toAcc?.name ?? ""),
+              escapeCsvCell(splitCategoryName),
+              escapeCsvCell(combinedComment),
+              escapeCsvCell(tx.source),
+              escapeCsvCell(split.id),
+            ].join(",")
+          );
+        }
+      } else {
+        const categoryName = tx.category_id ? (categoryMap.get(tx.category_id) ?? "") : "";
+        lines.push(
+          [
+            escapeCsvCell(tx.id),
+            escapeCsvCell(tx.occurred_at),
+            escapeCsvCell(tx.type),
+            escapeCsvCell(tx.status),
+            String(tx.amount_minor),
+            formatMinorExact(tx.amount_minor),
+            escapeCsvCell(currency),
+            escapeCsvCell(fromAcc?.name ?? ""),
+            escapeCsvCell(toAcc?.name ?? ""),
+            escapeCsvCell(categoryName),
+            escapeCsvCell(tx.comment ?? ""),
+            escapeCsvCell(tx.source),
+            "",
+          ].join(",")
+        );
+      }
+    }
 
     const csvBody = `\uFEFF${[header, ...lines].join("\r\n")}\r\n`;
     const today = new Date().toISOString().slice(0, 10);

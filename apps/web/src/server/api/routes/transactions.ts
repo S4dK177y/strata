@@ -3,6 +3,8 @@ import {
   DeletedEntityResponseSchema,
   EntityIdParamSchema,
   ErrorResponseSchema,
+  TransactionBulkRequestSchema,
+  TransactionBulkResponseSchema,
   TransactionCreateRequestSchema,
   TransactionResponseSchema,
   TransactionsListQuerySchema,
@@ -13,12 +15,20 @@ import {
   TransactionWithDebtCreateRequestSchema,
   TransactionWithDebtResponseSchema,
   validateTransactionDomainRules,
+  validateTransactionSplitsDomainRules,
   z,
   type Debt,
   type Transaction,
+  type TransactionSplit,
 } from "@strata/api-contract";
 import type { Database } from "@/lib/supabase/database.types";
 import type { AppSupabaseClient } from "@/lib/supabase/server";
+import {
+  attachSplitsToTransactions,
+  findSplitTxIdsByCategory,
+  findSplitTxIdsBySearch,
+  serializeTransactionSplitRow,
+} from "@/lib/transaction-splits-server";
 import { createRequireAuth, requireInviteGate } from "../middleware/auth";
 import { AUTH_SECURITY, createSubRouter } from "../router";
 import type { ApiDependencies } from "../types";
@@ -66,14 +76,77 @@ function serializeTransactionRow(row: TransactionRow): Transaction {
   };
 }
 
+const SPLITTABLE_TX_TYPES = new Set<Transaction["type"]>([
+  "expense",
+  "compensation",
+  "income",
+  "passive_income",
+]);
+
 const MergedTransactionInvariantSchema = z
   .object({
     type: TransactionTypeSchema,
     status: TransactionStatusSchema,
     account_from_id: z.uuid().nullable(),
     account_to_id: z.uuid().nullable(),
+    amount_minor: z.int().positive().optional(),
+    splits: z.array(z.object({ amount_minor: z.int().positive() })).optional(),
   })
   .superRefine(validateTransactionDomainRules);
+
+async function verifyCategoryIdsOwned(
+  supabase: AppSupabaseClient,
+  userId: string,
+  categoryIds: ReadonlyArray<string | null | undefined>
+): Promise<boolean> {
+  const unique = Array.from(
+    new Set(categoryIds.filter((id): id is string => Boolean(id)))
+  );
+  if (unique.length === 0) return true;
+  const { data, error } = await supabase
+    .from("categories")
+    .select("id")
+    .eq("user_id", userId)
+    .in("id", unique)
+    .is("deleted_at", null);
+  return !error && (data?.length ?? 0) === unique.length;
+}
+
+const bulkTransactionsRoute = createRoute({
+  method: "post",
+  path: "/transactions/bulk",
+  tags: ["Transactions"],
+  summary: "Bulk update, soft-delete, or restore multiple transactions",
+  security: AUTH_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: TransactionBulkRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: "Bulk operation result",
+      content: { "application/json": { schema: TransactionBulkResponseSchema } },
+    },
+    400: {
+      description: "Validation or reference error",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    401: {
+      description: "Authentication required",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    403: {
+      description: "Invite required",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    500: {
+      description: "Bulk operation failed",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+  },
+});
 
 async function verifyReferenceExists(
   supabase: AppSupabaseClient,
@@ -354,7 +427,20 @@ export function createTransactionsRouter(deps: ApiDependencies) {
     if (query.to) dbQuery = dbQuery.lte("occurred_at", query.to);
     if (query.type) dbQuery = dbQuery.eq("type", query.type);
     if (query.status) dbQuery = dbQuery.eq("status", query.status);
-    if (query.category_id) dbQuery = dbQuery.eq("category_id", query.category_id);
+    if (query.category_id) {
+      const splitTxIds = await findSplitTxIdsByCategory(
+        auth.supabase,
+        auth.userId,
+        query.category_id
+      );
+      if (splitTxIds.length > 0) {
+        dbQuery = dbQuery.or(
+          `category_id.eq.${query.category_id},id.in.(${splitTxIds.join(",")})`
+        );
+      } else {
+        dbQuery = dbQuery.eq("category_id", query.category_id);
+      }
+    }
     if (query.goal_id) dbQuery = dbQuery.eq("goal_id", query.goal_id);
     if (query.debt_id) dbQuery = dbQuery.eq("debt_id", query.debt_id);
     if (query.account_id) {
@@ -363,7 +449,14 @@ export function createTransactionsRouter(deps: ApiDependencies) {
       );
     }
     if (query.search && query.search.length > 0) {
-      dbQuery = dbQuery.ilike("comment", `%${escapeIlikePattern(query.search)}%`);
+      const pattern = escapeIlikePattern(query.search);
+      const splitTxIds = await findSplitTxIdsBySearch(auth.supabase, auth.userId, pattern);
+      if (splitTxIds.length > 0) {
+        const quoted = pattern.replace(/,/g, "");
+        dbQuery = dbQuery.or(`comment.ilike.%${quoted}%,id.in.(${splitTxIds.join(",")})`);
+      } else {
+        dbQuery = dbQuery.ilike("comment", `%${pattern}%`);
+      }
     }
 
     const { data, error, count } = await dbQuery
@@ -375,7 +468,8 @@ export function createTransactionsRouter(deps: ApiDependencies) {
       return c.json({ error: "TRANSACTIONS_LOAD_FAILED", message: error.message }, 500);
     }
 
-    const rows = (data ?? []).map(serializeTransactionRow);
+    const rawRows = (data ?? []).map(serializeTransactionRow);
+    const rows = await attachSplitsToTransactions(auth.supabase, auth.userId, rawRows);
     const total = count ?? rows.length;
     const hasMore = query.offset + rows.length < total;
 
@@ -407,12 +501,30 @@ export function createTransactionsRouter(deps: ApiDependencies) {
       );
     }
 
+    const incomingSplits = body.splits && body.splits.length > 0 ? body.splits : null;
+    if (incomingSplits) {
+      const splitCatsOk = await verifyCategoryIdsOwned(
+        auth.supabase,
+        auth.userId,
+        incomingSplits.map((s) => s.category_id)
+      );
+      if (!splitCatsOk) {
+        return c.json(
+          {
+            error: "INVALID_REFERENCE",
+            message: "One or more split category_id references were not found",
+          },
+          400
+        );
+      }
+    }
+
     const insertRow: Database["public"]["Tables"]["transactions"]["Insert"] = {
       user_id: auth.userId,
       occurred_at: body.occurred_at,
       type: body.type,
       amount_minor: body.amount_minor,
-      category_id: body.category_id,
+      category_id: incomingSplits ? null : body.category_id,
       account_from_id: body.account_from_id,
       account_to_id: body.account_to_id,
       goal_id: body.goal_id,
@@ -450,7 +562,240 @@ export function createTransactionsRouter(deps: ApiDependencies) {
       );
     }
 
-    return c.json({ transaction: serializeTransactionRow(data) }, 201);
+    let createdSplits: TransactionSplit[] | undefined;
+    if (incomingSplits) {
+      const splitRows = incomingSplits.map((s) => ({
+        ...(s.id ? { id: s.id } : {}),
+        user_id: auth.userId,
+        transaction_id: data.id,
+        category_id: s.category_id,
+        amount_minor: s.amount_minor,
+        comment: s.comment,
+      }));
+      const { data: insertedSplits, error: splitError } = await auth.supabase
+        .from("transaction_splits")
+        .insert(splitRows)
+        .select("*");
+      if (splitError || !insertedSplits) {
+        await auth.supabase
+          .from("transactions")
+          .delete()
+          .eq("id", data.id)
+          .eq("user_id", auth.userId);
+        return c.json(
+          {
+            error: "TRANSACTION_SPLITS_CREATE_FAILED",
+            message: splitError?.message ?? "Failed to insert transaction splits",
+          },
+          500
+        );
+      }
+      createdSplits = insertedSplits.map(serializeTransactionSplitRow);
+    }
+
+    const serialized = serializeTransactionRow(data);
+    return c.json(
+      { transaction: createdSplits ? { ...serialized, splits: createdSplits } : serialized },
+      201
+    );
+  });
+
+  router.openapi(bulkTransactionsRoute, async (c) => {
+    const auth = c.get("auth");
+    if (!auth) {
+      return c.json({ error: "UNAUTHORIZED", message: "Authentication required" }, 401);
+    }
+
+    const body = c.req.valid("json");
+    const uniqueIds = Array.from(new Set(body.ids));
+    const nowIso = new Date().toISOString();
+
+    if (body.action === "delete") {
+      const { data: targets, error: fetchErr } = await auth.supabase
+        .from("transactions")
+        .select("id")
+        .eq("user_id", auth.userId)
+        .in("id", uniqueIds)
+        .is("deleted_at", null);
+      if (fetchErr) {
+        return c.json({ error: "BULK_DELETE_FAILED", message: fetchErr.message }, 500);
+      }
+      const affectedIds = (targets ?? []).map((r) => r.id);
+      const affectedSet = new Set(affectedIds);
+      const skippedIds = uniqueIds.filter((id) => !affectedSet.has(id));
+
+      if (affectedIds.length > 0) {
+        const { error: delTxErr } = await auth.supabase
+          .from("transactions")
+          .update({ deleted_at: nowIso })
+          .eq("user_id", auth.userId)
+          .in("id", affectedIds)
+          .is("deleted_at", null);
+        if (delTxErr) {
+          return c.json({ error: "BULK_DELETE_FAILED", message: delTxErr.message }, 500);
+        }
+        await auth.supabase
+          .from("transaction_splits")
+          .update({ deleted_at: nowIso })
+          .eq("user_id", auth.userId)
+          .in("transaction_id", affectedIds)
+          .is("deleted_at", null);
+      }
+
+      return c.json(
+        {
+          updated_count: 0,
+          deleted_count: affectedIds.length,
+          restored_count: 0,
+          affected_ids: affectedIds,
+          skipped_ids: skippedIds,
+        },
+        200
+      );
+    }
+
+    if (body.action === "restore") {
+      const { data: targets, error: fetchErr } = await auth.supabase
+        .from("transactions")
+        .select("id, deleted_at")
+        .eq("user_id", auth.userId)
+        .in("id", uniqueIds)
+        .not("deleted_at", "is", null);
+      if (fetchErr) {
+        return c.json({ error: "BULK_RESTORE_FAILED", message: fetchErr.message }, 500);
+      }
+      const affectedIds = (targets ?? []).map((r) => r.id);
+      const affectedSet = new Set(affectedIds);
+      const skippedIds = uniqueIds.filter((id) => !affectedSet.has(id));
+
+      if (affectedIds.length > 0) {
+        const { error: restoreTxErr } = await auth.supabase
+          .from("transactions")
+          .update({ deleted_at: null })
+          .eq("user_id", auth.userId)
+          .in("id", affectedIds);
+        if (restoreTxErr) {
+          return c.json({ error: "BULK_RESTORE_FAILED", message: restoreTxErr.message }, 500);
+        }
+        for (const t of targets ?? []) {
+          if (t.deleted_at) {
+            await auth.supabase
+              .from("transaction_splits")
+              .update({ deleted_at: null })
+              .eq("user_id", auth.userId)
+              .eq("transaction_id", t.id)
+              .eq("deleted_at", t.deleted_at);
+          }
+        }
+      }
+
+      return c.json(
+        {
+          updated_count: 0,
+          deleted_count: 0,
+          restored_count: affectedIds.length,
+          affected_ids: affectedIds,
+          skipped_ids: skippedIds,
+        },
+        200
+      );
+    }
+
+    // action === "update"
+    const refCheck = await verifyTransactionReferences(auth.supabase, auth.userId, {
+      category_id: body.category_id,
+      account_from_id: body.account_from_id,
+    });
+    if (!refCheck.ok) {
+      return c.json(
+        {
+          error: "INVALID_REFERENCE",
+          message: `Referenced ${refCheck.field} was not found`,
+        },
+        400
+      );
+    }
+
+    const { data: targets, error: fetchErr } = await auth.supabase
+      .from("transactions")
+      .select("id, type, status, account_from_id, account_to_id")
+      .eq("user_id", auth.userId)
+      .in("id", uniqueIds)
+      .is("deleted_at", null);
+    if (fetchErr) {
+      return c.json({ error: "BULK_UPDATE_FAILED", message: fetchErr.message }, 500);
+    }
+
+    const existingById = new Map((targets ?? []).map((r) => [r.id, r]));
+    const validIds: string[] = [];
+    const skippedIds: string[] = [];
+
+    for (const id of uniqueIds) {
+      const row = existingById.get(id);
+      if (!row) {
+        skippedIds.push(id);
+        continue;
+      }
+      const nextStatus = body.status ?? (row.status as Transaction["status"]);
+      const nextAccountFrom =
+        body.account_from_id !== undefined ? body.account_from_id : row.account_from_id;
+      const check = MergedTransactionInvariantSchema.safeParse({
+        type: row.type,
+        status: nextStatus,
+        account_from_id: nextAccountFrom,
+        account_to_id: row.account_to_id,
+      });
+      if (!check.success) {
+        skippedIds.push(id);
+        continue;
+      }
+      if (
+        body.category_id !== undefined &&
+        body.category_id !== null &&
+        !SPLITTABLE_TX_TYPES.has(row.type as Transaction["type"])
+      ) {
+        skippedIds.push(id);
+        continue;
+      }
+      validIds.push(id);
+    }
+
+    if (validIds.length > 0) {
+      const patch: Database["public"]["Tables"]["transactions"]["Update"] = {};
+      if (body.category_id !== undefined) patch.category_id = body.category_id;
+      if (body.account_from_id !== undefined) patch.account_from_id = body.account_from_id;
+      if (body.status !== undefined) patch.status = body.status;
+
+      const { error: updErr } = await auth.supabase
+        .from("transactions")
+        .update(patch)
+        .eq("user_id", auth.userId)
+        .in("id", validIds)
+        .is("deleted_at", null);
+      if (updErr) {
+        return c.json({ error: "BULK_UPDATE_FAILED", message: updErr.message }, 500);
+      }
+
+      if (body.category_id !== undefined) {
+        await auth.supabase
+          .from("transaction_splits")
+          .update({ deleted_at: nowIso })
+          .eq("user_id", auth.userId)
+          .in("transaction_id", validIds)
+          .is("deleted_at", null);
+      }
+    }
+
+    return c.json(
+      {
+        updated_count: validIds.length,
+        deleted_count: 0,
+        restored_count: 0,
+        affected_ids: validIds,
+        skipped_ids: skippedIds,
+      },
+      200
+    );
   });
 
   router.openapi(createTransactionWithDebtRoute, async (c) => {
@@ -615,11 +960,86 @@ export function createTransactionsRouter(deps: ApiDependencies) {
       );
     }
 
+    const nextAmountMinor =
+      body.amount_minor !== undefined ? body.amount_minor : Number(existing.amount_minor);
+
+    const { data: existingSplitRows } = await auth.supabase
+      .from("transaction_splits")
+      .select("*")
+      .eq("user_id", auth.userId)
+      .eq("transaction_id", id)
+      .is("deleted_at", null);
+    const hasExistingSplits = (existingSplitRows?.length ?? 0) > 0;
+
+    if (body.splits === undefined && hasExistingSplits) {
+      if (body.amount_minor !== undefined && body.amount_minor !== Number(existing.amount_minor)) {
+        return c.json(
+          {
+            error: "VALIDATION_ERROR",
+            message: "Transactions with splits must include updated splits when changing amount_minor",
+          },
+          400
+        );
+      }
+      if (body.type !== undefined && !SPLITTABLE_TX_TYPES.has(body.type)) {
+        return c.json(
+          {
+            error: "VALIDATION_ERROR",
+            message: "Clear splits before changing transaction to a non-splittable type",
+          },
+          400
+        );
+      }
+    }
+
+    if (body.splits !== undefined && body.splits.length > 0) {
+      const splitValidation = z
+        .object({
+          type: TransactionTypeSchema,
+          amount_minor: z.int().positive(),
+          splits: z.array(z.object({ amount_minor: z.int().positive() })),
+        })
+        .superRefine(validateTransactionSplitsDomainRules)
+        .safeParse({
+          type: nextType,
+          amount_minor: nextAmountMinor,
+          splits: body.splits,
+        });
+      if (!splitValidation.success) {
+        return c.json(
+          {
+            error: "VALIDATION_ERROR",
+            message: "Transaction split validation failed",
+            details: splitValidation.error.issues,
+          },
+          400
+        );
+      }
+      const splitCatsOk = await verifyCategoryIdsOwned(
+        auth.supabase,
+        auth.userId,
+        body.splits.map((s) => s.category_id)
+      );
+      if (!splitCatsOk) {
+        return c.json(
+          {
+            error: "INVALID_REFERENCE",
+            message: "One or more split category_id references were not found",
+          },
+          400
+        );
+      }
+    }
+
     const patch: Database["public"]["Tables"]["transactions"]["Update"] = {};
     if (body.occurred_at !== undefined) patch.occurred_at = body.occurred_at;
     if (body.type !== undefined) patch.type = body.type;
     if (body.amount_minor !== undefined) patch.amount_minor = body.amount_minor;
-    if (body.category_id !== undefined) patch.category_id = body.category_id;
+    if (body.splits !== undefined && body.splits.length > 0) {
+      patch.category_id = null;
+    } else if (body.category_id !== undefined) {
+      patch.category_id = body.category_id;
+    }
     if (body.account_from_id !== undefined) patch.account_from_id = body.account_from_id;
     if (body.account_to_id !== undefined || (body.type !== undefined && body.type !== "transfer")) {
       patch.account_to_id = nextAccountToId;
@@ -650,7 +1070,54 @@ export function createTransactionsRouter(deps: ApiDependencies) {
       return c.json({ error: "TRANSACTION_NOT_FOUND", message: "Transaction not found" }, 404);
     }
 
-    return c.json({ transaction: serializeTransactionRow(data) }, 200);
+    const nowIso = new Date().toISOString();
+    let finalSplits: TransactionSplit[] | undefined;
+
+    if (body.splits !== undefined) {
+      if (hasExistingSplits) {
+        await auth.supabase
+          .from("transaction_splits")
+          .update({ deleted_at: nowIso })
+          .eq("user_id", auth.userId)
+          .eq("transaction_id", id)
+          .is("deleted_at", null);
+      }
+      if (body.splits.length > 0) {
+        const splitRows = body.splits.map((s) => ({
+          user_id: auth.userId,
+          transaction_id: id,
+          category_id: s.category_id,
+          amount_minor: s.amount_minor,
+          comment: s.comment,
+        }));
+        const { data: insertedSplits, error: splitErr } = await auth.supabase
+          .from("transaction_splits")
+          .insert(splitRows)
+          .select("*");
+        if (splitErr) {
+          return c.json(
+            { error: "TRANSACTION_SPLITS_UPDATE_FAILED", message: splitErr.message },
+            500
+          );
+        }
+        finalSplits = (insertedSplits ?? []).map(serializeTransactionSplitRow);
+      }
+    } else if (body.category_id !== undefined && body.category_id !== null && hasExistingSplits) {
+      await auth.supabase
+        .from("transaction_splits")
+        .update({ deleted_at: nowIso })
+        .eq("user_id", auth.userId)
+        .eq("transaction_id", id)
+        .is("deleted_at", null);
+    } else if (hasExistingSplits && existingSplitRows) {
+      finalSplits = existingSplitRows.map(serializeTransactionSplitRow);
+    }
+
+    const serialized = serializeTransactionRow(data);
+    return c.json(
+      { transaction: finalSplits && finalSplits.length > 0 ? { ...serialized, splits: finalSplits } : serialized },
+      200
+    );
   });
 
   router.openapi(deleteTransactionRoute, async (c) => {
@@ -678,6 +1145,13 @@ export function createTransactionsRouter(deps: ApiDependencies) {
     if (!data || !data.deleted_at) {
       return c.json({ error: "TRANSACTION_NOT_FOUND", message: "Transaction not found" }, 404);
     }
+
+    await auth.supabase
+      .from("transaction_splits")
+      .update({ deleted_at: data.deleted_at })
+      .eq("user_id", auth.userId)
+      .eq("transaction_id", id)
+      .is("deleted_at", null);
 
     return c.json({ id: data.id, deleted_at: data.deleted_at }, 200);
   });

@@ -31,6 +31,7 @@ import {
   rebaseExchangeRates,
   resolveEffectiveRateMicro,
   roundDivJs,
+  validateTransactionSplits,
   type Account,
   type Category,
   type Debt,
@@ -765,5 +766,141 @@ describe("Strata Golden Test Vectors", () => {
     );
     expect(txConv.convertedTransactions[0]?.amountMinor).toBe(180000);
     expect(txConv.missingCurrencies).toEqual([]);
+  });
+
+  it("matches golden receipt split math, fallback, validation, and FX residual reconciliation", () => {
+    const sp = golden.expected.transactionSplits;
+    const cfg = golden.expected.multiCurrency.config as ExchangeRatesConfig;
+
+    const accounts: Account[] = [
+      { id: "acc-sp", name: "Main", type: "debit", currency: "RUB", initialBalanceMinor: sp.accountInitialMinor, creditLimitMinor: 0, isActive: true },
+      { id: "acc-eur", name: "EUR", type: "debit", currency: "EUR", initialBalanceMinor: 50000, creditLimitMinor: 0, isActive: true },
+    ];
+    const categories: Category[] = [
+      { id: "cat-a", name: "Groceries", kind: "expense", isPassive: false, monthlyLimitMinor: null },
+      { id: "cat-b", name: "Household", kind: "expense", isPassive: false, monthlyLimitMinor: null },
+    ];
+    const txs: Transaction[] = [
+      {
+        id: "tx-exp-split",
+        occurredAt: "2026-12-05T12:00:00Z",
+        type: "expense",
+        amountMinor: sp.expenseTx.amountMinor,
+        categoryId: null,
+        accountFromId: "acc-sp",
+        accountToId: null,
+        goalId: null,
+        comment: "Supermarket",
+        status: "confirmed",
+        splits: [
+          { id: "s1", transactionId: "tx-exp-split", categoryId: "cat-a", amountMinor: sp.expenseTx.splitA },
+          { id: "s2", transactionId: "tx-exp-split", categoryId: "cat-b", amountMinor: sp.expenseTx.splitB },
+          { id: "s-del", transactionId: "tx-exp-split", categoryId: "cat-a", amountMinor: 9999, deletedAt: "2026-12-05T12:01:00Z" },
+        ],
+      },
+      {
+        id: "tx-comp-split",
+        occurredAt: "2026-12-06T12:00:00Z",
+        type: "compensation",
+        amountMinor: sp.compensationTx.amountMinor,
+        categoryId: null,
+        accountFromId: "acc-sp",
+        accountToId: null,
+        goalId: null,
+        comment: "Partial refund",
+        status: "confirmed",
+        splits: [
+          { id: "s3", transactionId: "tx-comp-split", categoryId: "cat-a", amountMinor: sp.compensationTx.splitA },
+          { id: "s4", transactionId: "tx-comp-split", categoryId: "cat-b", amountMinor: sp.compensationTx.splitB },
+        ],
+      },
+      {
+        id: "tx-all-deleted-splits",
+        occurredAt: "2026-12-07T12:00:00Z",
+        type: "expense",
+        amountMinor: 1000,
+        categoryId: "cat-a",
+        accountFromId: "acc-sp",
+        accountToId: null,
+        goalId: null,
+        comment: "Unsplit fallback",
+        status: "confirmed",
+        splits: [
+          { id: "s-gone-1", transactionId: "tx-all-deleted-splits", categoryId: "cat-b", amountMinor: 1000, deletedAt: "2026-12-07T12:01:00Z" },
+        ],
+      },
+    ];
+
+    const balances = computeAllAccountBalances(accounts, txs);
+    expect(balances["acc-sp"]).toBe(sp.expectedAccountBalanceMinor - 1000);
+
+    const breakdown = computeCategoryBreakdown(categories, txs, 2026, 12);
+    expect(breakdown.find((c) => c.categoryId === "cat-a")?.netSpentMinor).toBe(sp.expectedNetCatAMinor + 1000);
+    expect(breakdown.find((c) => c.categoryId === "cat-b")?.netSpentMinor).toBe(sp.expectedNetCatBMinor);
+
+    const fxRes = convertTransactionsToBase(
+      [
+        {
+          id: "tx-fx-neg",
+          occurredAt: "2026-12-01T10:00:00Z",
+          type: "expense",
+          amountMinor: sp.fxResidualNegative.txAmountMinor,
+          categoryId: null,
+          accountFromId: "acc-eur",
+          accountToId: null,
+          goalId: null,
+          comment: "FX neg",
+          status: "confirmed",
+          splits: sp.fxResidualNegative.splits.map((amt, i) => ({
+            id: `fn-${i}`,
+            transactionId: "tx-fx-neg",
+            categoryId: i === 0 ? "cat-a" : "cat-b",
+            amountMinor: amt,
+          })),
+        },
+        {
+          id: "tx-fx-pos",
+          occurredAt: "2026-12-02T10:00:00Z",
+          type: "expense",
+          amountMinor: sp.fxResidualPositive.txAmountMinor,
+          categoryId: null,
+          accountFromId: "acc-eur",
+          accountToId: null,
+          goalId: null,
+          comment: "FX pos",
+          status: "confirmed",
+          splits: sp.fxResidualPositive.splits.map((amt, i) => ({
+            id: `fp-${i}`,
+            transactionId: "tx-fx-pos",
+            categoryId: i === 0 ? "cat-a" : "cat-b",
+            amountMinor: amt,
+          })),
+        },
+      ],
+      accounts,
+      sp.fxResidualNegative.to,
+      cfg,
+    );
+    expect(fxRes.convertedTransactions[0]?.amountMinor).toBe(sp.fxResidualNegative.expectedTxMinor);
+    expect(fxRes.convertedTransactions[0]?.splits?.map((s) => s.amountMinor)).toEqual(sp.fxResidualNegative.expectedSplits);
+    expect(fxRes.convertedTransactions[1]?.amountMinor).toBe(sp.fxResidualPositive.expectedTxMinor);
+    expect(fxRes.convertedTransactions[1]?.splits?.map((s) => s.amountMinor)).toEqual(sp.fxResidualPositive.expectedSplits);
+
+    expect(validateTransactionSplits("expense", 50000, []).valid).toBe(true);
+    expect(validateTransactionSplits("expense", 50000, [{ amountMinor: 30000 }, { amountMinor: 20000 }]).valid).toBe(true);
+    expect(validateTransactionSplits("transfer", 50000, [{ amountMinor: 30000 }, { amountMinor: 20000 }]).reason).toBe("unsupported_type");
+    expect(validateTransactionSplits("expense", 50000, [{ amountMinor: 50000 }]).reason).toBe("too_few_splits");
+    expect(validateTransactionSplits("expense", 50000, [{ amountMinor: 50000 }, { amountMinor: 0 }]).reason).toBe("non_positive_amount");
+    expect(validateTransactionSplits("expense", 50000, [{ amountMinor: 30000 }, { amountMinor: 10000 }]).reason).toBe("sum_mismatch");
+
+    const wrapped = computeYearlyWrapped({
+      year: 2026,
+      accounts,
+      categories,
+      transactions: txs,
+      debts: [],
+      currentNetWorthMinor: balances["acc-sp"] ?? 0,
+    });
+    expect(wrapped.topPurchase?.categoryName).toBe("Groceries");
   });
 });

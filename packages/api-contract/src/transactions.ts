@@ -12,12 +12,74 @@ import {
 } from "./common";
 import { DebtSchema, TransactionSchema } from "./entities";
 
+const SPLITTABLE_API_TYPES = new Set<TransactionType>([
+  "expense",
+  "compensation",
+  "income",
+  "passive_income",
+]);
+
+export const TransactionSplitInputSchema = z
+  .object({
+    id: z.uuid().optional(),
+    category_id: z.uuid().nullable().default(null),
+    amount_minor: PositiveMinorUnitsSchema,
+    comment: z.string().trim().max(500).default(""),
+  })
+  .openapi("TransactionSplitInput");
+export type TransactionSplitInput = z.infer<typeof TransactionSplitInputSchema>;
+
+export function validateTransactionSplitsDomainRules(
+  val: {
+    type: TransactionType;
+    amount_minor: number;
+    splits?: ReadonlyArray<{ amount_minor: number }>;
+  },
+  ctx: z.RefinementCtx
+): void {
+  if (!val.splits || val.splits.length === 0) return;
+  if (!SPLITTABLE_API_TYPES.has(val.type)) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Splits are supported only for expense, compensation, income, and passive_income",
+      path: ["splits"],
+    });
+    return;
+  }
+  if (val.splits.length < 2) {
+    ctx.addIssue({
+      code: "custom",
+      message: "At least 2 split lines are required when splitting a transaction",
+      path: ["splits"],
+    });
+    return;
+  }
+  if (val.splits.length > 20) {
+    ctx.addIssue({
+      code: "custom",
+      message: "At most 20 split lines are allowed",
+      path: ["splits"],
+    });
+    return;
+  }
+  const sum = val.splits.reduce((acc, s) => acc + s.amount_minor, 0);
+  if (sum !== val.amount_minor) {
+    ctx.addIssue({
+      code: "custom",
+      message: `Split amounts sum (${sum}) must equal transaction amount_minor (${val.amount_minor})`,
+      path: ["splits"],
+    });
+  }
+}
+
 export function validateTransactionDomainRules(
   val: {
     type: TransactionType;
     status: TransactionStatus;
     account_from_id: string | null;
     account_to_id: string | null;
+    amount_minor?: number;
+    splits?: ReadonlyArray<{ amount_minor: number }>;
   },
   ctx: z.RefinementCtx
 ): void {
@@ -52,6 +114,13 @@ export function validateTransactionDomainRules(
       });
     }
   }
+
+  if (val.amount_minor !== undefined && val.splits && val.splits.length > 0) {
+    validateTransactionSplitsDomainRules(
+      { type: val.type, amount_minor: val.amount_minor, splits: val.splits },
+      ctx
+    );
+  }
 }
 
 export const TransactionCreateRequestSchema = z
@@ -69,6 +138,7 @@ export const TransactionCreateRequestSchema = z
     status: TransactionStatusSchema.default("confirmed"),
     source: TransactionSourceSchema.default("web"),
     external_hash: z.string().trim().min(1).max(255).nullable().default(null),
+    splits: z.array(TransactionSplitInputSchema).max(20).optional(),
   })
   .superRefine(validateTransactionDomainRules)
   .openapi("TransactionCreateRequest");
@@ -88,6 +158,7 @@ export const TransactionUpdateRequestSchema = z
     comment: z.string().trim().max(1000).optional(),
     status: TransactionStatusSchema.optional(),
     external_hash: z.string().trim().min(1).max(255).nullable().optional(),
+    splits: z.array(TransactionSplitInputSchema).max(20).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, {
     message: "At least one field must be provided",
@@ -227,3 +298,47 @@ export const TransactionWithDebtResponseSchema = z
   })
   .openapi("TransactionWithDebtResponse");
 export type TransactionWithDebtResponse = z.infer<typeof TransactionWithDebtResponseSchema>;
+
+export const TransactionBulkUpdateSchema = z
+  .object({
+    action: z.literal("update"),
+    ids: z.array(z.uuid()).min(1).max(200),
+    category_id: z.uuid().nullable().optional(),
+    account_from_id: z.uuid().optional(),
+    status: TransactionStatusSchema.optional(),
+  })
+  .refine(
+    (v) =>
+      v.category_id !== undefined || v.account_from_id !== undefined || v.status !== undefined,
+    { message: "At least one update field (category_id, account_from_id, status) is required" }
+  );
+
+export const TransactionBulkDeleteSchema = z.object({
+  action: z.literal("delete"),
+  ids: z.array(z.uuid()).min(1).max(200),
+});
+
+export const TransactionBulkRestoreSchema = z.object({
+  action: z.literal("restore"),
+  ids: z.array(z.uuid()).min(1).max(200),
+});
+
+export const TransactionBulkRequestSchema = z
+  .discriminatedUnion("action", [
+    TransactionBulkUpdateSchema,
+    TransactionBulkDeleteSchema,
+    TransactionBulkRestoreSchema,
+  ])
+  .openapi("TransactionBulkRequest");
+export type TransactionBulkRequest = z.infer<typeof TransactionBulkRequestSchema>;
+
+export const TransactionBulkResponseSchema = z
+  .object({
+    updated_count: z.int().nonnegative(),
+    deleted_count: z.int().nonnegative(),
+    restored_count: z.int().nonnegative(),
+    affected_ids: z.array(z.uuid()),
+    skipped_ids: z.array(z.uuid()),
+  })
+  .openapi("TransactionBulkResponse");
+export type TransactionBulkResponse = z.infer<typeof TransactionBulkResponseSchema>;

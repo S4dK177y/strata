@@ -194,6 +194,26 @@ data class TransactionEntity(
 )
 
 @Entity(
+    tableName = "transaction_splits",
+    indices = [
+        Index(value = ["transaction_id"]),
+        Index(value = ["user_id", "updated_at"]),
+        Index(value = ["category_id"])
+    ]
+)
+data class TransactionSplitEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "user_id") val userId: String,
+    @ColumnInfo(name = "transaction_id") val transactionId: String,
+    @ColumnInfo(name = "category_id") val categoryId: String?,
+    @ColumnInfo(name = "amount_minor") val amountMinor: Long,
+    val comment: String,
+    @ColumnInfo(name = "created_at") val createdAt: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: String,
+    @ColumnInfo(name = "deleted_at") val deletedAt: String?
+)
+
+@Entity(
     tableName = "pending_mutations",
     indices = [Index(value = ["entity", "entity_id"], unique = true)]
 )

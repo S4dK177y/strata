@@ -37,7 +37,8 @@ val SYNC_ENTITY_ORDER: List<String> =
         "recurring_payments",
         "goal_transfers",
         "recurring_payment_marks",
-        "transactions"
+        "transactions",
+        "transaction_splits"
     )
 
 private val SYNC_ORDER_MAP: Map<String, Int> = SYNC_ENTITY_ORDER.withIndex().associate { it.value to it.index }
@@ -262,6 +263,10 @@ constructor(
                 .map { it.toEntity() }
         val debtRows = c.debts.filter { "debts:${it.id}" !in pendingKeys }.map { it.toEntity() }
         val txRows = c.transactions.filter { "transactions:${it.id}" !in pendingKeys }.map { it.toEntity() }
+        val splitRows =
+            c.transactionSplits
+                .filter { "transaction_splits:${it.id}" !in pendingKeys }
+                .map { it.toEntity() }
 
         database.withTransaction {
             if (accRows.isNotEmpty()) database.accountDao().upsertAll(accRows)
@@ -273,10 +278,11 @@ constructor(
             if (rpmRows.isNotEmpty()) database.recurringPaymentMarkDao().upsertAll(rpmRows)
             if (debtRows.isNotEmpty()) database.debtDao().upsertAll(debtRows)
             if (txRows.isNotEmpty()) database.transactionDao().upsertAll(txRows)
+            if (splitRows.isNotEmpty()) database.transactionSplitDao().upsertAll(splitRows)
         }
 
         return accRows.size + srRows.size + catRows.size + goalRows.size + gtRows.size +
-            recRows.size + rpmRows.size + debtRows.size + txRows.size
+            recRows.size + rpmRows.size + debtRows.size + txRows.size + splitRows.size
     }
 
     suspend fun clearAllUserLocalData() {
@@ -290,6 +296,7 @@ constructor(
             database.recurringPaymentMarkDao().clearAll()
             database.debtDao().clearAll()
             database.transactionDao().clearAll()
+            database.transactionSplitDao().clearAll()
             pendingMutationDao.clearAll()
             cachedProfileDao.clearAll()
             cachedFeatureFlagDao.clearAll()

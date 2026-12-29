@@ -49,6 +49,15 @@ export interface Category {
   deletedAt?: string | null;
 }
 
+export interface TransactionSplit {
+  id: string;
+  transactionId: string;
+  categoryId: string | null;
+  amountMinor: number; // strictly > 0
+  comment?: string;
+  deletedAt?: string | null;
+}
+
 export interface Transaction {
   id: string;
   occurredAt: string; // YYYY-MM-DD or ISO timestamp
@@ -64,6 +73,7 @@ export interface Transaction {
   status: TransactionStatus;
   externalHash?: string | null;
   deletedAt?: string | null;
+  splits?: TransactionSplit[];
 }
 
 export interface SavingsRule {

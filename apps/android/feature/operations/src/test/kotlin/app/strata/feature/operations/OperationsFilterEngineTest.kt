@@ -1,6 +1,7 @@
 package app.strata.feature.operations
 
 import app.strata.core.finance.FinanceTransaction
+import app.strata.core.finance.FinanceTransactionSplit
 import app.strata.core.finance.TransactionStatus
 import app.strata.core.finance.TransactionType
 import java.time.ZoneId
@@ -122,5 +123,67 @@ class OperationsFilterEngineTest {
         val proj = OperationsFilterEngine.project(transactions, state, categoryNames, accountNames, typeLabels, utc)
         assertEquals(listOf("tx-3"), proj.filteredTransactions.map { it.id })
         assertEquals(1, proj.activeAdvancedCount)
+    }
+
+    @Test
+    fun splitTransactionsMatchCategoryFilterAndSearchAndSummary() {
+        val splitTx =
+            FinanceTransaction(
+                id = "tx-split",
+                occurredAt = "2026-12-21T14:00:00Z",
+                type = TransactionType.EXPENSE,
+                amountMinor = 50_000L,
+                categoryId = null,
+                accountFromId = "acc-debit",
+                comment = "Hypermarket",
+                status = TransactionStatus.CONFIRMED,
+                splits =
+                listOf(
+                    FinanceTransactionSplit("s1", "tx-split", "cat-food", 35_000L, "Apples"),
+                    FinanceTransactionSplit("s2", "tx-split", "cat-home", 15_000L, "Detergent")
+                )
+            )
+        val cats = categoryNames + ("cat-home" to "Household")
+        val byCat =
+            OperationsFilterEngine.project(
+                listOf(splitTx),
+                OperationsFilterState(
+                    periodMode = OperationsPeriodMode.MONTH,
+                    periodYear = 2026,
+                    periodMonth = 12,
+                    categoryIdFilter = "cat-home"
+                ),
+                cats,
+                accountNames,
+                typeLabels,
+                utc
+            )
+        assertEquals(listOf("tx-split"), byCat.filteredTransactions.map { it.id })
+
+        val bySplitComment =
+            OperationsFilterEngine.project(
+                listOf(splitTx),
+                OperationsFilterState(
+                    periodMode = OperationsPeriodMode.MONTH,
+                    periodYear = 2026,
+                    periodMonth = 12,
+                    searchQuery = "detergent"
+                ),
+                cats,
+                accountNames,
+                typeLabels,
+                utc
+            )
+        assertEquals(listOf("tx-split"), bySplitComment.filteredTransactions.map { it.id })
+
+        val rows =
+            listOf(
+                SplitDraftRow(categoryId = "cat-food", amountInput = "350"),
+                SplitDraftRow(categoryId = "cat-home", amountInput = "150")
+            )
+        assertTrue(computeSplitRowsSummary(rows, 50_000L).matched)
+        assertEquals(10_000L, computeSplitRowsSummary(rows, 60_000L).remainderMinor)
+        assertEquals(-10_000L, computeSplitRowsSummary(rows, 40_000L).remainderMinor)
+        assertFalse(computeSplitRowsSummary(rows, 60_000L).matched)
     }
 }

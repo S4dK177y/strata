@@ -456,6 +456,38 @@
         "expectedRubRateMicro": 11111,
         "expectedEurRateMicro": 1111111
       }
+    },
+    "transactionSplits": {
+      "accountInitialMinor": 100000,
+      "expenseTx": {
+        "amountMinor": 50000,
+        "splitA": 35000,
+        "splitB": 15000
+      },
+      "compensationTx": {
+        "amountMinor": 10000,
+        "splitA": 6000,
+        "splitB": 4000
+      },
+      "expectedAccountBalanceMinor": 60000,
+      "expectedNetCatAMinor": 29000,
+      "expectedNetCatBMinor": 11000,
+      "fxResidualNegative": {
+        "from": "EUR",
+        "to": "USD",
+        "txAmountMinor": 1001,
+        "splits": [501, 500],
+        "expectedTxMinor": 1112,
+        "expectedSplits": [556, 556]
+      },
+      "fxResidualPositive": {
+        "from": "EUR",
+        "to": "USD",
+        "txAmountMinor": 5,
+        "splits": [2, 3],
+        "expectedTxMinor": 6,
+        "expectedSplits": [2, 4]
+      }
     }
   }
 }

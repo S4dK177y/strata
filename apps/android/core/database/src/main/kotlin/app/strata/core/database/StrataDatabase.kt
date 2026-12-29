@@ -25,11 +25,12 @@ import javax.inject.Singleton
         RecurringPaymentMarkEntity::class,
         DebtEntity::class,
         TransactionEntity::class,
+        TransactionSplitEntity::class,
         PendingMutationEntity::class,
         CachedProfileEntity::class,
         CachedFeatureFlagEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class StrataDatabase : RoomDatabase() {
@@ -43,6 +44,7 @@ abstract class StrataDatabase : RoomDatabase() {
     abstract fun recurringPaymentMarkDao(): RecurringPaymentMarkDao
     abstract fun debtDao(): DebtDao
     abstract fun transactionDao(): TransactionDao
+    abstract fun transactionSplitDao(): TransactionSplitDao
     abstract fun pendingMutationDao(): PendingMutationDao
     abstract fun cachedProfileDao(): CachedProfileDao
     abstract fun cachedFeatureFlagDao(): CachedFeatureFlagDao
@@ -56,6 +58,43 @@ val MIGRATION_1_2: Migration =
             createSyncAndCacheTables(db)
         }
     }
+
+val MIGRATION_2_3: Migration =
+    object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            createTransactionSplitsTable(db)
+        }
+    }
+
+private fun createTransactionSplitsTable(db: SupportSQLiteDatabase) {
+    db.execSQL(
+        """
+                CREATE TABLE IF NOT EXISTS `transaction_splits` (
+                    `id` TEXT NOT NULL PRIMARY KEY,
+                    `user_id` TEXT NOT NULL,
+                    `transaction_id` TEXT NOT NULL,
+                    `category_id` TEXT,
+                    `amount_minor` INTEGER NOT NULL,
+                    `comment` TEXT NOT NULL,
+                    `created_at` TEXT NOT NULL,
+                    `updated_at` TEXT NOT NULL,
+                    `deleted_at` TEXT
+                )
+        """.trimIndent()
+    )
+    db.execSQL(
+        "CREATE INDEX IF NOT EXISTS `index_transaction_splits_transaction_id` " +
+            "ON `transaction_splits` (`transaction_id`)"
+    )
+    db.execSQL(
+        "CREATE INDEX IF NOT EXISTS `index_transaction_splits_user_id_updated_at` " +
+            "ON `transaction_splits` (`user_id`, `updated_at`)"
+    )
+    db.execSQL(
+        "CREATE INDEX IF NOT EXISTS `index_transaction_splits_category_id` " +
+            "ON `transaction_splits` (`category_id`)"
+    )
+}
 
 private fun createCoreFinanceTables(db: SupportSQLiteDatabase) {
     db.execSQL(
@@ -358,7 +397,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): StrataDatabase = Room
         .databaseBuilder(context, StrataDatabase::class.java, "strata.db")
-        .addMigrations(MIGRATION_1_2)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .build()
 
     @Provides
@@ -390,6 +429,9 @@ object DatabaseModule {
 
     @Provides
     fun provideTransactionDao(db: StrataDatabase): TransactionDao = db.transactionDao()
+
+    @Provides
+    fun provideTransactionSplitDao(db: StrataDatabase): TransactionSplitDao = db.transactionSplitDao()
 
     @Provides
     fun providePendingMutationDao(db: StrataDatabase): PendingMutationDao = db.pendingMutationDao()

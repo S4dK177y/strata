@@ -171,6 +171,15 @@ export const DebtSchema = SyncFieldsSchema.extend({
 }).openapi("Debt");
 export type Debt = z.infer<typeof DebtSchema>;
 
+export const TransactionSplitSchema = SyncFieldsSchema.extend({
+  user_id: z.uuid(),
+  transaction_id: z.uuid(),
+  category_id: z.uuid().nullable(),
+  amount_minor: PositiveMinorUnitsSchema,
+  comment: z.string(),
+}).openapi("TransactionSplit");
+export type TransactionSplit = z.infer<typeof TransactionSplitSchema>;
+
 export const TransactionSchema = SyncFieldsSchema.extend({
   user_id: z.uuid(),
   occurred_at: IsoDateTimeSchema,
@@ -186,6 +195,7 @@ export const TransactionSchema = SyncFieldsSchema.extend({
   status: TransactionStatusSchema,
   source: TransactionSourceSchema,
   external_hash: z.string().nullable(),
+  splits: z.array(TransactionSplitSchema).optional(),
 }).openapi("Transaction");
 export type Transaction = z.infer<typeof TransactionSchema>;
 

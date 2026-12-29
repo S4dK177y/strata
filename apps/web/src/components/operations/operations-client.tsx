@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Check,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -12,6 +13,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Square,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -27,6 +29,7 @@ import type {
   TransactionStatus,
   TransactionType,
 } from "@strata/api-contract";
+import { OperationsBulkBar } from "@/components/operations/operations-bulk-bar";
 import { useQuickAdd } from "@/components/transactions/quick-add-provider";
 import { AmountText } from "@/components/ui/amount-text";
 import { Badge } from "@/components/ui/badge";
@@ -105,6 +108,9 @@ export function OperationsClient({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // Filters
   const [allTime, setAllTime] = useState(false);
@@ -429,10 +435,137 @@ export function OperationsClient({
     },
   ];
 
+  const hasDraftSelected = useMemo(
+    () => transactions.some((tx) => selectedIds.has(tx.id) && tx.status === "draft"),
+    [transactions, selectedIds]
+  );
+
+  function toggleSelectTx(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function clearSelection() {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+  }
+
+  function toggleSelectAll() {
+    if (selectedIds.size === transactions.length && transactions.length > 0) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(transactions.map((tx) => tx.id)));
+    }
+  }
+
+  async function runBulkUpdate(patch: {
+    category_id?: string | null;
+    account_from_id?: string;
+    status?: TransactionStatus;
+  }) {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const res = await apiFetch("/api/v1/transactions/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update", ids, ...patch }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { message?: string } | null;
+        toast.error(err?.message ?? t.errors.generic);
+        return;
+      }
+      const data = (await res.json()) as { updated_count: number; skipped_ids: string[] };
+      const msg = t.transactions.bulk.updatedToast.replace(
+        "{count}",
+        String(data.updated_count)
+      );
+      toast.success(
+        data.skipped_ids.length > 0
+          ? `${msg} ${t.transactions.bulk.skippedHint.replace("{count}", String(data.skipped_ids.length))}`
+          : msg
+      );
+      clearSelection();
+      notifyMutated();
+      await fetchTransactions();
+    } catch {
+      toast.error(t.errors.generic);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function runBulkDelete() {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const res = await apiFetch("/api/v1/transactions/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete", ids }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { message?: string } | null;
+        toast.error(err?.message ?? t.errors.generic);
+        return;
+      }
+      const data = (await res.json()) as { deleted_count: number; affected_ids: string[] };
+      const deletedIds = data.affected_ids;
+      clearSelection();
+      notifyMutated();
+      await fetchTransactions();
+
+      toast.success(
+        t.transactions.bulk.deletedToast.replace("{count}", String(data.deleted_count)),
+        {
+          action:
+            deletedIds.length > 0
+              ? {
+                  label: t.transactions.bulk.undo,
+                  onClick: () => {
+                    void (async () => {
+                      const undoRes = await apiFetch("/api/v1/transactions/bulk", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "restore", ids: deletedIds }),
+                      });
+                      if (!undoRes.ok) {
+                        toast.error(t.errors.generic);
+                        return;
+                      }
+                      const undoData = (await undoRes.json()) as { restored_count: number };
+                      toast.success(
+                        t.transactions.bulk.restoredToast.replace(
+                          "{count}",
+                          String(undoData.restored_count)
+                        )
+                      );
+                      notifyMutated();
+                      await fetchTransactions();
+                    })();
+                  },
+                }
+              : undefined,
+        }
+      );
+    } catch {
+      toast.error(t.errors.generic);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {/* Compact Header with Optional Drafts Pill */}
-      <div className="flex items-start justify-between gap-3 sm:items-center">
+    <div className={cn("space-y-5 sm:space-y-6", selectedIds.size > 0 && "pb-24")}>
+      {/* Compact Header with Optional Drafts Pill & Select Mode Toggle */}
+      <div className="flex flex-wrap items-start justify-between gap-2 sm:items-center">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-[var(--strata-text-primary)]">
             {t.transactions.title}
@@ -444,24 +577,64 @@ export function OperationsClient({
           </p>
         </div>
 
-        {draftsCount > 0 ? (
-          <button
-            type="button"
-            onClick={() => setStatusFilter((prev) => (prev === "draft" ? "" : "draft"))}
-            aria-pressed={statusFilter === "draft"}
-            className={cn(
-              "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-              statusFilter === "draft"
-                ? "border-[var(--strata-radar-warn)] bg-[var(--strata-bg-elevated)] text-[var(--strata-radar-warn)]"
-                : "border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)] text-[var(--strata-radar-warn)] hover:border-[var(--strata-border-strong)]"
-            )}
-          >
-            <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>
-              {t.transactions.filters.draftsBadge.replace("{count}", String(draftsCount))}
-            </span>
-          </button>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-2">
+          {draftsCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => setStatusFilter((prev) => (prev === "draft" ? "" : "draft"))}
+              aria-pressed={statusFilter === "draft"}
+              className={cn(
+                "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                statusFilter === "draft"
+                  ? "border-[var(--strata-radar-warn)] bg-[var(--strata-bg-elevated)] text-[var(--strata-radar-warn)]"
+                  : "border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)] text-[var(--strata-radar-warn)] hover:border-[var(--strata-border-strong)]"
+              )}
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                {t.transactions.filters.draftsBadge.replace("{count}", String(draftsCount))}
+              </span>
+            </button>
+          ) : null}
+
+          {transactions.length > 0 ? (
+            selectionMode ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={toggleSelectAll}
+                  className="h-8 px-2.5 text-xs"
+                >
+                  {selectedIds.size === transactions.length
+                    ? t.transactions.bulk.deselectAll
+                    : t.transactions.bulk.selectAll}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearSelection}
+                  className="h-8 px-2.5 text-xs"
+                >
+                  {t.transactions.bulk.cancel}
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setSelectionMode(true)}
+                className="h-8 px-2.5 text-xs"
+              >
+                <CheckSquare className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t.transactions.bulk.selectMode}</span>
+              </Button>
+            )
+          ) : null}
+        </div>
       </div>
 
       {/* Unified Period & Zero-Truncation Cashflow Summary Card */}
@@ -843,24 +1016,66 @@ export function OperationsClient({
               <div className="divide-y divide-[var(--strata-border-subtle)]">
                 {group.items.map((tx) => {
                   const meta = TRANSACTION_TYPE_META[tx.type];
+                  const activeSplits = (tx.splits ?? []).filter((s) => !s.deleted_at);
+                  const isSplit = activeSplits.length >= 2;
                   const category = tx.category_id ? categoryMap.get(tx.category_id) : null;
+                  const primarySplitCat =
+                    isSplit && activeSplits[0]?.category_id
+                      ? categoryMap.get(activeSplits[0].category_id)
+                      : null;
+                  const splitCatNames = isSplit
+                    ? activeSplits
+                        .map((s) => (s.category_id ? categoryMap.get(s.category_id)?.name : null))
+                        .filter((n): n is string => Boolean(n))
+                    : [];
                   const fromAcc = tx.account_from_id ? accountMap.get(tx.account_from_id) : null;
                   const toAcc = tx.account_to_id ? accountMap.get(tx.account_to_id) : null;
-                  const Icon = category ? getCategoryIcon(category.icon, category.name) : meta.icon;
+                  const Icon = primarySplitCat
+                    ? getCategoryIcon(primarySplitCat.icon, primarySplitCat.name)
+                    : category
+                      ? getCategoryIcon(category.icon, category.name)
+                      : meta.icon;
                   const signedMinor =
                     meta.sign === "-" ? -tx.amount_minor : tx.amount_minor;
                   const displayCurrency = fromAcc?.currency ?? baseCurrency;
+                  const isSelected = selectedIds.has(tx.id);
 
                   return (
                     <div
                       key={tx.id}
-                      className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
+                      className={cn(
+                        "flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1",
+                        selectionMode && isSelected && "rounded-2xl bg-[var(--strata-bg-elevated)]/60 px-2"
+                      )}
                     >
                       <button
                         type="button"
-                        onClick={() => openQuickAdd({ transaction: tx })}
+                        onClick={() =>
+                          selectionMode
+                            ? toggleSelectTx(tx.id)
+                            : openQuickAdd({ transaction: tx })
+                        }
+                        aria-pressed={selectionMode ? isSelected : undefined}
                         className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left transition hover:opacity-85"
                       >
+                        {selectionMode ? (
+                          <span
+                            className={cn(
+                              "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg",
+                              isSelected
+                                ? "text-[var(--strata-accent-brand)]"
+                                : "text-[var(--strata-text-muted)]"
+                            )}
+                            aria-hidden="true"
+                          >
+                            {isSelected ? (
+                              <CheckSquare className="h-5 w-5" strokeWidth={2} />
+                            ) : (
+                              <Square className="h-5 w-5" strokeWidth={1.75} />
+                            )}
+                          </span>
+                        ) : null}
+
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[var(--strata-bg-elevated)] text-[var(--strata-text-secondary)]">
                           <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                         </div>
@@ -868,9 +1083,19 @@ export function OperationsClient({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate text-sm font-semibold text-[var(--strata-text-primary)]">
-                              {category?.name ?? t.transactions.types[tx.type]}
+                              {isSplit
+                                ? splitCatNames.slice(0, 2).join(", ") ||
+                                  t.transactions.types[tx.type]
+                                : category?.name ?? t.transactions.types[tx.type]}
                             </span>
-                            {category ? (
+                            {isSplit ? (
+                              <Badge tone="default">
+                                {t.transactions.split.badge.replace(
+                                  "{count}",
+                                  String(activeSplits.length)
+                                )}
+                              </Badge>
+                            ) : category ? (
                               <span className="text-[11px] text-[var(--strata-text-muted)]">
                                 · {t.transactions.types[tx.type]}
                               </span>
@@ -905,11 +1130,37 @@ export function OperationsClient({
                               </span>
                             ) : null}
                           </div>
+
+                          {isSplit ? (
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {activeSplits.map((sp) => {
+                                const spCat = sp.category_id
+                                  ? categoryMap.get(sp.category_id)?.name
+                                  : null;
+                                return (
+                                  <span
+                                    key={sp.id}
+                                    className="inline-flex items-center gap-1 rounded-full border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--strata-text-secondary)]"
+                                  >
+                                    <span className="max-w-28 truncate">
+                                      {spCat ?? t.transactions.noCategory}
+                                    </span>
+                                    <span className="font-semibold text-[var(--strata-text-primary)]">
+                                      <AmountText
+                                        minor={sp.amount_minor}
+                                        currency={displayCurrency}
+                                      />
+                                    </span>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          ) : null}
                         </div>
                       </button>
 
                       <div className="flex shrink-0 items-center gap-2">
-                        {tx.status === "draft" ? (
+                        {!selectionMode && tx.status === "draft" ? (
                           <Button
                             type="button"
                             variant="secondary"
@@ -927,7 +1178,11 @@ export function OperationsClient({
 
                         <button
                           type="button"
-                          onClick={() => openQuickAdd({ transaction: tx })}
+                          onClick={() =>
+                            selectionMode
+                              ? toggleSelectTx(tx.id)
+                              : openQuickAdd({ transaction: tx })
+                          }
                           className="cursor-pointer whitespace-nowrap text-right"
                         >
                           <div
@@ -992,6 +1247,19 @@ export function OperationsClient({
           ) : null}
         </div>
       )}
+
+      <OperationsBulkBar
+        selectedCount={selectedIds.size}
+        hasDraftSelected={hasDraftSelected}
+        categories={categories}
+        accounts={accounts}
+        busy={bulkBusy}
+        onApplyCategory={(catId) => runBulkUpdate({ category_id: catId })}
+        onApplyAccount={(accId) => runBulkUpdate({ account_from_id: accId })}
+        onConfirmDrafts={() => runBulkUpdate({ status: "confirmed" })}
+        onDeleteSelected={runBulkDelete}
+        onClearSelection={clearSelection}
+      />
     </div>
   );
 }

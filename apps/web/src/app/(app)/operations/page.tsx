@@ -8,6 +8,10 @@ import {
 } from "@strata/api-contract";
 import { OperationsClient } from "@/components/operations/operations-client";
 import { getServerSessionGate } from "@/lib/auth/session-gate";
+import {
+  attachSplitsToTransactions,
+  findSplitTxIdsByCategory,
+} from "@/lib/transaction-splits-server";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +58,18 @@ export default async function OperationsPage({
     txQuery = txQuery.or(`account_from_id.eq.${rawAccount},account_to_id.eq.${rawAccount}`);
   }
   if (rawCategory && /^[0-9a-f-]{36}$/i.test(rawCategory)) {
-    txQuery = txQuery.eq("category_id", rawCategory);
+    const splitTxIds = await findSplitTxIdsByCategory(
+      gate.supabase,
+      gate.profile.id,
+      rawCategory
+    );
+    if (splitTxIds.length > 0) {
+      txQuery = txQuery.or(
+        `category_id.eq.${rawCategory},id.in.(${splitTxIds.join(",")})`
+      );
+    } else {
+      txQuery = txQuery.eq("category_id", rawCategory);
+    }
   }
   if (parsedType.success) {
     txQuery = txQuery.eq("type", parsedType.data);
@@ -83,7 +98,12 @@ export default async function OperationsPage({
 
   const accounts = (accountsRes.data ?? []) as Account[];
   const categories = (categoriesRes.data ?? []) as Category[];
-  const initialTransactions = (txRes.data ?? []) as Transaction[];
+  const rawInitialTransactions = (txRes.data ?? []) as Transaction[];
+  const initialTransactions = await attachSplitsToTransactions(
+    gate.supabase,
+    gate.profile.id,
+    rawInitialTransactions
+  );
   const total = txRes.count ?? initialTransactions.length;
 
   return (

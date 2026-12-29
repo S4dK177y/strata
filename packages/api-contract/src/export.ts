@@ -19,6 +19,7 @@ import {
   RecurringPaymentSchema,
   SavingsRuleSchema,
   TransactionSchema,
+  TransactionSplitSchema,
 } from "./entities";
 
 export const ExportJsonQuerySchema = z.object({
@@ -56,6 +57,7 @@ export const ExportJsonResponseSchema = z
     recurring_payment_marks: z.array(RecurringPaymentMarkSchema),
     debts: z.array(DebtSchema),
     transactions: z.array(TransactionSchema),
+    transaction_splits: z.array(TransactionSplitSchema).default([]),
   })
   .openapi("ExportJsonResponse");
 export type ExportJsonResponse = z.infer<typeof ExportJsonResponseSchema>;

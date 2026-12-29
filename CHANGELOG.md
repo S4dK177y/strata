@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [1.7.0] — Receipt Multi-Category Splits & Bulk Edit (`Web ⇄ Android`)
+### Added
+- **Аддитивная таблица `transaction_splits` (`20261229000001_transaction_splits.sql`):** строго аддитивная миграция Supabase с `amount_minor > 0`, мягким удалением `deleted_at`, индексами `(user_id, updated_at)`, `(transaction_id) WHERE deleted_at IS NULL`, `(category_id)`, владельческим RLS и `RESTRICTIVE` политикой `transaction_splits_require_session_and_mfa`.
+- **Единая математика сплитов (`@strata/finance-core` + Kotlin `:core:finance` 1:1):** `validateTransactionSplits`, распределение расходов/компенсаций по строкам сплита в `computeCategoryBreakdown` без задвоения остатков счетов, согласование остатка округления при мультивалютной конвертации (`convertTransactionsToBase`) и поддержка сплитов в `Wrapped` (`topPurchase`). Покрыто векторами `transactionSplits` в `golden-scenarios.json`.
+- **API & Delta Sync (`@strata/api-contract` + Hono + Android Room v3):** CRUD-поддержка `splits` в `POST/PATCH/DELETE /api/v1/transactions`, поиск и фильтр по категориям/комментариям сплитов, массовые операции `POST /api/v1/transactions/bulk` (`update`, `delete`, `restore`), синхронизация `transaction_splits` строго после `transactions` (`SYNC_ENTITY_ORDER` + Room `MIGRATION_2_3`), а также выгрузка сплитов в JSON (`transaction_splits`) и CSV (`split_id`).
+- **UI Web & Android:** редактор сплита чека в `QuickAddDialog` / `ReceiptQuickAddSheet` (`2–20` строк, автодобивка остатка, снятие сплита при редактировании), бейдж `Сплит (N)` и разбивка по категориям на Обзоре и в Операциях, режим множественного выбора с плавающей панелью массовых действий (категория, счёт, подтверждение черновиков, удаление + `Отменить`).
+
 ## [1.6.0] — Android Enhanced Overview (Web Hero `1A` Parity)
 ### Added
 - **Хелперы покрытия кредитного долга (`OverviewAnalyticsMath.kt` + `OverviewAnalyticsMathTest`):** `computeCreditCoveragePercent(...)` (0–100% с защитой от нулевого долга и отрицательного буфера) и `formatShortDueDate(...)` (RU/EN краткая дата платежа).

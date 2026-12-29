@@ -33,7 +33,16 @@ class DeltaSyncOrderTest {
                 PendingMutationEntity("goal-1", "goals", "goal-1", "upsert", "{}", "2026-12-27T10:00:05Z", 6L),
                 PendingMutationEntity("cat-1", "categories", "cat-1", "upsert", "{}", "2026-12-27T10:00:06Z", 7L),
                 PendingMutationEntity("sr-1", "savings_rules", "sr-1", "upsert", "{}", "2026-12-27T10:00:07Z", 8L),
-                PendingMutationEntity("acc-1", "accounts", "acc-1", "upsert", "{}", "2026-12-27T10:00:08Z", 9L)
+                PendingMutationEntity("acc-1", "accounts", "acc-1", "upsert", "{}", "2026-12-27T10:00:08Z", 9L),
+                PendingMutationEntity(
+                    "sp-1",
+                    "transaction_splits",
+                    "sp-1",
+                    "upsert",
+                    "{}",
+                    "2026-12-27T10:00:09Z",
+                    0L
+                )
             )
         val sorted = sortMutationsForPush(mutations)
         assertEquals(
@@ -46,7 +55,8 @@ class DeltaSyncOrderTest {
                 "recurring_payments",
                 "goal_transfers",
                 "recurring_payment_marks",
-                "transactions"
+                "transactions",
+                "transaction_splits"
             ),
             sorted.map { it.entity }
         )

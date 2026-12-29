@@ -199,6 +199,16 @@ data class FinanceCategory(
 )
 
 @Serializable
+data class FinanceTransactionSplit(
+    val id: String,
+    val transactionId: String,
+    val categoryId: String? = null,
+    val amountMinor: Long,
+    val comment: String = "",
+    val deletedAt: String? = null
+)
+
+@Serializable
 data class FinanceTransaction(
     val id: String,
     val occurredAt: String,
@@ -213,7 +223,8 @@ data class FinanceTransaction(
     val comment: String = "",
     val status: TransactionStatus = TransactionStatus.CONFIRMED,
     val externalHash: String? = null,
-    val deletedAt: String? = null
+    val deletedAt: String? = null,
+    val splits: List<FinanceTransactionSplit> = emptyList()
 )
 
 @Serializable

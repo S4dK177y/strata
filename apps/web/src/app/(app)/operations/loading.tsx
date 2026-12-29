@@ -7,6 +7,7 @@ export default function OperationsLoading() {
           <div className="strata-skeleton h-7 w-36 rounded-xl bg-[var(--strata-bg-surface)]" />
           <div className="strata-skeleton h-4 w-44 max-w-full rounded-lg bg-[var(--strata-bg-surface)]" />
         </div>
+        <div className="strata-skeleton h-8 w-20 shrink-0 rounded-full bg-[var(--strata-bg-surface)]" />
       </div>
 
       {/* Unified Period & Zero-Truncation Cashflow Summary Card */}

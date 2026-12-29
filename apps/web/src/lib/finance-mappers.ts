@@ -66,6 +66,18 @@ export function toCoreTransaction(row: ApiTransaction): CoreTransaction {
     status: row.status,
     externalHash: row.external_hash,
     deletedAt: row.deleted_at,
+    ...(row.splits && row.splits.length > 0
+      ? {
+          splits: row.splits.map((s) => ({
+            id: s.id,
+            transactionId: s.transaction_id,
+            categoryId: s.category_id,
+            amountMinor: s.amount_minor,
+            comment: s.comment,
+            deletedAt: s.deleted_at,
+          })),
+        }
+      : {}),
   };
 }
 

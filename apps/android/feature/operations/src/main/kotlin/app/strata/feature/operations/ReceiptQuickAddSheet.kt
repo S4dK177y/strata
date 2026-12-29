@@ -133,7 +133,11 @@ private data class QuickAddFormState(
     val selectedTime: LocalTime,
     val comment: String,
     val isDraft: Boolean,
-    val validationError: QuickAddValidationError?
+    val validationError: QuickAddValidationError?,
+    val splitEnabled: Boolean = false,
+    val splitRows: List<SplitDraftRow> = emptyList(),
+    val hadExistingSplits: Boolean = false,
+    val splitError: Boolean = false
 )
 
 private fun TransactionType.isDebtType(): Boolean = this == TransactionType.DEBT_GIVEN ||
@@ -203,8 +207,67 @@ private fun initialFormState(
         isDraft =
         editingTx?.status == TransactionStatus.DRAFT ||
             (editingTx == null && (preset?.isDraft == true || selectableAccounts.isEmpty())),
-        validationError = null
+        validationError = null,
+        splitEnabled = editingTx?.splits?.count { it.deletedAt == null }?.let { it >= 2 } ?: false,
+        splitRows =
+        editingTx?.splits
+            ?.filter { it.deletedAt == null }
+            ?.takeIf { it.size >= 2 }
+            ?.map { sp ->
+                SplitDraftRow(
+                    categoryId = sp.categoryId,
+                    amountInput = QuickAddFormLogic.minorToEditableInput(sp.amountMinor),
+                    comment = sp.comment
+                )
+            }
+            .orEmpty(),
+        hadExistingSplits = (editingTx?.splits?.count { it.deletedAt == null } ?: 0) >= 2
     )
+}
+
+@Composable
+private fun ReceiptCategoryOrSplitSection(
+    form: QuickAddFormState,
+    categories: List<FinanceCategory>,
+    categoryIcons: Map<String, String?>,
+    activeCurrency: String,
+    locale: AppLocale,
+    onFormChange: (QuickAddFormState) -> Unit
+) {
+    val colors = StrataTheme.colors
+    if (form.splitEnabled) {
+        ReceiptSplitEditorSection(
+            rows = form.splitRows,
+            categories = categories,
+            totalMinor = AmountCalculator.evaluateAmountExpression(form.amountInput),
+            currency = activeCurrency,
+            locale = locale,
+            onRowsChange = { nextRows -> onFormChange(form.copy(splitRows = nextRows, splitError = false)) },
+            onDisableSplit = { onFormChange(form.copy(splitEnabled = false, splitError = false)) }
+        )
+        if (form.splitError) {
+            Text(
+                text = stringResource(R.string.ops_split_validation_error),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.moneyExpense,
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
+            )
+        }
+    } else {
+        ReceiptCategoriesSection(
+            categories = categories,
+            categoryIcons = categoryIcons,
+            selectedId = form.categoryId,
+            onSelect = { onFormChange(form.copy(categoryId = it)) }
+        )
+        ReceiptSplitToggleChip(
+            onClick = {
+                val seeded = seedSplitRows(form.splitRows, form.amountInput, form.categoryId)
+                onFormChange(form.copy(splitEnabled = true, splitRows = seeded, splitError = false))
+            },
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+        )
+    }
 }
 
 private fun applyTypeChange(
@@ -237,13 +300,30 @@ private fun applyTypeChange(
         } else {
             current.debtId?.takeIf { id -> debts.firstOrNull { it.id == id }?.direction == expectedDir }
         }
+    val nextSplitEnabled = current.splitEnabled && nextMeta.categoryFilter != CategoryFilterMode.NONE
+    val allowedCatIds =
+        if (nextMeta.categoryFilter == CategoryFilterMode.NONE) {
+            emptySet()
+        } else {
+            QuickAddFormLogic.filterCategoriesForType(categories, next).map { it.id }.toSet()
+        }
     return current.copy(
         txType = next,
         showExtendedTypes = current.showExtendedTypes || !nextMeta.isPrimary,
         accountToId = nextTo,
         categoryId = nextCategory,
         debtId = nextDebt,
-        validationError = null
+        validationError = null,
+        splitEnabled = nextSplitEnabled,
+        splitRows =
+        if (nextSplitEnabled) {
+            current.splitRows.map { row ->
+                row.copy(categoryId = row.categoryId?.takeIf { it in allowedCatIds })
+            }
+        } else {
+            current.splitRows
+        },
+        splitError = false
     )
 }
 
@@ -320,13 +400,32 @@ fun ReceiptQuickAddSheet(
                 val shouldCreateDebt = canAutoCreateDebt && form.addToDebts
                 val counterparty =
                     if (shouldCreateDebt) form.debtCounterparty.trim().ifBlank { form.comment.trim() } else null
+                val isSplitActive = meta.categoryFilter != CategoryFilterMode.NONE && form.splitEnabled
+                val splitsForSubmit =
+                    when {
+                        isSplitActive -> {
+                            val summary = computeSplitRowsSummary(form.splitRows, validation.amountMinor)
+                            if (!summary.matched) {
+                                form = form.copy(splitError = true)
+                                return
+                            }
+                            summary.toDraftInputs(form.splitRows)
+                        }
+                        isEditing && form.hadExistingSplits -> emptyList()
+                        else -> null
+                    }
                 onSubmit(
                     editingTx?.id,
                     TransactionDraftInput(
                         occurredAt = occurredIso,
                         type = form.txType,
                         amountMinor = validation.amountMinor,
-                        categoryId = if (meta.categoryFilter != CategoryFilterMode.NONE) form.categoryId else null,
+                        categoryId =
+                        if (meta.categoryFilter != CategoryFilterMode.NONE && !isSplitActive) {
+                            form.categoryId
+                        } else {
+                            null
+                        },
                         accountFromId = form.accountFromId,
                         accountToId = if (form.txType == TransactionType.TRANSFER) form.accountToId else null,
                         goalId = form.goalId,
@@ -335,7 +434,8 @@ fun ReceiptQuickAddSheet(
                         comment = form.comment.trim(),
                         status = targetStatus,
                         createDebtCounterparty = counterparty,
-                        createDebtDueDate = if (shouldCreateDebt) form.debtDueDate?.toString() else null
+                        createDebtDueDate = if (shouldCreateDebt) form.debtDueDate?.toString() else null,
+                        splits = splitsForSubmit
                     )
                 )
             }
@@ -429,11 +529,13 @@ fun ReceiptQuickAddSheet(
                         )
                         if (meta.categoryFilter != CategoryFilterMode.NONE) {
                             HorizontalDivider(color = colors.borderSubtle)
-                            ReceiptCategoriesSection(
+                            ReceiptCategoryOrSplitSection(
+                                form = form,
                                 categories = filteredCategories,
                                 categoryIcons = categoryIcons,
-                                selectedId = form.categoryId,
-                                onSelect = { form = form.copy(categoryId = it) }
+                                activeCurrency = activeCurrency,
+                                locale = locale,
+                                onFormChange = { form = it }
                             )
                         }
                         HorizontalDivider(color = colors.borderSubtle)

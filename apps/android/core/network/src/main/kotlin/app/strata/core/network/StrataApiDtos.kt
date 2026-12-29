@@ -283,6 +283,19 @@ data class DebtDto(
 )
 
 @Serializable
+data class TransactionSplitDto(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("transaction_id") val transactionId: String,
+    @SerialName("category_id") val categoryId: String? = null,
+    @SerialName("amount_minor") val amountMinor: Long,
+    val comment: String = "",
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("updated_at") val updatedAt: String,
+    @SerialName("deleted_at") val deletedAt: String? = null
+)
+
+@Serializable
 data class TransactionDto(
     val id: String,
     @SerialName("user_id") val userId: String,
@@ -301,7 +314,8 @@ data class TransactionDto(
     @SerialName("external_hash") val externalHash: String? = null,
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
-    @SerialName("deleted_at") val deletedAt: String? = null
+    @SerialName("deleted_at") val deletedAt: String? = null,
+    val splits: List<TransactionSplitDto> = emptyList()
 )
 
 @Serializable
@@ -314,7 +328,8 @@ data class SyncChangesBundleDto(
     @SerialName("recurring_payments") val recurringPayments: List<RecurringPaymentDto> = emptyList(),
     @SerialName("recurring_payment_marks") val recurringPaymentMarks: List<RecurringPaymentMarkDto> = emptyList(),
     val debts: List<DebtDto> = emptyList(),
-    val transactions: List<TransactionDto> = emptyList()
+    val transactions: List<TransactionDto> = emptyList(),
+    @SerialName("transaction_splits") val transactionSplits: List<TransactionSplitDto> = emptyList()
 )
 
 @Serializable

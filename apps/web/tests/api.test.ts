@@ -19,6 +19,7 @@ interface MockDbState {
   recurring_payment_marks: RowRecord[];
   debts: RowRecord[];
   transactions: RowRecord[];
+  transaction_splits: RowRecord[];
 }
 
 function createDefaultDbState(): MockDbState {
@@ -123,6 +124,7 @@ function createDefaultDbState(): MockDbState {
     recurring_payment_marks: [],
     debts: [],
     transactions: [],
+    transaction_splits: [],
   };
 }
 
@@ -164,6 +166,21 @@ class MockQueryBuilder {
     return this;
   }
 
+  not(col: string, op: string, val: unknown) {
+    if (op === "is" && val === null) {
+      this.filters.push((row) => (row[col] ?? null) !== null);
+    } else if (op === "eq") {
+      this.filters.push((row) => row[col] !== val);
+    }
+    return this;
+  }
+
+  in(col: string, vals: unknown[]) {
+    const set = new Set(vals);
+    this.filters.push((row) => set.has(row[col]));
+    return this;
+  }
+
   gte(col: string, val: string) {
     this.filters.push((row) => String(row[col] ?? "") >= val);
     return this;
@@ -181,13 +198,40 @@ class MockQueryBuilder {
   }
 
   or(expr: string) {
-    const clauses = expr.split(",").map((part) => part.trim());
+    // Parse PostgREST OR clauses while preserving commas inside `in.(a,b,c)`
+    const clauses: string[] = [];
+    let current = "";
+    let depth = 0;
+    for (const ch of expr) {
+      if (ch === "(") depth += 1;
+      else if (ch === ")") depth = Math.max(0, depth - 1);
+      if (ch === "," && depth === 0) {
+        clauses.push(current.trim());
+        current = "";
+      } else {
+        current += ch;
+      }
+    }
+    if (current.trim()) clauses.push(current.trim());
+
     this.filters.push((row) =>
       clauses.some((clause) => {
         const [col, op, ...rest] = clause.split(".");
         const val = rest.join(".");
-        if (op === "eq" && col) {
+        if (!col) return false;
+        if (op === "eq") {
           return String(row[col] ?? "") === val;
+        }
+        if (op === "in" && val.startsWith("(") && val.endsWith(")")) {
+          const items = val
+            .slice(1, -1)
+            .split(",")
+            .map((v) => v.trim());
+          return items.includes(String(row[col] ?? ""));
+        }
+        if (op === "ilike") {
+          const clean = val.replace(/^%|%$/g, "").toLowerCase();
+          return String(row[col] ?? "").toLowerCase().includes(clean);
         }
         return false;
       })
@@ -2720,5 +2764,178 @@ describe("Strata Hono OpenAPI 3.1 API & Sync", () => {
       };
     };
     expect(body2.profile.wrapped_settings.exchangeRates?.manualOverridesMicro).toEqual({});
+  });
+
+  it("supports v1.7.0 multi-category receipt splits, bulk edit/delete/restore, sync, and export", async () => {
+    const { app, state } = createTestHarness();
+    const headers = {
+      Authorization: "Bearer token-invited",
+      "Content-Type": "application/json",
+    };
+
+    const acc1Res = await app.request("http://localhost/api/v1/accounts", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "Card A", type: "debit", currency: "RUB", initial_balance_minor: 100000 }),
+    });
+    const acc2Res = await app.request("http://localhost/api/v1/accounts", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "Card B", type: "debit", currency: "RUB", initial_balance_minor: 50000 }),
+    });
+    const acc1Id = ((await acc1Res.json()) as { account: { id: string } }).account.id;
+    const acc2Id = ((await acc2Res.json()) as { account: { id: string } }).account.id;
+
+    const cat1Res = await app.request("http://localhost/api/v1/categories", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "Groceries", kind: "expense" }),
+    });
+    const cat2Res = await app.request("http://localhost/api/v1/categories", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "Household", kind: "expense" }),
+    });
+    const cat1Id = ((await cat1Res.json()) as { category: { id: string } }).category.id;
+    const cat2Id = ((await cat2Res.json()) as { category: { id: string } }).category.id;
+
+    // 1. Create split transaction (500.00 = 350.00 Groceries + 150.00 Household)
+    const splitCreateRes = await app.request("http://localhost/api/v1/transactions", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        occurred_at: "2026-12-29T10:00:00.000Z",
+        type: "expense",
+        amount_minor: 50000,
+        account_from_id: acc1Id,
+        comment: "Hypermarket",
+        splits: [
+          { category_id: cat1Id, amount_minor: 35000, comment: "Apples & bread" },
+          { category_id: cat2Id, amount_minor: 15000, comment: "Soap & detergent" },
+        ],
+      }),
+    });
+    expect(splitCreateRes.status).toBe(201);
+    const createdSplit = ((await splitCreateRes.json()) as {
+      transaction: { id: string; category_id: string | null; splits: Array<{ id: string; amount_minor: number }> };
+    }).transaction;
+    expect(createdSplit.category_id).toBeNull();
+    expect(createdSplit.splits).toHaveLength(2);
+
+    // 2. Reject invalid sum mismatch
+    const badSumRes = await app.request("http://localhost/api/v1/transactions", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        occurred_at: "2026-12-29T11:00:00.000Z",
+        type: "expense",
+        amount_minor: 50000,
+        account_from_id: acc1Id,
+        splits: [
+          { category_id: cat1Id, amount_minor: 30000 },
+          { category_id: cat2Id, amount_minor: 10000 },
+        ],
+      }),
+    });
+    expect(badSumRes.status).toBe(400);
+
+    // 3. Reject changing amount_minor on split tx without updating splits
+    const badAmountPatch = await app.request(`http://localhost/api/v1/transactions/${createdSplit.id}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ amount_minor: 60000 }),
+    });
+    expect(badAmountPatch.status).toBe(400);
+
+    // 4. List filtered by split category & split comment
+    const byCatRes = await app.request(`http://localhost/api/v1/transactions?category_id=${cat2Id}`, { headers });
+    const byCat = (await byCatRes.json()) as { transactions: Array<{ id: string; splits?: unknown[] }> };
+    expect(byCat.transactions.map((t) => t.id)).toContain(createdSplit.id);
+    expect(byCat.transactions[0]?.splits).toHaveLength(2);
+
+    const bySearchRes = await app.request("http://localhost/api/v1/transactions?search=detergent", { headers });
+    const bySearch = (await bySearchRes.json()) as { transactions: Array<{ id: string }> };
+    expect(bySearch.transactions.map((t) => t.id)).toContain(createdSplit.id);
+
+    // 5. Export JSON & CSV include splits without doubling amount
+    const expJsonRes = await app.request("http://localhost/api/v1/export/json", { headers });
+    const expJson = (await expJsonRes.json()) as { transaction_splits: Array<{ amount_minor: number }> };
+    expect(expJson.transaction_splits).toHaveLength(2);
+
+    const expCsvRes = await app.request("http://localhost/api/v1/export/csv", { headers });
+    const csv = await expCsvRes.text();
+    expect(csv).toContain("split_id");
+    expect(csv).toContain("35000,350.00,RUB,Card A,,Groceries,Hypermarket — Apples & bread,web,");
+    expect(csv).toContain("15000,150.00,RUB,Card A,,Household,Hypermarket — Soap & detergent,web,");
+
+    // 6. Sync pull includes transaction_splits
+    const syncPullRes = await app.request("http://localhost/api/v1/sync", { headers });
+    const syncPull = (await syncPullRes.json()) as { changes: { transaction_splits: unknown[] } };
+    expect(syncPull.changes.transaction_splits).toHaveLength(2);
+
+    // 7. Create a second draft tx & transfer tx for bulk tests
+    const draftRes = await app.request("http://localhost/api/v1/transactions", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        occurred_at: "2026-12-29T12:00:00.000Z",
+        type: "expense",
+        amount_minor: 10000,
+        account_from_id: acc1Id,
+        category_id: cat1Id,
+        status: "draft",
+        comment: "Draft coffee",
+      }),
+    });
+    const draftId = ((await draftRes.json()) as { transaction: { id: string } }).transaction.id;
+
+    // Bulk update category & account & confirm draft (clears splits on createdSplit)
+    const bulkUpdRes = await app.request("http://localhost/api/v1/transactions/bulk", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        action: "update",
+        ids: [createdSplit.id, draftId],
+        category_id: cat1Id,
+        account_from_id: acc2Id,
+        status: "confirmed",
+      }),
+    });
+    expect(bulkUpdRes.status).toBe(200);
+    const bulkUpd = (await bulkUpdRes.json()) as { updated_count: number; skipped_ids: string[] };
+    expect(bulkUpd.updated_count).toBe(2);
+    expect(bulkUpd.skipped_ids).toEqual([]);
+    expect(state.transaction_splits.filter((s) => !s.deleted_at)).toHaveLength(0);
+
+    // Re-add splits then test bulk delete + exact undo restore
+    const reSplitRes = await app.request(`http://localhost/api/v1/transactions/${createdSplit.id}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({
+        splits: [
+          { category_id: cat1Id, amount_minor: 40000, comment: "Food" },
+          { category_id: cat2Id, amount_minor: 10000, comment: "Home" },
+        ],
+      }),
+    });
+    expect(reSplitRes.status).toBe(200);
+    expect(state.transaction_splits.filter((s) => !s.deleted_at)).toHaveLength(2);
+
+    const bulkDelRes = await app.request("http://localhost/api/v1/transactions/bulk", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action: "delete", ids: [createdSplit.id, draftId] }),
+    });
+    expect(bulkDelRes.status).toBe(200);
+    expect(state.transaction_splits.filter((s) => !s.deleted_at)).toHaveLength(0);
+
+    const bulkRestoreRes = await app.request("http://localhost/api/v1/transactions/bulk", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action: "restore", ids: [createdSplit.id, draftId] }),
+    });
+    expect(bulkRestoreRes.status).toBe(200);
+    expect(((await bulkRestoreRes.json()) as { restored_count: number }).restored_count).toBe(2);
+    expect(state.transaction_splits.filter((s) => !s.deleted_at)).toHaveLength(2);
   });
 });

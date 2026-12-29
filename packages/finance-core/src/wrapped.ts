@@ -188,21 +188,34 @@ export function computeYearlyWrapped(params: {
       : 0;
 
   const topPurchase = topExpenseTx
-    ? {
-        amountMinor: topExpenseTx.amountMinor,
-        categoryName: topExpenseTx.categoryId
-          ? (categoryMap.get(topExpenseTx.categoryId)?.name ?? "—")
-          : "—",
-        accountName: topExpenseTx.accountFromId
-          ? (accountMap.get(topExpenseTx.accountFromId)?.name ?? "—")
-          : "—",
-        comment: topExpenseTx.comment,
-        dateStr: topExpenseTx.occurredAt.slice(0, 10),
-        workHoursCost:
-          hourlyRateMinor > 0
-            ? Number((topExpenseTx.amountMinor / hourlyRateMinor).toFixed(1))
-            : null,
-      }
+    ? (() => {
+        let resolvedCategoryId = topExpenseTx.categoryId;
+        if (!resolvedCategoryId && topExpenseTx.splits && topExpenseTx.splits.length > 0) {
+          let bestSplit: NonNullable<Transaction["splits"]>[number] | null = null;
+          for (const s of topExpenseTx.splits) {
+            if (s.deletedAt || !s.categoryId) continue;
+            if (bestSplit === null || s.amountMinor > bestSplit.amountMinor) {
+              bestSplit = s;
+            }
+          }
+          resolvedCategoryId = bestSplit?.categoryId ?? null;
+        }
+        return {
+          amountMinor: topExpenseTx.amountMinor,
+          categoryName: resolvedCategoryId
+            ? (categoryMap.get(resolvedCategoryId)?.name ?? "—")
+            : "—",
+          accountName: topExpenseTx.accountFromId
+            ? (accountMap.get(topExpenseTx.accountFromId)?.name ?? "—")
+            : "—",
+          comment: topExpenseTx.comment,
+          dateStr: topExpenseTx.occurredAt.slice(0, 10),
+          workHoursCost:
+            hourlyRateMinor > 0
+              ? Number((topExpenseTx.amountMinor / hourlyRateMinor).toFixed(1))
+              : null,
+        };
+      })()
     : null;
 
   const accountExpenseCounts = new Map<string, number>();

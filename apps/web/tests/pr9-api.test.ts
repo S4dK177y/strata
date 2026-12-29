@@ -14,6 +14,7 @@ interface MockDb {
   categories: Row[];
   debts: Row[];
   transactions: Row[];
+  transaction_splits?: Row[];
 }
 
 function createMockSupabase(db: MockDb, callerId: string) {
@@ -31,7 +32,7 @@ function createMockSupabase(db: MockDb, callerId: string) {
     let upsertConflict: string | null = null;
 
     const execute = () => {
-      const rows = db[table];
+      const rows = db[table] ?? [];
       if (op === "insert") {
         const items = Array.isArray(payload) ? (payload as Row[]) : [payload as Row];
         const inserted: Row[] = [];
@@ -134,6 +135,11 @@ function createMockSupabase(db: MockDb, callerId: string) {
       },
       eq(col: string, val: unknown) {
         filters.push((r) => r[col] === val);
+        return builder;
+      },
+      in(col: string, vals: unknown[]) {
+        const set = new Set(vals);
+        filters.push((r) => set.has(r[col]));
         return builder;
       },
       is(col: string, val: unknown) {

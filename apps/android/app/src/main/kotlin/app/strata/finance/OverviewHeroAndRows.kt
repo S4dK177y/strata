@@ -342,6 +342,8 @@ internal fun RecentTransactionRow(
     val colors = StrataTheme.colors
     val meta = transactionTypeMeta(tx.type)
     val typeColor = colorForTransactionType(tx.type, colors)
+    val activeSplits = tx.splits.filter { it.deletedAt == null }
+    val isSplit = activeSplits.size >= 2
     val icon =
         if (!categoryName.isNullOrBlank()) {
             iconForCategory(categoryIconKey, categoryName)
@@ -417,6 +419,13 @@ internal fun RecentTransactionRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (isSplit) {
+                        StrataBadge(
+                            text = stringResource(R.string.overview_split_badge, activeSplits.size),
+                            containerColor = colors.bgElevated,
+                            contentColor = colors.textSecondary
+                        )
+                    }
                     if (tx.status == TransactionStatus.DRAFT) {
                         StrataBadge(
                             text = stringResource(R.string.overview_draft_badge),

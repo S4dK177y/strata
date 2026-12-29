@@ -22,6 +22,7 @@ import {
   toCoreDebt,
   toCoreTransaction,
 } from "@/lib/finance-mappers";
+import { attachSplitsToTransactions } from "@/lib/transaction-splits-server";
 
 const TRANSACTION_PAGE_SIZE = 1000;
 
@@ -91,7 +92,8 @@ export async function loadAllUserTransactions(
     offset += TRANSACTION_PAGE_SIZE;
   }
 
-  return { data: collected, error: null };
+  const hydrated = await attachSplitsToTransactions(supabase, userId, collected);
+  return { data: hydrated, error: null };
 }
 
 export function buildWrappedResponse(params: {

@@ -741,6 +741,58 @@ export type Database = {
           },
         ]
       }
+      transaction_splits: {
+        Row: {
+          amount_minor: number
+          category_id: string | null
+          comment: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          transaction_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          category_id?: string | null
+          comment?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          transaction_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_minor?: number
+          category_id?: string | null
+          comment?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          transaction_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_splits_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_splits_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transactions: {
         Row: {
           account_from_id: string | null

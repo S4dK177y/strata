@@ -217,6 +217,39 @@ interface TransactionDao {
 }
 
 @Dao
+interface TransactionSplitDao {
+    @Query("SELECT * FROM transaction_splits WHERE deleted_at IS NULL ORDER BY created_at ASC, id ASC")
+    fun observeActive(): Flow<List<TransactionSplitEntity>>
+
+    @Query(
+        "SELECT * FROM transaction_splits WHERE transaction_id = :transactionId AND deleted_at IS NULL " +
+            "ORDER BY created_at ASC, id ASC"
+    )
+    suspend fun getActiveForTransaction(transactionId: String): List<TransactionSplitEntity>
+
+    @Query(
+        "SELECT * FROM transaction_splits WHERE transaction_id IN (:transactionIds) AND deleted_at IS NULL " +
+            "ORDER BY created_at ASC, id ASC"
+    )
+    suspend fun getActiveForTransactions(transactionIds: List<String>): List<TransactionSplitEntity>
+
+    @Query("SELECT * FROM transaction_splits WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): TransactionSplitEntity?
+
+    @Query("SELECT * FROM transaction_splits WHERE transaction_id = :transactionId AND deleted_at = :deletedAt")
+    suspend fun getByTransactionAndDeletedAt(transactionId: String, deletedAt: String): List<TransactionSplitEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: TransactionSplitEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<TransactionSplitEntity>)
+
+    @Query("DELETE FROM transaction_splits")
+    suspend fun clearAll()
+}
+
+@Dao
 interface PendingMutationDao {
     @Query("SELECT COUNT(*) FROM pending_mutations")
     fun observeCount(): Flow<Int>
