@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [1.13.0] — Android Local Room Database Encryption (`SQLCipher` + `AndroidKeyStore`)
+### Added
+- **Шифрование локальной БД Room (`net.zetetic:sqlcipher-android:4.22.0`, 16 KB page-size):** 256-битный случайный ключ генерируется через `SecureRandom`, оборачивается `KeystoreCrypto` (`AES/GCM/NoPadding` в `AndroidKeyStore`) и синхронно сохраняется в `DatabaseKeyManager` (`:core:security`, `MODE_PRIVATE`, `allowBackup="false"`). Используется raw-ключ `x'<64-hex>'` (без PBKDF2 для сохранения быстрого cold start).
+- **Безопасная одноразовая миграция `plaintext → SQLCipher` (`SqlCipherMigration.kt`):** O(1) проверка заголовка `"SQLite format 3\0"`, `PRAGMA wal_checkpoint(TRUNCATE)`, `ATTACH ... KEY` + `SELECT sqlcipher_export('encrypted')`, восстановление `user_version`, проверка `PRAGMA quick_check == "ok"`, удаление sidecar-файлов `-wal/-shm/-journal` и атомарная замена через резервную копию с откатом при ошибке.
+- **ProGuard & unit-тесты:** JNI keep-правила `net.zetetic.database.**` в `proguard-rules.pro`, JVM-тесты `DatabaseKeyManagerTest` и `SqlCipherMigrationTest`.
+
+### Changed
+- **Сквозное QA `v1.13.0`:** монорепозиторный гейт (`Version sync OK: v1.13.0`, `0 vulnerabilities`), Android `ktlintCheck` / `detekt` / `testDebugUnitTest` / `lintDebug` / `assembleDebug` / подписанные ABI-split R8 APK (`11300002` `9.8M` / `11300000` `16M` / `11300003` `9.9M`, `SIGNATURE_OK`, `ZERO_GMS_OK`), живое in-place обновление `v1.12.0 → v1.13.0` на `pixel-dev-api36` (`v1.12.0` COLD `791ms` → 1-й запуск с миграцией `984ms` → 2-й запуск с SQLCipher `797ms`; `Net Worth 125,000.00 ₽`, `Pre-SQLCipher QA` без потери данных и без повторного входа; `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+
+### Fixed
+- **`SqlCipherMigration.kt`:** открытие `plainDb` с `OPEN_READWRITE or CREATE_IF_NECESSARY` + `tempFile.createNewFile()` (устранило `SQLiteCantOpenDatabaseException` / `ENOENT` при `ATTACH`), переход на параметризованный `ATTACH DATABASE ? AS encrypted KEY ?;` (ключ никогда не попадает в текст SQL / `SQLiteLog`), и `rawQuery("SELECT sqlcipher_export('encrypted')")` после `disableWriteAheadLogging()`.
+
 ## [1.12.0] — Cashflow Forecast 30/90 Days (`Web ⇄ Android`)
 ### Added
 - **Чистый движок прогноза денежного потока (`packages/finance-core/src/forecast.ts` + `CashflowForecastEngine.kt` + golden-тесты):** расчёт стартовой ликвидности (`debit`, `cash`, `savings`, `deposit` с FX-конвертацией), будущих регулярных платежей (`weekly`/`monthly`/`quarterly`/`yearly`, пропуск оплаченных и остаток по частичным), платежей по кредиткам (`creditGraceEndDate` / `creditPaymentDueDay` с ограничением по остатку долга) и ожидаемых процентов по копилкам (пересчёт на дату выплаты при истечении промо-ставки), ежедневная кривая на 30/90 дней и детектор кассового разрыва.

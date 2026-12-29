@@ -16,6 +16,9 @@
 -keep class * extends androidx.room.RoomDatabase
 -keep class androidx.work.** { *; }
 
+# SQLCipher JNI bindings
+-keep class net.zetetic.database.** { *; }
+
 # Glance Widgets, NotificationListener, BroadcastReceiver, TileService
 -keep class * implements androidx.glance.appwidget.action.ActionCallback { *; }
 -keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }

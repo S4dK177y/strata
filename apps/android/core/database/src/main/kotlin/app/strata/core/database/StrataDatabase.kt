@@ -6,12 +6,14 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.strata.core.security.DatabaseKeyManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Database(
     entities = [
@@ -393,12 +395,25 @@ private fun createSyncAndCacheTables(db: SupportSQLiteDatabase) {
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
+    private const val DATABASE_NAME = "strata.db"
+
     @Provides
     @Singleton
-    fun provideDatabase(@ApplicationContext context: Context): StrataDatabase = Room
-        .databaseBuilder(context, StrataDatabase::class.java, "strata.db")
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-        .build()
+    fun provideDatabase(@ApplicationContext context: Context, databaseKeyManager: DatabaseKeyManager): StrataDatabase {
+        System.loadLibrary("sqlcipher")
+        val rawHexKey = databaseKeyManager.getOrCreateRawKeyHex()
+        val dbFile = context.getDatabasePath(DATABASE_NAME)
+        dbFile.parentFile?.mkdirs()
+        SqlCipherMigration.migratePlaintextToSqlCipherIfNeeded(dbFile, rawHexKey)
+        val keyBytes =
+            DatabaseKeyManager.toRawSqlCipherKeyLiteral(rawHexKey).toByteArray(Charsets.UTF_8)
+        val factory = SupportOpenHelperFactory(keyBytes)
+        return Room
+            .databaseBuilder(context, StrataDatabase::class.java, DATABASE_NAME)
+            .openHelperFactory(factory)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .build()
+    }
 
     @Provides
     fun provideAppMetaDao(db: StrataDatabase): AppMetaDao = db.appMetaDao()

@@ -44,6 +44,7 @@
   - **v1.10.0 — Android Local Smart Notifications (`WorkManager`, 0 GMS / 0 FCM: `SmartRemindersPlanner`, `SmartRemindersWorker`, recurring/credit/promo alerts, 1–3d lead time, quiet hours, dedup & Privacy Blur masking)** ✅ **Completed & Verified**.
   - **v1.11.0 — Web PWA Offline Mode (`IndexedDB` snapshot cache + FK-ordered mutation queue, minimal shell-only `sw.js`, `OfflineSyncProvider` / `OfflineQueuePill`, `QuickAddDialog` offline fallback & auto `POST /api/v1/sync/push`)** ✅ **Completed & Verified**.
   - **v1.12.0 — Cashflow Forecast 30/90 Days (`Web ⇄ Android`: `forecast.ts` + `CashflowForecastEngine.kt`, recurring/credit/promo-expiry savings interest projection, cash-gap detector, Recharts/Compose `Canvas` charts, Privacy Blur & 5-tab `/plans`)** ✅ **Completed & Verified**.
+  - **v1.13.0 — Android Local Room DB Encryption (`net.zetetic:sqlcipher-android:4.22.0` 16 KB page-size + `DatabaseKeyManager` wrapped in `AndroidKeyStore` + safe one-time `SqlCipherMigration` with live `v1.12.0 → v1.13.0` upgrade verification)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -191,6 +192,11 @@
   - Added pure forecast engines `packages/finance-core/src/forecast.ts` (`25/25` Vitest + golden vectors) and `apps/android/core/finance/src/main/kotlin/app/strata/core/finance/CashflowForecastEngine.kt` (`CashflowForecastEngineTest`) covering liquid balance projection (FX-aware), recurring payments (`weekly`/`monthly`/`quarterly`/`yearly`, paid skip & partial remainder), credit card grace/min-payment capping, mid-horizon savings promo expiry, and cash-gap detection.
   - Added Web `CashflowForecastSection` + 5th `"forecast"` tab in `/plans` (`plans/page.tsx`, `plans/loading.tsx`, RU/EN, `e2e/v112-cashflow-forecast.spec.ts`) and Android `CashflowForecastSection.kt` (Compose `Canvas` chart, zero dashed line, Privacy Blur masking, scrollable 5-tab row in `PlansScreen.kt`, EN/RU strings).
   - Verified full monorepo gate (`npm audit` `0 vulnerabilities`), Playwright E2E `2/2`, Android `ktlintCheck` / `detekt` / `testDebugUnitTest` / `lintDebug` / signed ABI-split R8 APKs (`11200002`/`11200003`/`11200000`, `SIGNATURE_OK`, `ZERO_GMS_OK`), and live R8 QA on `pixel-dev-api36` (`COLD 1157ms`, `30d`/`90d` exact math parity, promo drop `20% → 10%`, `Privacy Blur` → `••••`, `FLAG_SECURE`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+- **v1.13.0 — Android Local Room DB Encryption (`SQLCipher` + `AndroidKeyStore`):**
+  - Integrated `net.zetetic:sqlcipher-android:4.22.0` (16 KB page-size compliant, zero GMS), `DatabaseKeyManager` (`:core:security`, 32-byte `SecureRandom` raw key wrapped with `KeystoreCrypto` AES-256-GCM in `AndroidKeyStore`, `x'<64-hex>'` literal bypassing PBKDF2), `SqlCipherMigration` (O(1) header check, `wal_checkpoint(TRUNCATE)` + `disableWriteAheadLogging()`, parameterized `ATTACH DATABASE ? AS encrypted KEY ?;`, `sqlcipher_export`, `PRAGMA quick_check`, atomic swap with rollback), and R8 JNI keep rules.
+  - Added JVM unit tests `DatabaseKeyManagerTest` and `SqlCipherMigrationTest`.
+  - Fixed two real-world migration bugs caught during live R8 upgrade QA: `OPEN_READWRITE or CREATE_IF_NECESSARY` + `tempFile.createNewFile()` (`ENOENT` on `ATTACH`), and parameterized `ATTACH` so keys never appear in `SQLiteLog`.
+  - Verified full monorepo gate (`0 vulnerabilities`), Android checks + signed ABI-split R8 APKs (`11300002` `9.8M`, `11300000` `16M`, `11300003` `9.9M`, `SIGNATURE_OK`, `ZERO_GMS_OK`), live in-place upgrade `v1.12.0 → v1.13.0` on `pixel-dev-api36` (`v1.12.0` COLD `791ms` → migration start `984ms` → steady-state encrypted COLD `797ms`; `125,000.00 ₽` & `Pre-SQLCipher QA` preserved intact; `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
 
 ## QA & Testing Stage Requirements
 - **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**

@@ -39,9 +39,12 @@ room {
 }
 
 dependencies {
+    implementation(project(":core:security"))
+
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    implementation(libs.sqlcipher.android)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
