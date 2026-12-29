@@ -11,6 +11,12 @@
 - **API & Delta Sync (`@strata/api-contract` + Hono + Android Room v3):** CRUD-поддержка `splits` в `POST/PATCH/DELETE /api/v1/transactions`, поиск и фильтр по категориям/комментариям сплитов, массовые операции `POST /api/v1/transactions/bulk` (`update`, `delete`, `restore`), синхронизация `transaction_splits` строго после `transactions` (`SYNC_ENTITY_ORDER` + Room `MIGRATION_2_3`), а также выгрузка сплитов в JSON (`transaction_splits`) и CSV (`split_id`).
 - **UI Web & Android:** редактор сплита чека в `QuickAddDialog` / `ReceiptQuickAddSheet` (`2–20` строк, автодобивка остатка, снятие сплита при редактировании), бейдж `Сплит (N)` и разбивка по категориям на Обзоре и в Операциях, режим множественного выбора с плавающей панелью массовых действий (категория, счёт, подтверждение черновиков, удаление + `Отменить`).
 
+### Fixed
+- **P1 (`OperationsScreen.kt`, поймано на живом R8 QA):** `OperationsBulkActionBar` не имел `navigationBarsPadding()`, из-за чего кнопки `Category` / `Account` / `Delete` перекрывались плавающей нижней навигацией на устройствах с 3-кнопочной панелью. Добавлен `.navigationBarsPadding().padding(bottom = 98.dp)` и увеличен нижний отступ `LazyColumn` (`248.dp`), повторно подтверждено визуально.
+
+### Changed
+- **Сквозное QA `v1.7.0`:** монорепозиторный гейт (`39s`, `0 vulnerabilities`, `Version sync OK: v1.7.0`), Vitest (`19/19` finance-core, `23/23` api-contract, `41/41` web), Playwright E2E `9/9` (`v17-splits-and-bulk.spec.ts` + регрессия), Android `ktlintCheck` + `detekt` + `testDebugUnitTest` + `lintDebug` + подписанные ABI-split R8 APK (`10700002`/`10700003`/`10700000`, `SIGNATURE_OK`, `ZERO_GMS_OK`, Room `3.json`), живое QA на `pixel-dev-api36` против live HTTPS Vercel (`2,400.00 ₽`, `Groceries 75%` / `Household 25%`, `Split (2)` чипы, `ReceiptQuickAddSheet` сплит-редактор, синхронизация правки `Apples QA_Sync` обратно в Supabase, Bulk `Delete → Undo`, `FLAG_SECURE`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+
 ## [1.6.0] — Android Enhanced Overview (Web Hero `1A` Parity)
 ### Added
 - **Хелперы покрытия кредитного долга (`OverviewAnalyticsMath.kt` + `OverviewAnalyticsMathTest`):** `computeCreditCoveragePercent(...)` (0–100% с защитой от нулевого долга и отрицательного буфера) и `formatShortDueDate(...)` (RU/EN краткая дата платежа).

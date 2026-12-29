@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -165,7 +166,7 @@ fun OperationsScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 6.dp,
-                bottom = if (uiState.selectedIds.isNotEmpty()) 176.dp else 108.dp
+                bottom = if (uiState.selectedIds.isNotEmpty()) 248.dp else 108.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -307,7 +308,11 @@ fun OperationsScreen(
                 },
                 onDeleteSelected = onBulkDelete,
                 onClearSelection = onClearSelection,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp, vertical = 88.dp)
+                modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 98.dp)
             )
         }
     }

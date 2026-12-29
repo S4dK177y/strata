@@ -38,6 +38,7 @@
   - **v1.4.0 — Multi-Currency Conversion in `Net Worth` (`BigInt`/`BigInteger` `roundDivJs`, `/api/v1/exchange-rates`, Web & Android lockstep + P1 stale Room cache fix)** ✅ **Completed & Verified**.
   - **v1.5.0 — Android Background Sync & Update Check (`WorkManager` 6/12/24h `DeltaSyncWorker`, 24h `UpdateCheckWorker`, Wi-Fi/battery constraints, sign-out cancel & Settings UI)** ✅ **Completed & Verified**.
   - **v1.6.0 — Android Enhanced Overview (Web Hero `1A` credit coverage strip, primary star & savings rate badges, category icons & `Draft` badge in recent ops)** ✅ **Completed & Verified**.
+  - **v1.7.0 — Receipt Multi-Category Splits & Bulk Edit (`transaction_splits` migration + RLS, TS/Kotlin 1:1 split & FX residual math, `POST /transactions/bulk`, Room v3 `MIGRATION_2_3`, Web/Android split editor & bulk action bar + Undo, P1 bulk bar inset fix)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
