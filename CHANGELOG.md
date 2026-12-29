@@ -10,6 +10,12 @@
 - **API & контракт (`@strata/api-contract` + `POST /api/v1/import/json`):** схемы `ImportBackupRequestSchema`, `ImportBackupResponseSchema`, `BackupConflictStrategySchema` (`skip_existing` / `prefer_newer` / `overwrite_existing`), чистый планировщик `backup-restore-planner.ts` (dry-run предпросмотр, дедупликация по `id` / `external_hash` / `savings_rules.account_id` / `recurring_payment_marks`, проверка целостности FK и суммы сплитов, опциональные висячие FK с предупреждением), обратная совместимость с бэкапами до `v1.7.0`.
 - **UI Web & Android:** панель восстановления `BackupRestorePanel` внутри карточки экспорта `/settings` (строго `.json` до 10 МБ, автоматический dry-run, переключатель стратегии и профиля, бейджи по сущностям, предупреждения/ошибки, синхронизация скелета `settings/loading.tsx`), а также нативный выбор файла `OpenDocument` + диалог предпросмотра `BackupRestoreSection.kt` в Android `SettingsScreen` с автосинхронизацией Room после восстановления.
 
+### Changed
+- **Сквозное QA `v1.9.0`:** монорепозиторный гейт (`Version sync OK: v1.9.0`, `typecheck`, `lint`, Vitest `47/47` web + `api-contract` + `finance-core`, `next build`, `0 vulnerabilities`), Playwright E2E `14/14` (`v19-backup-restore.spec.ts` + `v17-splits-and-bulk.spec.ts` + регрессия), Android `ktlintCheck` + `detekt` + `testDebugUnitTest` + `lintDebug` + `assembleDebug` + подписанные ABI-split R8 APK (`10900002`/`10900003`/`10900000`, `SIGNATURE_OK`, `ZERO_GMS_OK`), живое QA на `pixel-dev-api36` против live HTTPS Vercel (`/api/v1/import/json`: `New: 6`, `Restored: 6 added, 0 updated`, `Net Worth 6,000.00 ₽`, `Net expenses 1,500.00 ₽`, DB `1/2/1/2`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+
+### Fixed
+- **`ImportBackupRequestDto` (`BackupImportDtos.kt`):** убраны значения по умолчанию у `conflictStrategy`, `restoreProfile` и `dryRun`, чтобы все поля всегда явно сериализовались в JSON при `encodeDefaults = false`.
+
 ## [1.8.0] — Android Native Dashboard Layout
 ### Added
 - **Нативная модель порядка секций Обзора (`DashboardLayout.kt` + `DashboardLayoutTest`):** enum `DashboardSectionId` и `DashboardLayoutOrder` (`DEFAULT`, `normalize`, `moveBy`, `toWireNames`, `decodeJson`) с полным 1:1 паритетом с контрактом `packages/api-contract` (`analytics_kpis`, `cashflow_trend`, `category_breakdown`, `accounts`, `recent_operations`).
