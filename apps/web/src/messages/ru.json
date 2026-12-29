@@ -1278,5 +1278,14 @@
     "lastAdminCannotDelete": "Нельзя удалить единственного администратора системы.",
     "sameEmail": "Новый email совпадает с текущим.",
     "emailAlreadyInUse": "Этот email уже используется другим аккаунтом."
+  },
+  "offline": {
+    "offlineBadge": "Офлайн",
+    "queuedBadge": "В очереди: {count}",
+    "syncing": "Синхр...",
+    "syncNowTitle": "Синхронизировать изменения ({count})",
+    "savedOfflineToast": "Сохранено офлайн — синхронизируется при появлении сети.",
+    "syncedToast": "Синхронизировано офлайн-изменений: {count}.",
+    "syncFailedToast": "Нет сети — изменения остаются в очереди."
   }
 }

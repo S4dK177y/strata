@@ -11,6 +11,7 @@ const securityHeaders = [
       "media-src 'self' blob: https:",
       "font-src 'self' data:",
       "connect-src 'self' https:",
+      "worker-src 'self'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -32,6 +33,7 @@ const docsSecurityHeaders = [
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https://cdn.jsdelivr.net",
       "connect-src 'self' https:",
+      "worker-src 'self'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -56,6 +58,15 @@ const nextConfig: NextConfig = {
       {
         source: "/api/docs",
         headers: docsSecurityHeaders,
+      },
+      {
+        source: "/sw.js",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+        ],
       },
     ];
   },

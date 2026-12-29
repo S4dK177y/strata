@@ -1278,5 +1278,14 @@
     "lastAdminCannotDelete": "The only remaining administrator account cannot be deleted.",
     "sameEmail": "New email matches your current email.",
     "emailAlreadyInUse": "This email is already associated with another account."
+  },
+  "offline": {
+    "offlineBadge": "Offline",
+    "queuedBadge": "{count} queued",
+    "syncing": "Syncing...",
+    "syncNowTitle": "Sync {count} queued changes",
+    "savedOfflineToast": "Saved offline — will sync automatically when back online.",
+    "syncedToast": "Synced {count} offline changes.",
+    "syncFailedToast": "Still offline — changes stay queued."
   }
 }

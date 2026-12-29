@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [1.11.0] — Web PWA Offline Mode (`IndexedDB` Queue & Auto `sync/push`)
+### Added
+- **Хранилище и очередь мутаций `IndexedDB` (`offline-db.ts`, `offline-sync-queue.ts` + `offline-queue.test.ts`):** изоляция по `user_id`, кэширование снапшотов счетов/категорий/целей/долгов, сортировка очереди строго в `SYNC_ENTITY_ORDER` (`debts` → `transactions` → `transaction_splits`), коалесцирование повторных правок одного ID, сохранение при сбоях сети с ростом `attempts` и автоочистка при выходе из аккаунта.
+- **Минимальный Service Worker (`public/sw.js`) и CSP (`worker-src 'self'`):** кэширует только статические ассеты и навигационный shell; маршруты `/api/*`, `/auth/*`, `/login`, `/mfa-verify`, `/invite`, `/admin` никогда не кэшируются (**Privacy by Design**).
+- **UI & автосинхронизация (`OfflineSyncProvider`, `OfflineQueuePill`, `QuickAddDialog`):** индикатор `Offline` / `N queued` в шапке Desktop и Mobile (`360px` без overflow), автоматический `POST /api/v1/sync/push` при событии `online` и старте с очередью, офлайн-сохранение создания, редактирования, сплитов, долгов и удаления операций в `QuickAddDialog`.
+
+### Changed
+- **Сквозное QA `v1.11.0`:** монорепозиторный гейт (`Version sync OK: v1.11.0`, `build:tokens`, `typecheck` `5/5`, `lint` `0` ошибок, `test`, `next build`, `npm audit` `0 vulnerabilities`), Playwright E2E `7/7` (`v111-offline-queue.spec.ts` + `core-user-journey.spec.ts` + `public-and-auth-gates.spec.ts`, проверка офлайн-индикатора на `360px` без overflow и автосброса в Supabase), Android `ktlintCheck` / `detekt` / `testDebugUnitTest` / `assembleDebug` под JDK 21.
+
+### Fixed
+- **`OfflineSyncProvider` (`offline-sync-provider.tsx`):** `isOnline` переведён на `useSyncExternalStore`, начальная проверка очереди вынесена в отменяемый `setTimeout(0)` для соответствия `react-hooks/set-state-in-effect`.
+
 ## [1.10.0] — Android Local Smart Notifications (`WorkManager`, 0 GMS / 0 FCM)
 ### Added
 - **Чистый планировщик напоминаний (`SmartRemindersPlanner.kt` + `SmartRemindersPlannerTest`):** оценка предстоящих регулярных платежей (с переходом через границу месяца), даты платежа / конца грейс-периода кредиток (только при наличии долга и с клампингом коротких месяцев вроде февраля) и истечения промо-ставки (Промо-радар), дедупликация по `dedupKey` (`maxSize = 200`), проверка тихих часов (включая ночной диапазон `22–09`) и маскировка сумм под **Privacy Blur** (`••••`).

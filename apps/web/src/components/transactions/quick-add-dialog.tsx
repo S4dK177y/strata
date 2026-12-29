@@ -24,10 +24,12 @@ import type {
   Category,
   Debt,
   Goal,
+  SyncMutation,
   Transaction,
   TransactionStatus,
   TransactionType,
 } from "@strata/api-contract";
+import { useOfflineSync } from "@/components/providers/offline-sync-provider";
 import {
   ReceiptSplitEditor,
   computeSplitRowsSummary,
@@ -132,6 +134,7 @@ function QuickAddFormBody({
   onSuccess: () => void;
 }) {
   const { t } = useI18n();
+  const { enqueueMutations, userId: offlineUserId } = useOfflineSync();
   const editingTx = preset?.transaction ?? null;
   const isEditing = Boolean(editingTx);
 
@@ -486,31 +489,95 @@ function QuickAddFormBody({
           };
         }
 
-        const res = await apiFetch("/api/v1/transactions/with-debt", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            debt_id: atomicAttemptRef.current.debtId,
-            transaction_id: atomicAttemptRef.current.transactionId,
-            occurred_at: occurredAtIso,
-            type: txType,
-            amount_minor: parsedMinor,
-            category_id: resolvedCategoryId,
-            account_from_id: resolvedFrom,
-            goal_id: goalId || null,
-            recurring_payment_id: recurringPaymentId,
-            comment: trimmedComment || resolvedCounterparty,
-            status: nextStatus,
-            source: "web" as const,
-            debt: {
-              counterparty: resolvedCounterparty,
-              opened_at: openedAt,
-              due_date: dueDateOrNull,
-              manual_repaid_minor: 0,
-              comment: trimmedComment,
+        const isOfflineNow = typeof navigator !== "undefined" && !navigator.onLine;
+        const enqueueAtomicOffline = async () => {
+          if (!offlineUserId) return false;
+          const nowIso = new Date().toISOString();
+          const attempt = atomicAttemptRef.current!;
+          const mutations: SyncMutation[] = [
+            {
+              entity: "debts",
+              operation: "upsert",
+              id: attempt.debtId,
+              updated_at: nowIso,
+              payload: {
+                direction: txType === "debt_given" ? "lent" : "borrowed",
+                counterparty: resolvedCounterparty,
+                amount_minor: parsedMinor,
+                manual_repaid_minor: 0,
+                opened_at: openedAt,
+                due_date: dueDateOrNull,
+                comment: trimmedComment,
+              },
             },
-          }),
-        });
+            {
+              entity: "transactions",
+              operation: "upsert",
+              id: attempt.transactionId,
+              updated_at: nowIso,
+              payload: {
+                occurred_at: occurredAtIso,
+                type: txType,
+                amount_minor: parsedMinor,
+                category_id: resolvedCategoryId,
+                account_from_id: resolvedFrom,
+                account_to_id: null,
+                goal_id: goalId || null,
+                debt_id: attempt.debtId,
+                recurring_payment_id: recurringPaymentId,
+                comment: trimmedComment || resolvedCounterparty,
+                status: nextStatus,
+                source: "web",
+                external_hash: null,
+              },
+            },
+          ];
+          await enqueueMutations(mutations);
+          atomicAttemptRef.current = null;
+          toast.info(t.offline.savedOfflineToast);
+          onClose();
+          return true;
+        };
+
+        if (isOfflineNow) {
+          const queued = await enqueueAtomicOffline();
+          if (!queued) toast.error(t.errors.generic);
+          return;
+        }
+
+        let res: Response;
+        try {
+          res = await apiFetch("/api/v1/transactions/with-debt", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              debt_id: atomicAttemptRef.current.debtId,
+              transaction_id: atomicAttemptRef.current.transactionId,
+              occurred_at: occurredAtIso,
+              type: txType,
+              amount_minor: parsedMinor,
+              category_id: resolvedCategoryId,
+              account_from_id: resolvedFrom,
+              goal_id: goalId || null,
+              recurring_payment_id: recurringPaymentId,
+              comment: trimmedComment || resolvedCounterparty,
+              status: nextStatus,
+              source: "web" as const,
+              debt: {
+                counterparty: resolvedCounterparty,
+                opened_at: openedAt,
+                due_date: dueDateOrNull,
+                manual_repaid_minor: 0,
+                comment: trimmedComment,
+              },
+            }),
+          });
+        } catch (fetchErr) {
+          if (fetchErr instanceof TypeError && (await enqueueAtomicOffline())) {
+            return;
+          }
+          throw fetchErr;
+        }
 
         if (!res.ok) {
           const err = (await res.json().catch(() => null)) as { message?: string } | null;
@@ -561,16 +628,90 @@ function QuickAddFormBody({
         ...(isEditing ? {} : { source: "web" as const }),
       };
 
-      const res = await apiFetch(
-        isEditing && editingTx
-          ? `/api/v1/transactions/${editingTx.id}`
-          : "/api/v1/transactions",
-        {
-          method: isEditing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
+      const isOfflineNow = typeof navigator !== "undefined" && !navigator.onLine;
+      const enqueueTxOffline = async () => {
+        if (!offlineUserId) return false;
+        const nowIso = new Date().toISOString();
+        const txId = editingTx?.id ?? crypto.randomUUID();
+        const mutations: SyncMutation[] = [
+          {
+            entity: "transactions",
+            operation: "upsert",
+            id: txId,
+            updated_at: nowIso,
+            payload: {
+              occurred_at: payload.occurred_at,
+              type: payload.type,
+              amount_minor: payload.amount_minor,
+              category_id: payload.category_id,
+              account_from_id: payload.account_from_id,
+              account_to_id: payload.account_to_id,
+              goal_id: payload.goal_id,
+              debt_id: payload.debt_id,
+              recurring_payment_id: payload.recurring_payment_id,
+              comment: payload.comment,
+              status: payload.status,
+              source: editingTx?.source ?? "web",
+              external_hash: editingTx?.external_hash ?? null,
+            },
+          },
+        ];
+        if (splitsPayload !== undefined && isEditing && hadExistingSplits) {
+          for (const existingSplit of initialActiveSplits) {
+            mutations.push({
+              entity: "transaction_splits",
+              operation: "delete",
+              id: existingSplit.id,
+              updated_at: nowIso,
+            });
+          }
         }
-      );
+        if (splitsPayload && splitsPayload.length > 0) {
+          for (const split of splitsPayload) {
+            mutations.push({
+              entity: "transaction_splits",
+              operation: "upsert",
+              id: crypto.randomUUID(),
+              updated_at: nowIso,
+              payload: {
+                transaction_id: txId,
+                category_id: split.category_id,
+                amount_minor: split.amount_minor,
+                comment: split.comment,
+              },
+            });
+          }
+        }
+        await enqueueMutations(mutations);
+        toast.info(t.offline.savedOfflineToast);
+        onClose();
+        return true;
+      };
+
+      if (isOfflineNow) {
+        const queued = await enqueueTxOffline();
+        if (!queued) toast.error(t.errors.generic);
+        return;
+      }
+
+      let res: Response;
+      try {
+        res = await apiFetch(
+          isEditing && editingTx
+            ? `/api/v1/transactions/${editingTx.id}`
+            : "/api/v1/transactions",
+          {
+            method: isEditing ? "PATCH" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          }
+        );
+      } catch (fetchErr) {
+        if (fetchErr instanceof TypeError && (await enqueueTxOffline())) {
+          return;
+        }
+        throw fetchErr;
+      }
 
       if (!res.ok) {
         const err = (await res.json().catch(() => null)) as { message?: string } | null;
@@ -1359,6 +1500,7 @@ export function QuickAddDialog({
   onSuccess,
 }: QuickAddDialogProps) {
   const { t } = useI18n();
+  const { enqueueMutations, userId: offlineUserId } = useOfflineSync();
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -1366,7 +1508,27 @@ export function QuickAddDialog({
   async function handleDelete() {
     if (!deleteTarget) return;
     setDeleting(true);
+    const enqueueDeleteOffline = async () => {
+      if (!offlineUserId) return false;
+      await enqueueMutations([
+        {
+          entity: "transactions",
+          operation: "delete",
+          id: deleteTarget.id,
+          updated_at: new Date().toISOString(),
+        },
+      ]);
+      toast.info(t.offline.savedOfflineToast);
+      setDeleteTarget(null);
+      onOpenChange(false);
+      return true;
+    };
     try {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const queued = await enqueueDeleteOffline();
+        if (!queued) toast.error(t.errors.generic);
+        return;
+      }
       const res = await apiFetch(`/api/v1/transactions/${deleteTarget.id}`, {
         method: "DELETE",
       });
@@ -1378,7 +1540,10 @@ export function QuickAddDialog({
       setDeleteTarget(null);
       onOpenChange(false);
       onSuccess();
-    } catch {
+    } catch (fetchErr) {
+      if (fetchErr instanceof TypeError && (await enqueueDeleteOffline())) {
+        return;
+      }
       toast.error(t.errors.generic);
     } finally {
       setDeleting(false);

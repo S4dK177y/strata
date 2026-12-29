@@ -21,6 +21,11 @@ import {
   Wallet,
 } from "lucide-react";
 import type { Account, Category, Debt, Goal, Profile } from "@strata/api-contract";
+import {
+  OfflineQueuePill,
+  OfflineSyncProvider,
+  useOfflineSync,
+} from "@/components/providers/offline-sync-provider";
 import { usePrivacy } from "@/components/providers/privacy-provider";
 import { useTheme } from "@/components/providers/theme-provider";
 import { SpotlightTourProvider } from "@/components/tour/spotlight-tour-provider";
@@ -57,6 +62,7 @@ function ProfileQuickMenu({
 }) {
   const { locale, setLocale, t } = useI18n();
   const { resolvedTheme, toggleCompactTheme } = useTheme();
+  const { clearOfflineData } = useOfflineSync();
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -228,7 +234,13 @@ function ProfileQuickMenu({
               ) : null}
 
               <div className="border-t border-[var(--strata-border-subtle)] pt-1.5">
-                <form action="/auth/signout" method="post">
+                <form
+                  action="/auth/signout"
+                  method="post"
+                  onSubmit={() => {
+                    void clearOfflineData();
+                  }}
+                >
                   <button
                     type="submit"
                     role="menuitem"
@@ -487,6 +499,7 @@ function AppShellInner({
               </kbd>
             </button>
 
+            <OfflineQueuePill />
             <PrivacyIconButton />
             <ProfileQuickMenu profile={profile} email={email} showAdminLink={false} />
           </div>
@@ -505,6 +518,7 @@ function AppShellInner({
           </Link>
 
           <div className="flex items-center gap-2">
+            <OfflineQueuePill />
             <PrivacyIconButton />
             <TransitionLink
               href="/settings"
@@ -671,18 +685,26 @@ export function AppShell({
   children,
 }: AppShellProps) {
   return (
-    <QuickAddProvider
-      baseCurrency={profile.base_currency}
+    <OfflineSyncProvider
+      userId={profile.id}
       initialAccounts={initialAccounts}
       initialCategories={initialCategories}
       initialGoals={initialGoals}
       initialDebts={initialDebts}
     >
-      <SpotlightTourProvider profile={profile}>
-        <AppShellInner profile={profile} email={email}>
-          {children}
-        </AppShellInner>
-      </SpotlightTourProvider>
-    </QuickAddProvider>
+      <QuickAddProvider
+        baseCurrency={profile.base_currency}
+        initialAccounts={initialAccounts}
+        initialCategories={initialCategories}
+        initialGoals={initialGoals}
+        initialDebts={initialDebts}
+      >
+        <SpotlightTourProvider profile={profile}>
+          <AppShellInner profile={profile} email={email}>
+            {children}
+          </AppShellInner>
+        </SpotlightTourProvider>
+      </QuickAddProvider>
+    </OfflineSyncProvider>
   );
 }
