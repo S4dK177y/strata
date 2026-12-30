@@ -134,5 +134,5 @@
 ### 20. `[x]` `[Android]` Адаптивный `Material You` бейдж и Wear OS Tile *(выпущено в `v1.19.0`)*
 - Тематическая monochrome-иконка (уже проверить/отполировать для Android 13–16) и компактный Wear OS Tile с `Safe-to-Spend` и запуском быстрого ввода.
 
-### 21. `[ ]` `[CI / DX]` Автоматические screenshot-diff тесты Android (`Roborazzi` / `Paparazzi`)
+### 21. `[x]` `[CI / DX]` Автоматические screenshot-diff тесты Android (`Roborazzi` / `Paparazzi`) *(выпущено в `v1.20.0`)*
 - Запуск рендер-проверок ключевых Compose-экранов (`Overview`, `Operations`, `Capital`, `Plans`, `Settings`, `Wrapped`) в Light/Dark и RU/EN прямо в GitHub CI без эмулятора для ранней ловли обрезаний и отступов.

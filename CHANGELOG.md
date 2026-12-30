@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [1.20.0] — Android Compose Screenshot-Diff Tests (`Roborazzi` + GitHub CI)
+### Added
+- **Инфраструктура screenshot-diff тестирования (`Roborazzi 1.84.0` + `Robolectric 4.18.1`, строго `test`/`debug`):** настроен плагин и `roborazzi` block в `:app` (`changeThreshold = 0.02f` против шума антиалиасинга Skia), **13 детерминированных baseline-снимков** (`360dp`, `Dark EN` + `Light RU` + `Privacy Blur ON`) для `Overview`, `Operations`, `Capital`, `Plans`, `Settings` и `Yearly Wrapped`.
+- **Stateless `SettingsScreenContent`:** вынесен чистый UI-композабл без зависимости от `hiltViewModel()` (нулевое изменение поведения в проде).
+- **CI-контроль регрессий (`.github/workflows/ci.yml`):** добавлен `:app:verifyRoborazziDebug` в `android-verify` и автозагрузка diff-артефактов `android-roborazzi-diffs` при падении.
+
+### Changed
+- **Память сборки (`apps/android/gradle.properties`):** увеличены `org.gradle.jvmargs=-Xmx3072m` и `kotlin.daemon.jvmargs=-Xmx2048m` для стабильной полной пересборки 16 модулей.
+- **Сквозное QA `v1.20.0`:** монорепозиторный гейт (`Version sync OK: v1.20.0`, `build:tokens`, `typecheck`, `lint`, `test`, `next build`, `npm audit` `0 vulnerabilities`), Android `ktlintCheck` / `detekt` / `testDebugUnitTest` / `:app:verifyRoborazziDebug` (13/13 baseline-снимков) / `lintDebug` / `assembleDebug` / подписанные ABI-split R8 APK (`12000002` `11M` / `12000000` `16M` / `12000003` `11M`, `v2=true`, `ZERO_GMS_OK`). Инспекция снимков сразу выявила 2 визуальных дефекта для полировки: сплюснутый по вертикали овал donut-диаграммы расходов с перекрытием подписи (`Overview`) и пониженный контраст красной/зелёной подписей в кредитной полосе Hero-карточки в светлой теме (`overview_light_ru.png`).
+
 ## [1.19.0] — Android Material You Monochrome Icon & Wear OS Tile (`zero-GMS`)
 ### Added
 - **Адаптивная monochrome-иконка Material You (`ic_launcher_monochrome.xml` + `ic_launcher.xml`):** одноцветный трёхслойный силуэт Strata с чёткими негативными зазорами для системной тонировки Android 13–16 (themed icons) под любую палитру обоев.

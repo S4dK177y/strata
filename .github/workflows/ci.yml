@@ -83,4 +83,12 @@ jobs:
         working-directory: apps/android
         run: |
           chmod +x ./gradlew
-          ./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug --no-daemon
+          ./gradlew ktlintCheck detekt testDebugUnitTest :app:verifyRoborazziDebug lintDebug assembleDebug --no-daemon
+
+      - name: Upload Roborazzi screenshot diffs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-roborazzi-diffs
+          path: apps/android/app/build/outputs/roborazzi
+          if-no-files-found: ignore

@@ -88,6 +88,36 @@ import java.io.File
 
 private const val DEV_TAP_COUNT = 7
 
+internal data class SettingsSecurityActions(
+    val onLoadSessions: () -> Unit = {},
+    val onUpdateDisplayProfile: (String, String, (Result<Unit>) -> Unit) -> Unit = { _, _, _ -> },
+    val onUpdateCreditMode: (SafeToSpendCreditMode, (Result<Unit>) -> Unit) -> Unit = { _, _ -> },
+    val onRefreshExchangeRates: (
+        String,
+        Map<String, Long>,
+        (Result<app.strata.core.network.ExchangeRatesSettingsDto>) -> Unit
+    ) -> Unit = { _, _, _ -> },
+    val onSaveExchangeRates: (
+        app.strata.core.network.ExchangeRatesSettingsDto,
+        (Result<Unit>) -> Unit
+    ) -> Unit = { _, _ -> },
+    val onStartTotpEnroll: () -> Unit = {},
+    val onCancelTotpEnroll: () -> Unit = {},
+    val onVerifyTotpEnroll: (String, (Result<Unit>) -> Unit) -> Unit = { _, _ -> },
+    val onRevokeOtherSessions: ((Result<Int>) -> Unit) -> Unit = {},
+    val onRevokeSession: (String, (Result<Boolean>) -> Unit) -> Unit = { _, _ -> },
+    val onExportJson: ((Result<File>) -> Unit) -> Unit = {},
+    val onExportCsv: ((Result<File>) -> Unit) -> Unit = {},
+    val onLoadBackupForPreview: (String, String) -> Unit = { _, _ -> },
+    val onUpdateBackupOptions: (String?, Boolean?) -> Unit = { _, _ -> },
+    val onApplyLoadedBackup: ((Result<app.strata.core.network.ImportBackupResponseDto>) -> Unit) -> Unit = {},
+    val onClearBackupPreview: () -> Unit = {},
+    val onChangeEmail: (String, Boolean, String?, String?, (Result<Unit>) -> Unit) -> Unit = { _, _, _, _, _ -> },
+    val onChangePassword: (String, String, (Result<Unit>) -> Unit) -> Unit = { _, _, _ -> },
+    val onUnenrollTotp: (String?, (Result<Unit>) -> Unit) -> Unit = { _, _ -> },
+    val onDeleteAccount: (String, String?, (Result<Unit>) -> Unit) -> Unit = { _, _, _ -> }
+)
+
 @Composable
 fun SettingsScreen(
     snapshot: OverviewSnapshot,
@@ -127,10 +157,113 @@ fun SettingsScreen(
     onSignOut: () -> Unit,
     securityViewModel: AccountSecurityViewModel = hiltViewModel()
 ) {
+    val secState by securityViewModel.state.collectAsStateWithLifecycle()
+    val actions =
+        remember(securityViewModel) {
+            SettingsSecurityActions(
+                onLoadSessions = securityViewModel::loadSessions,
+                onUpdateDisplayProfile = securityViewModel::updateDisplayProfile,
+                onUpdateCreditMode = securityViewModel::updateCreditMode,
+                onRefreshExchangeRates = securityViewModel::refreshExchangeRates,
+                onSaveExchangeRates = securityViewModel::saveExchangeRates,
+                onStartTotpEnroll = securityViewModel::startTotpEnroll,
+                onCancelTotpEnroll = securityViewModel::cancelTotpEnroll,
+                onVerifyTotpEnroll = securityViewModel::verifyTotpEnroll,
+                onRevokeOtherSessions = securityViewModel::revokeOtherSessions,
+                onRevokeSession = securityViewModel::revokeSession,
+                onExportJson = securityViewModel::exportJson,
+                onExportCsv = securityViewModel::exportCsv,
+                onLoadBackupForPreview = securityViewModel::loadBackupForPreview,
+                onUpdateBackupOptions = securityViewModel::updateBackupOptions,
+                onApplyLoadedBackup = securityViewModel::applyLoadedBackup,
+                onClearBackupPreview = securityViewModel::clearBackupPreview,
+                onChangeEmail = securityViewModel::changeEmail,
+                onChangePassword = securityViewModel::changePassword,
+                onUnenrollTotp = securityViewModel::unenrollTotp,
+                onDeleteAccount = securityViewModel::deleteAccount
+            )
+        }
+    SettingsScreenContent(
+        snapshot = snapshot,
+        preferences = preferences,
+        currentLocale = currentLocale,
+        primaryAbi = primaryAbi,
+        appLockSettings = appLockSettings,
+        updateState = updateState,
+        needsNotificationPermission = needsNotificationPermission,
+        secState = secState,
+        securityActions = actions,
+        onBack = onBack,
+        onThemeModeChange = onThemeModeChange,
+        onAccentChange = onAccentChange,
+        onPrivacyBlurChange = onPrivacyBlurChange,
+        onBackgroundSyncEnabledChange = onBackgroundSyncEnabledChange,
+        onBackgroundSyncWifiOnlyChange = onBackgroundSyncWifiOnlyChange,
+        onBackgroundSyncIntervalChange = onBackgroundSyncIntervalChange,
+        onUpdateSmartReminders = onUpdateSmartReminders,
+        onLocaleChange = onLocaleChange,
+        onEnableAppLock = onEnableAppLock,
+        onSetBiometricEnabled = onSetBiometricEnabled,
+        onSetLockTimeout = onSetLockTimeout,
+        onDisableAppLock = onDisableAppLock,
+        onLockNow = onLockNow,
+        onCustomServerUrlSave = onCustomServerUrlSave,
+        onRequestNotificationPermission = onRequestNotificationPermission,
+        onCheckUpdates = onCheckUpdates,
+        onDownloadUpdate = onDownloadUpdate,
+        onInstallApk = onInstallApk,
+        onShareFile = onShareFile,
+        onOpenPushCapture = onOpenPushCapture,
+        onOpenAdmin = onOpenAdmin,
+        onReplayTour = onReplayTour,
+        onToast = onToast,
+        onSignOut = onSignOut
+    )
+}
+
+@Composable
+internal fun SettingsScreenContent(
+    snapshot: OverviewSnapshot,
+    preferences: UserPreferences,
+    currentLocale: AppLocale,
+    primaryAbi: String,
+    appLockSettings: AppLockSettings,
+    updateState: UpdateCheckState,
+    needsNotificationPermission: Boolean,
+    secState: SecurityUiState,
+    securityActions: SettingsSecurityActions = SettingsSecurityActions(),
+    onBack: () -> Unit,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onAccentChange: (AccentPalette) -> Unit,
+    onPrivacyBlurChange: (Boolean) -> Unit,
+    onBackgroundSyncEnabledChange: (Boolean) -> Unit = {},
+    onBackgroundSyncWifiOnlyChange: (Boolean) -> Unit = {},
+    onBackgroundSyncIntervalChange: (Int) -> Unit = {},
+    onUpdateSmartReminders: (
+        (app.strata.core.data.SmartReminderSettings) -> app.strata.core.data.SmartReminderSettings,
+        Boolean
+    ) -> Unit = { _, _ -> },
+    onLocaleChange: (AppLocale) -> Unit,
+    onEnableAppLock: (String, Boolean) -> Unit,
+    onSetBiometricEnabled: (Boolean) -> Unit,
+    onSetLockTimeout: (Int) -> Unit,
+    onDisableAppLock: () -> Unit,
+    onLockNow: () -> Unit,
+    onCustomServerUrlSave: (String) -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onDownloadUpdate: (AppReleaseInfo) -> Unit,
+    onInstallApk: (File) -> Unit,
+    onShareFile: (File, String) -> Unit,
+    onOpenPushCapture: () -> Unit,
+    onOpenAdmin: () -> Unit,
+    onReplayTour: () -> Unit = {},
+    onToast: (String, Boolean) -> Unit,
+    onSignOut: () -> Unit
+) {
     BackHandler(onBack = onBack)
     val colors = StrataTheme.colors
     val context = LocalContext.current
-    val secState by securityViewModel.state.collectAsStateWithLifecycle()
 
     var displayName by remember(snapshot.displayName) { mutableStateOf(snapshot.displayName) }
     var baseCurrency by remember(snapshot.baseCurrency) { mutableStateOf(snapshot.baseCurrency) }
@@ -146,7 +279,7 @@ fun SettingsScreen(
     val errGeneric = stringResource(R.string.sec_toast_error)
 
     LaunchedEffect(Unit) {
-        securityViewModel.loadSessions()
+        securityActions.onLoadSessions()
     }
 
     val currentCreditMode =
@@ -219,7 +352,7 @@ fun SettingsScreen(
                         StrataPrimaryButton(
                             text = stringResource(R.string.common_save),
                             onClick = {
-                                securityViewModel.updateDisplayProfile(displayName, baseCurrency) { res ->
+                                securityActions.onUpdateDisplayProfile(displayName, baseCurrency) { res ->
                                     onToast(res.exceptionOrNull()?.message ?: savedMsg, res.isSuccess)
                                 }
                             }
@@ -235,7 +368,7 @@ fun SettingsScreen(
                                 label = stringResource(R.string.sec_credit_exclude),
                                 selected = currentCreditMode == SafeToSpendCreditMode.EXCLUDE_CREDIT,
                                 onClick = {
-                                    securityViewModel.updateCreditMode(SafeToSpendCreditMode.EXCLUDE_CREDIT) { res ->
+                                    securityActions.onUpdateCreditMode(SafeToSpendCreditMode.EXCLUDE_CREDIT) { res ->
                                         onToast(res.exceptionOrNull()?.message ?: savedMsg, res.isSuccess)
                                     }
                                 },
@@ -245,7 +378,7 @@ fun SettingsScreen(
                                 label = stringResource(R.string.sec_credit_min),
                                 selected = currentCreditMode == SafeToSpendCreditMode.DEDUCT_MIN_PAYMENT,
                                 onClick = {
-                                    securityViewModel.updateCreditMode(
+                                    securityActions.onUpdateCreditMode(
                                         SafeToSpendCreditMode.DEDUCT_MIN_PAYMENT
                                     ) { res ->
                                         onToast(res.exceptionOrNull()?.message ?: savedMsg, res.isSuccess)
@@ -257,7 +390,7 @@ fun SettingsScreen(
                                 label = stringResource(R.string.sec_credit_full),
                                 selected = currentCreditMode == SafeToSpendCreditMode.DEDUCT_FULL_DEBT,
                                 onClick = {
-                                    securityViewModel.updateCreditMode(SafeToSpendCreditMode.DEDUCT_FULL_DEBT) { res ->
+                                    securityActions.onUpdateCreditMode(SafeToSpendCreditMode.DEDUCT_FULL_DEBT) { res ->
                                         onToast(res.exceptionOrNull()?.message ?: savedMsg, res.isSuccess)
                                     }
                                 },
@@ -275,10 +408,10 @@ fun SettingsScreen(
                     currentRates = snapshot.wrappedSettings.exchangeRates,
                     busy = secState.busy,
                     onRefresh = { overrides, onDone ->
-                        securityViewModel.refreshExchangeRates(baseCurrency, overrides, onDone)
+                        securityActions.onRefreshExchangeRates(baseCurrency, overrides, onDone)
                     },
                     onSave = { next, onDone ->
-                        securityViewModel.saveExchangeRates(next, onDone)
+                        securityActions.onSaveExchangeRates(next, onDone)
                     },
                     onToast = onToast
                 )
@@ -435,10 +568,10 @@ fun SettingsScreen(
                     mfaEnabled = snapshot.mfaEnabled,
                     secState = secState,
                     savedMsg = savedMsg,
-                    onStartEnroll = securityViewModel::startTotpEnroll,
-                    onCancelEnroll = securityViewModel::cancelTotpEnroll,
+                    onStartEnroll = securityActions.onStartTotpEnroll,
+                    onCancelEnroll = securityActions.onCancelTotpEnroll,
                     onVerifyEnroll = { code ->
-                        securityViewModel.verifyTotpEnroll(code) { res ->
+                        securityActions.onVerifyTotpEnroll(code) { res ->
                             onToast(res.exceptionOrNull()?.message ?: savedMsg, res.isSuccess)
                         }
                     },
@@ -454,12 +587,12 @@ fun SettingsScreen(
                 SettingsSessionsCard(
                     sessions = secState.sessions,
                     onRevokeOthers = {
-                        securityViewModel.revokeOtherSessions { res ->
+                        securityActions.onRevokeOtherSessions { res ->
                             onToast(res.exceptionOrNull()?.message ?: savedMsg, res.isSuccess)
                         }
                     },
                     onRevokeSession = { id ->
-                        securityViewModel.revokeSession(id) { res ->
+                        securityActions.onRevokeSession(id) { res ->
                             onToast(res.exceptionOrNull()?.message ?: savedMsg, res.isSuccess)
                         }
                     }
@@ -486,7 +619,7 @@ fun SettingsScreen(
                             StrataSecondaryButton(
                                 text = "JSON v1.0",
                                 onClick = {
-                                    securityViewModel.exportJson { res ->
+                                    securityActions.onExportJson { res ->
                                         res.onSuccess { file -> onShareFile(file, "application/json") }
                                             .onFailure { onToast(it.message ?: errGeneric, false) }
                                     }
@@ -496,7 +629,7 @@ fun SettingsScreen(
                             StrataSecondaryButton(
                                 text = "CSV (BOM)",
                                 onClick = {
-                                    securityViewModel.exportCsv { res ->
+                                    securityActions.onExportCsv { res ->
                                         res.onSuccess { file -> onShareFile(file, "text/csv") }
                                             .onFailure { onToast(it.message ?: errGeneric, false) }
                                     }
@@ -507,16 +640,16 @@ fun SettingsScreen(
                         val restoredFmt = stringResource(R.string.backup_restore_success_toast)
                         BackupRestoreTrigger(
                             secState = secState,
-                            onFileLoaded = securityViewModel::loadBackupForPreview,
+                            onFileLoaded = securityActions.onLoadBackupForPreview,
                             onError = { msg -> onToast(msg, false) },
                             onStrategyChange = { strategy ->
-                                securityViewModel.updateBackupOptions(strategy = strategy)
+                                securityActions.onUpdateBackupOptions(strategy, null)
                             },
                             onRestoreProfileChange = { flag ->
-                                securityViewModel.updateBackupOptions(restoreProfile = flag)
+                                securityActions.onUpdateBackupOptions(null, flag)
                             },
                             onApply = {
-                                securityViewModel.applyLoadedBackup { res ->
+                                securityActions.onApplyLoadedBackup { res ->
                                     res.onSuccess { data ->
                                         onToast(
                                             String.format(
@@ -529,7 +662,7 @@ fun SettingsScreen(
                                     }.onFailure { err -> onToast(err.message ?: errGeneric, false) }
                                 }
                             },
-                            onDismiss = securityViewModel::clearBackupPreview
+                            onDismiss = securityActions.onClearBackupPreview
                         )
                     }
                 }
@@ -682,7 +815,7 @@ fun SettingsScreen(
             mfaEnabled = snapshot.mfaEnabled,
             onDismiss = { showEmailDialog = false },
             onSubmit = { newEmail, pw, totp ->
-                securityViewModel.changeEmail(newEmail, snapshot.mfaEnabled, pw, totp) { res ->
+                securityActions.onChangeEmail(newEmail, snapshot.mfaEnabled, pw, totp) { res ->
                     if (res.isSuccess) showEmailDialog = false
                     onToast(res.exceptionOrNull()?.message ?: savedMsg, res.isSuccess)
                 }
@@ -694,7 +827,7 @@ fun SettingsScreen(
         ChangePasswordDialog(
             onDismiss = { showPasswordDialog = false },
             onSubmit = { cur, next ->
-                securityViewModel.changePassword(cur, next) { res ->
+                securityActions.onChangePassword(cur, next) { res ->
                     if (res.isSuccess) showPasswordDialog = false
                     onToast(res.exceptionOrNull()?.message ?: savedMsg, res.isSuccess)
                 }
@@ -709,7 +842,7 @@ fun SettingsScreen(
             requireTotp = true,
             onDismiss = { showUnenrollDialog = false },
             onConfirm = { _, code ->
-                securityViewModel.unenrollTotp(code) { res ->
+                securityActions.onUnenrollTotp(code) { res ->
                     if (res.isSuccess) showUnenrollDialog = false
                     onToast(res.exceptionOrNull()?.message ?: savedMsg, res.isSuccess)
                 }
@@ -724,7 +857,7 @@ fun SettingsScreen(
             requireTotp = snapshot.mfaEnabled,
             onDismiss = { showDeleteDialog = false },
             onConfirm = { pw, code ->
-                securityViewModel.deleteAccount(pw.orEmpty(), code) { res ->
+                securityActions.onDeleteAccount(pw.orEmpty(), code) { res ->
                     if (res.isSuccess) showDeleteDialog = false
                     onToast(res.exceptionOrNull()?.message ?: savedMsg, res.isSuccess)
                 }

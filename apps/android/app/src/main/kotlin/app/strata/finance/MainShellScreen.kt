@@ -922,7 +922,7 @@ private fun ShellTopBar(
 }
 
 @Composable
-private fun HeroSummaryCard(
+internal fun HeroSummaryCard(
     snapshot: OverviewSnapshot,
     accent: AccentPalette,
     locale: AppLocale,

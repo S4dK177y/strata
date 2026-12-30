@@ -51,6 +51,7 @@
   - **v1.17.0 — Android Custom Merchant Auto-Categorization Rules (`MerchantCategoryRule`, `MerchantRuleEngine` + 6 unit tests, priority #0 over history & heuristics in `AccountCategoryMatcher`, `MerchantRulesSection` UI in `:feature:push-capture`, live R8 QA)** ✅ **Completed & Verified**.
   - **v1.18.0 — Period Comparison `MoM` / `YoY` (`Web ⇄ Android`: `comparison.ts` + `PeriodComparisonEngine.kt` + unit tests, `MoM`/`YoY` switcher & `vs YYYY` Year badge, KPI/category `±%` & `pp` delta pills, Privacy Blur masking, Playwright E2E `7/7` + live R8 QA)** ✅ **Completed & Verified**.
   - **v1.19.0 — Android Material You Monochrome Icon & Wear OS Tile (`ic_launcher_monochrome.xml`, `ic_tile_strata_add.xml`, zero-GMS Jetpack `androidx.wear.tiles:1.4.1` `StrataWearTileService` + `WearTilePresentationTest` 5/5, `aapt2 xmltree` + live R8 smoke)** ✅ **Completed & Verified**.
+  - **v1.20.0 — Android Compose Screenshot-Diff Tests (`Roborazzi 1.84.0` + `Robolectric 4.18.1`, 13 deterministic `360dp` baselines `Dark EN`/`Light RU`/`Privacy Blur ON`, stateless `SettingsScreenContent`, CI `:app:verifyRoborazziDebug` + diff artifact upload; caught 2 real visual defects on `Overview` donut & light Hero credit strip)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
