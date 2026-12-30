@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -752,11 +753,16 @@ internal fun OverviewCategoryBreakdownCard(
                         contentAlignment = Alignment.Center
                     ) {
                         CategoryDonutCanvas(slices = slices, palette = palette)
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            modifier = Modifier.widthIn(max = 108.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                             Text(
                                 text = stringResource(R.string.analytics_kpi_expense),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.textMuted
+                                color = colors.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             AmountText(
                                 text =
@@ -798,14 +804,15 @@ private fun CategoryDonutCanvas(slices: List<DonutSlice>, palette: List<Color>) 
     val trackColor = StrataTheme.colors.bgElevated
     Canvas(modifier = Modifier.size(164.dp)) {
         val strokeWidth = 22.dp.toPx()
-        val inset = strokeWidth / 2f
-        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+        val diameter = (minOf(size.width, size.height) - strokeWidth).coerceAtLeast(1f)
+        val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+        val arcSize = Size(diameter, diameter)
         drawArc(
             color = trackColor,
             startAngle = 0f,
             sweepAngle = 360f,
             useCenter = false,
-            topLeft = Offset(inset, inset),
+            topLeft = topLeft,
             size = arcSize,
             style = Stroke(width = strokeWidth)
         )
@@ -818,7 +825,7 @@ private fun CategoryDonutCanvas(slices: List<DonutSlice>, palette: List<Color>) 
                 startAngle = startAngle,
                 sweepAngle = sweep,
                 useCenter = false,
-                topLeft = Offset(inset, inset),
+                topLeft = topLeft,
                 size = arcSize,
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
             )

@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +55,7 @@ import app.strata.core.finance.PromoRadarStatus
 import app.strata.core.finance.TransactionStatus
 import app.strata.core.finance.TransactionType
 import app.strata.core.model.AppLocale
+import app.strata.design.tokens.StrataTokens
 import app.strata.feature.capital.CapitalLogic
 import app.strata.feature.operations.colorForTransactionType
 import app.strata.feature.operations.iconForTransactionType
@@ -70,12 +72,17 @@ internal fun HeroCreditCoverageStrip(
     val privacyBlur = LocalPrivacyBlur.current
     val coveragePct = OverviewAnalyticsMath.computeCreditCoveragePercent(creditSummary)
     val pctText = if (privacyBlur) "••%" else "$coveragePct%"
+    val darkTokens = StrataTokens.palette(darkTheme = true)
+    val lightLift = if (colors.isDark) 0f else 0.28f
+    val onHeroIncome = lerp(Color(darkTokens.moneyIncome), Color.White, lightLift)
+    val onHeroWarn = lerp(Color(darkTokens.radarWarn), Color.White, lightLift)
+    val onHeroExpense = lerp(Color(darkTokens.moneyExpense), Color.White, lightLift)
     val barColor =
         when (creditSummary.coverageStatus) {
             CreditCoverageStatus.NO_DEBT,
-            CreditCoverageStatus.COVERED_LIQUID -> colors.moneyIncome
-            CreditCoverageStatus.COVERED_WITH_SAVINGS -> colors.radarWarn
-            CreditCoverageStatus.SHORTFALL -> colors.moneyExpense
+            CreditCoverageStatus.COVERED_LIQUID -> onHeroIncome
+            CreditCoverageStatus.COVERED_WITH_SAVINGS -> onHeroWarn
+            CreditCoverageStatus.SHORTFALL -> onHeroExpense
         }
     val statusText =
         when (creditSummary.coverageStatus) {
@@ -89,7 +96,7 @@ internal fun HeroCreditCoverageStrip(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.Black.copy(alpha = 0.24f),
+        color = Color.Black.copy(alpha = if (colors.isDark) 0.24f else 0.36f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
         modifier = Modifier
             .fillMaxWidth()
@@ -153,7 +160,7 @@ internal fun HeroCreditCoverageStrip(
                     AmountText(
                         text = MoneyFormatter.formatMinor(rightAmount, baseCurrency, locale),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (creditSummary.totalDebtMinor > 0L) colors.moneyExpense else Color.White
+                        color = if (creditSummary.totalDebtMinor > 0L) onHeroExpense else Color.White
                     )
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,

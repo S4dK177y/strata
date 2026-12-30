@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -64,7 +66,7 @@ class ComposeScreenshotTest {
     private fun OverviewSnapshotBody(locale: AppLocale) {
         val snapshot = ScreenshotFixtures.overviewSnapshot(locale)
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             HeroSummaryCard(
@@ -88,17 +90,19 @@ class ComposeScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h920dp-xhdpi")
     fun overview_dark_en() = snap("overview_dark_en", isDark = true) {
         OverviewSnapshotBody(AppLocale.EN)
     }
 
     @Test
-    @Config(qualifiers = "ru-rRU-w360dp-h800dp-xhdpi")
+    @Config(qualifiers = "ru-rRU-w360dp-h920dp-xhdpi")
     fun overview_light_ru() = snap("overview_light_ru", isDark = false) {
         OverviewSnapshotBody(AppLocale.RU)
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h920dp-xhdpi")
     fun overview_privacy_blur_dark_en() = snap("overview_privacy_blur_dark_en", isDark = true, privacyBlur = true) {
         OverviewSnapshotBody(AppLocale.EN)
     }

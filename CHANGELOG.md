@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.20.1] — Android Overview Donut & Light Hero Contrast Fix
+### Fixed
+- **Donut-диаграмма расходов (`OverviewAnalyticsSection.kt`):** `CategoryDonutCanvas` теперь всегда рисует ровный круг (`minOf(width, height)` с центрированием `topLeft`), а внутренняя подпись ограничена `widthIn(max = 108.dp)` и `maxLines = 1` — устранено сплющивание в овал и перекрытие текста с кольцом.
+- **Контраст кредитной полосы в светлой теме (`OverviewHeroAndRows.kt`):** семантические акценты на `HeroCreditCoverageStrip` берутся из тёмных токенов `StrataTokens.palette(darkTheme = true)` с лёгким высветлением в светлой теме (`lerp` к белому) и более плотной подложкой (`alpha = 0.36f`), без хардкода hex-цветов.
+
+### Changed
+- **Снимки Roborazzi (`ComposeScreenshotTest.kt`):** для `OverviewSnapshotBody` включён `verticalScroll` (как в реальном `OverviewTab`) и высота снимков Обзора увеличена до `h920dp` для полного рендера карточки Hero, KPI и donut без обрезания.
+- **Дорожная карта (`docs/IMPROVEMENTS_PLAN.md`):** пункт #17 (`Shared Space`) помечен отменённым пользователем (`[-]`, вне скоупа).
+
 ## [1.20.0] — Android Compose Screenshot-Diff Tests (`Roborazzi` + GitHub CI)
 ### Added
 - **Инфраструктура screenshot-diff тестирования (`Roborazzi 1.84.0` + `Robolectric 4.18.1`, строго `test`/`debug`):** настроен плагин и `roborazzi` block в `:app` (`changeThreshold = 0.02f` против шума антиалиасинга Skia), **13 детерминированных baseline-снимков** (`360dp`, `Dark EN` + `Light RU` + `Privacy Blur ON`) для `Overview`, `Operations`, `Capital`, `Plans`, `Settings` и `Yearly Wrapped`.
