@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Branded Quick Settings Tile icon: Strata diamond motif + Quick Add '+' -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M11,4L19.5,7.8L11,11.6L2.5,7.8Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M11,14.2L4.8,11.4L2.5,12.4L11,16.2L15,14.4L15,12.3Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18,13h2v4h4v2h-4v4h-2v-4h-4v-2h4z" />
+</vector>

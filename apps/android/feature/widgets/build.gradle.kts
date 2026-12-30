@@ -43,10 +43,14 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:network"))
 
+    implementation(libs.androidx.concurrent.futures.ktx)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
+    implementation(libs.androidx.wear.tiles)
+    implementation(libs.androidx.wear.protolayout)
+    implementation(libs.androidx.wear.protolayout.material)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

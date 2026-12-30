@@ -50,6 +50,7 @@
   - **v1.16.0 — Android Predictive Back (Android 14–16) & Haptics (`enableOnBackInvokedCallback="true"`, `PredictiveBackFrame` + unit tests, `PredictiveBackContainer`, API-gated `StrataHaptics` across nav/shell/Quick Add + gestural QA)** ✅ **Completed & Verified**.
   - **v1.17.0 — Android Custom Merchant Auto-Categorization Rules (`MerchantCategoryRule`, `MerchantRuleEngine` + 6 unit tests, priority #0 over history & heuristics in `AccountCategoryMatcher`, `MerchantRulesSection` UI in `:feature:push-capture`, live R8 QA)** ✅ **Completed & Verified**.
   - **v1.18.0 — Period Comparison `MoM` / `YoY` (`Web ⇄ Android`: `comparison.ts` + `PeriodComparisonEngine.kt` + unit tests, `MoM`/`YoY` switcher & `vs YYYY` Year badge, KPI/category `±%` & `pp` delta pills, Privacy Blur masking, Playwright E2E `7/7` + live R8 QA)** ✅ **Completed & Verified**.
+  - **v1.19.0 — Android Material You Monochrome Icon & Wear OS Tile (`ic_launcher_monochrome.xml`, `ic_tile_strata_add.xml`, zero-GMS Jetpack `androidx.wear.tiles:1.4.1` `StrataWearTileService` + `WearTilePresentationTest` 5/5, `aapt2 xmltree` + live R8 smoke)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -223,6 +224,10 @@
   - Web UI: `MoM` / `YoY` toggle (or `vs YYYY` badge in `Year` mode) in `overview-client.tsx`, semantic delta pills on 4 KPI cards and `category-breakdown-card.tsx` rows with `.strata-money` Privacy Blur, EN/RU copy, and `e2e/v118-period-comparison.spec.ts`.
   - Android UI: `OverviewPeriodState.comparisonMode`, consolidated `MainViewModel.updateOverviewPeriod(...)` (23/25 detekt functions), `MoM`/`YoY` `StrataSegmentedPill` row with `TAB_SWITCH` haptic, `PeriodDeltaPill` on KPI tiles & category rows with `••%` / `•• pp` Privacy Blur masking, and EN/RU strings.
   - Verified full monorepo gate (`0 vulnerabilities`), Playwright E2E `7/7`, Android checks + signed ABI-split R8 APKs (`11800002` `9.9M`, `11800000` `16M`, `11800003` `10M`, `v2=true`, `ZERO_GMS_OK`), and live R8 QA on `pixel-dev-api36` (`MoM`/`YoY` toggle, `Year` → `vs 2025`, `Privacy Blur` → `•••%`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+- **v1.19.0 — Android Material You Monochrome Icon & Wear OS Tile (`zero-GMS`):**
+  - Added `ic_launcher_monochrome.xml` and `<monochrome>` entry in `mipmap-anydpi-v26/ic_launcher.xml` for Android 13–16 themed icons, plus branded `ic_tile_strata_add.xml` on `QuickAddTileService`.
+  - Added zero-GMS Jetpack Wear OS Tile (`androidx.wear.tiles:1.4.1`, `protolayout:1.2.1`, `concurrent-futures-ktx:1.2.0`): `WearTilePresentation.kt` (+ `WearTilePresentationTest` 5/5), `StrataWearTileService.kt` (Safe-to-Spend, Net Worth / pending drafts, Privacy Blur `••••`, 5 semantic accent palettes, Quick Add launch chip), `ic_wear_tile_preview.xml`, EN/RU strings, and `BIND_TILE_PROVIDER` manifest registration.
+  - Verified full monorepo gate (`0 vulnerabilities`), Android checks + signed ABI-split R8 APKs (`11900002` `11M`, `11900000` `16M`, `11900003` `11M`, `v2=true`, `ZERO_GMS_OK`), `aapt2 dump xmltree` confirming `<monochrome>` & both tile services, and live R8 smoke on `pixel-dev-api36` (`COLD 1098ms`, `QuickAddOverlayActivity 52ms`, `LOGCAT_APP_ERRORS=0`).
 
 ## QA & Testing Stage Requirements
 - **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**

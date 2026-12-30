@@ -5,6 +5,7 @@ androidxAppcompat = "1.7.1"
 androidxBiometric = "1.1.0"
 androidxComposeBom = "2026.03.01"
 androidxCore = "1.16.0"
+androidxConcurrentFutures = "1.2.0"
 androidxDataStore = "1.1.7"
 androidxGlance = "1.2.0"
 androidxHiltNavigationCompose = "1.2.0"
@@ -12,6 +13,8 @@ androidxHiltWork = "1.2.0"
 androidxLifecycle = "2.9.0"
 androidxNavigationCompose = "2.9.0"
 androidxRoom = "2.8.4"
+androidxWearProtolayout = "1.2.1"
+androidxWearTiles = "1.4.1"
 androidxWork = "2.10.1"
 coil3 = "3.1.0"
 coroutines = "1.10.2"
@@ -39,6 +42,7 @@ androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
+androidx-concurrent-futures-ktx = { module = "androidx.concurrent:concurrent-futures-ktx", version.ref = "androidxConcurrentFutures" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "androidxDataStore" }
 androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "androidxGlance" }
 androidx-glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "androidxGlance" }
@@ -52,6 +56,9 @@ androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "androidxRoom" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "androidxRoom" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "androidxRoom" }
+androidx-wear-protolayout = { module = "androidx.wear.protolayout:protolayout", version.ref = "androidxWearProtolayout" }
+androidx-wear-protolayout-material = { module = "androidx.wear.protolayout:protolayout-material", version.ref = "androidxWearProtolayout" }
+androidx-wear-tiles = { module = "androidx.wear.tiles:tiles", version.ref = "androidxWearTiles" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "androidxWork" }
 coil3-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil3" }
 coil3-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil3" }

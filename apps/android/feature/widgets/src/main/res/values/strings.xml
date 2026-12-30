@@ -15,6 +15,9 @@
     <string name="widget_btn_expense">− Expense</string>
     <string name="widget_btn_income">+ Income</string>
     <string name="widget_btn_transfer">⇄ Transfer</string>
+    <string name="wear_tile_label">Strata · Safe-to-Spend</string>
+    <string name="wear_tile_description">Check Safe-to-Spend, Net Worth, and launch Quick Add from your watch</string>
+    <string name="wear_tile_quick_add">+ Add</string>
     <plurals name="widget_drafts_badge">
         <item quantity="one">%1$d draft</item>
         <item quantity="other">%1$d drafts</item>

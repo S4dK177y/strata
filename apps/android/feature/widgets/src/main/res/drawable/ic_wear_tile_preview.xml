@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp"
+    android:height="192dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <!-- Circular dark surface preview for Wear OS tile carousel -->
+    <path
+        android:fillColor="#0B0E14"
+        android:pathData="M96,0A96,96 0,1 1,95.99 0Z" />
+    <!-- Subtle outer accent ring -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#34D399"
+        android:strokeAlpha="0.35"
+        android:strokeWidth="2"
+        android:pathData="M96,10A86,86 0,1 1,95.99 10Z" />
+    <!-- Strata mini diamond emblem -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M96,34L114,42L96,50L78,42Z" />
+    <path
+        android:fillColor="#06B6D4"
+        android:fillAlpha="0.85"
+        android:pathData="M96,46L114,54L96,62L78,54Z" />
+    <!-- Placeholder metric bars -->
+    <path
+        android:fillColor="#9CA3AF"
+        android:pathData="M62,82h68v8h-68z" />
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M42,98h108v20h-108z" />
+    <path
+        android:fillColor="#374151"
+        android:pathData="M56,128h80v8h-80z" />
+    <!-- Bottom Quick Add pill -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M72,146h48a14,14 0,0 1,14 14a14,14 0,0 1,-14 14h-48a14,14 0,0 1,-14 -14a14,14 0,0 1,14 -14z" />
+</vector>

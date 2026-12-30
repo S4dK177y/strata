@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.19.0] — Android Material You Monochrome Icon & Wear OS Tile (`zero-GMS`)
+### Added
+- **Адаптивная monochrome-иконка Material You (`ic_launcher_monochrome.xml` + `ic_launcher.xml`):** одноцветный трёхслойный силуэт Strata с чёткими негативными зазорами для системной тонировки Android 13–16 (themed icons) под любую палитру обоев.
+- **Фирменная иконка Quick Settings Tile (`ic_tile_strata_add.xml`):** ромб Strata + `+` вместо стандартного `@android:drawable/ic_input_add` в `QuickAddTileService`.
+- **Wear OS Tile (`StrataWearTileService` + `WearTilePresentation` + unit-тесты, 0 GMS):** Jetpack `androidx.wear.tiles:1.4.1` + `protolayout:1.2.1` плитка с `Safe-to-Spend`, `Net Worth` / числом черновиков, поддержкой `Privacy Blur` (`••••`), всеми 5 акцентами и кнопкой `+` для запуска `QuickAddOverlayActivity`.
+
+### Changed
+- **Сквозное QA `v1.19.0`:** монорепозиторный гейт (`Version sync OK: v1.19.0`, `build:tokens`, `typecheck`, `lint`, `test`, `next build`, `npm audit` `0 vulnerabilities`), Android `ktlintCheck` / `detekt` / `testDebugUnitTest` (включая `WearTilePresentationTest` 5/5) / `lintDebug` / `assembleDebug` / подписанные ABI-split R8 APK (`11900002` `11M` / `11900000` `16M` / `11900003` `11M`, `v2=true`, `ZERO_GMS_OK`), `aapt2 dump xmltree` (`<monochrome>` → `ic_launcher_monochrome`, `QuickAddTileService` → `ic_tile_strata_add`, `StrataWearTileService` с `BIND_TILE_PROVIDER`), живой R8 smoke-тест на `pixel-dev-api36` (`COLD 1098ms`, `QuickAddOverlayActivity 52ms`, `dumpsys` подтвердил оба сервиса, `LOGCAT_APP_ERRORS=0`).
+
 ## [1.18.0] — Period Comparison `MoM` / `YoY` (`Web ⇄ Android`)
 ### Added
 - **Чистый движок сравнения периодов (`packages/finance-core/src/comparison.ts` + `PeriodComparisonEngine.kt` + unit/golden-тесты):** сравнение `MoM` (с переходом `Jan → Dec` прошлого года) и `YoY` (принудительный `YoY` в режиме `Year`), расчёт абсолютных и процентных дельт с инверсией полярности для расходов/категорий, дельты нормы сбережений в `п.п.`/`pp`, признак `isNew` при нулевой базе и дельты по категориям.
