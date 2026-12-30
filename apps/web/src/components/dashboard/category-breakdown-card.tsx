@@ -5,7 +5,11 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import type { Category } from "@strata/api-contract";
-import type { CategoryBreakdownItem } from "@strata/finance-core";
+import {
+  formatDeltaPercent,
+  type CategoryBreakdownItem,
+  type MetricDelta,
+} from "@strata/finance-core";
 import { AmountText } from "@/components/ui/amount-text";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -38,6 +42,7 @@ interface CategoryBreakdownCardProps {
   categories: Category[];
   baseCurrency: string;
   periodLabel: string;
+  categoryDeltas?: Record<string, MetricDelta>;
 }
 
 interface DonutSlice {
@@ -85,9 +90,11 @@ export function CategoryBreakdownCard({
   categories,
   baseCurrency,
   periodLabel,
+  categoryDeltas,
 }: CategoryBreakdownCardProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const mounted = useIsMounted();
+  const decimalSep = locale === "ru" ? "," : ".";
 
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
@@ -212,6 +219,8 @@ export function CategoryBreakdownCard({
                   ? Math.min(100, Math.round((item.netSpentMinor / item.periodLimitMinor) * 100))
                   : null;
 
+              const catDelta = categoryDeltas?.[item.categoryId];
+
               return (
                 <Link
                   key={item.categoryId}
@@ -235,7 +244,21 @@ export function CategoryBreakdownCard({
                       ) : null}
                     </div>
 
-                    <div className="flex shrink-0 items-baseline gap-2 text-right">
+                    <div className="flex shrink-0 items-center gap-2 text-right">
+                      {catDelta ? (
+                        <span
+                          className={cn(
+                            "strata-money rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+                            catDelta.sentiment === "positive"
+                              ? "bg-[var(--strata-money-income)]/12 text-[var(--strata-money-income)]"
+                              : catDelta.sentiment === "negative"
+                                ? "bg-[var(--strata-money-expense)]/12 text-[var(--strata-money-expense)]"
+                                : "bg-[var(--strata-bg-elevated)] text-[var(--strata-text-muted)]"
+                          )}
+                        >
+                          {formatDeltaPercent(catDelta, t.dashboard.analytics.deltaNew, decimalSep)}
+                        </span>
+                      ) : null}
                       <AmountText
                         minor={item.netSpentMinor}
                         currency={baseCurrency}

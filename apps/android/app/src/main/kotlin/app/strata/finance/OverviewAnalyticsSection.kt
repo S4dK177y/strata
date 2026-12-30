@@ -54,14 +54,20 @@ import app.strata.core.designsystem.FrostedGlassCard
 import app.strata.core.designsystem.LocalPrivacyBlur
 import app.strata.core.designsystem.MoneyFormatter
 import app.strata.core.designsystem.StrataBadge
+import app.strata.core.designsystem.StrataHapticType
 import app.strata.core.designsystem.StrataProgressBar
 import app.strata.core.designsystem.StrataSegmentedPill
 import app.strata.core.designsystem.StrataTheme
 import app.strata.core.designsystem.iconForCategory
+import app.strata.core.designsystem.rememberStrataHaptics
 import app.strata.core.finance.CategoryBreakdownItem
+import app.strata.core.finance.ComparisonMode
+import app.strata.core.finance.DeltaSentiment
 import app.strata.core.finance.DonutSlice
+import app.strata.core.finance.MetricDelta
 import app.strata.core.finance.MonthlySeriesPoint
 import app.strata.core.finance.OverviewAnalyticsMath
+import app.strata.core.finance.PeriodComparisonEngine
 import app.strata.core.model.AppLocale
 import java.time.Month
 import java.time.format.TextStyle
@@ -78,11 +84,17 @@ internal fun OverviewPeriodKpiCard(
     snapshot: OverviewSnapshot,
     locale: AppLocale,
     onPeriodModeChange: (OverviewPeriodMode) -> Unit,
-    onShiftPeriod: (Int) -> Unit
+    onShiftPeriod: (Int) -> Unit,
+    onComparisonModeChange: (ComparisonMode) -> Unit = {}
 ) {
     val colors = StrataTheme.colors
+    val haptics = rememberStrataHaptics()
     val privacyBlur = LocalPrivacyBlur.current
+    val isRu = locale == AppLocale.RU
     val summary = snapshot.periodSummary
+    val comparison = snapshot.periodComparison?.takeIf { it.hasBaselineData }
+    val newLabel = stringResource(R.string.analytics_delta_new)
+    val ppUnit = stringResource(R.string.analytics_pp_unit)
     val period = snapshot.periodState
     val periodLabel = formatOverviewPeriodLabel(period, locale)
     val saldoColor =
@@ -96,6 +108,17 @@ internal fun OverviewPeriodKpiCard(
             "•••%"
         } else {
             OverviewAnalyticsMath.formatSavingsRatePercent(summary.savingsRate)
+        }
+    val savingsDeltaPp = comparison?.savingsRateDeltaPp
+    val savingsDeltaText =
+        savingsDeltaPp?.let { pp ->
+            if (privacyBlur) "•• $ppUnit" else PeriodComparisonEngine.formatDeltaPp(pp, ppUnit, isRu)
+        }
+    val savingsDeltaSentiment =
+        when {
+            savingsDeltaPp == null || savingsDeltaPp == 0.0 -> DeltaSentiment.NEUTRAL
+            savingsDeltaPp > 0.0 -> DeltaSentiment.POSITIVE
+            else -> DeltaSentiment.NEGATIVE
         }
 
     FrostedGlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -144,17 +167,58 @@ internal fun OverviewPeriodKpiCard(
                 )
             }
 
+            if (period.mode == OverviewPeriodMode.MONTH) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StrataSegmentedPill(
+                        label = stringResource(R.string.analytics_compare_mom),
+                        selected = period.comparisonMode == ComparisonMode.MOM,
+                        onClick = {
+                            if (period.comparisonMode != ComparisonMode.MOM) {
+                                haptics.perform(StrataHapticType.TAB_SWITCH)
+                                onComparisonModeChange(ComparisonMode.MOM)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    StrataSegmentedPill(
+                        label = stringResource(R.string.analytics_compare_yoy),
+                        selected = period.comparisonMode == ComparisonMode.YOY,
+                        onClick = {
+                            if (period.comparisonMode != ComparisonMode.YOY) {
+                                haptics.perform(StrataHapticType.TAB_SWITCH)
+                                onComparisonModeChange(ComparisonMode.YOY)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            } else {
+                StrataBadge(
+                    text = stringResource(R.string.analytics_vs_year, period.year - 1),
+                    containerColor = colors.bgElevated,
+                    contentColor = colors.textSecondary
+                )
+            }
+
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 KpiMetricTile(
                     label = stringResource(R.string.analytics_kpi_income),
                     value = MoneyFormatter.formatMinor(summary.totalIncomeMinor, snapshot.baseCurrency, locale),
                     valueColor = colors.moneyIncome,
+                    delta = comparison?.income,
+                    deltaNewLabel = newLabel,
+                    isRu = isRu,
+                    privacyBlur = privacyBlur,
                     modifier = Modifier.weight(1f)
                 )
                 KpiMetricTile(
                     label = stringResource(R.string.analytics_kpi_expense),
                     value = MoneyFormatter.formatMinor(summary.netExpenseMinor, snapshot.baseCurrency, locale),
                     valueColor = colors.moneyExpense,
+                    delta = comparison?.netExpense,
+                    deltaNewLabel = newLabel,
+                    isRu = isRu,
+                    privacyBlur = privacyBlur,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -163,12 +227,18 @@ internal fun OverviewPeriodKpiCard(
                     label = stringResource(R.string.analytics_kpi_saldo),
                     value = MoneyFormatter.formatMinor(summary.netBalanceMinor, snapshot.baseCurrency, locale),
                     valueColor = saldoColor,
+                    delta = comparison?.netBalance,
+                    deltaNewLabel = newLabel,
+                    isRu = isRu,
+                    privacyBlur = privacyBlur,
                     modifier = Modifier.weight(1f)
                 )
                 KpiPercentTile(
                     label = stringResource(R.string.analytics_kpi_savings_rate),
                     value = savingsLabel,
                     valueColor = if (summary.savingsRate < 0.0) colors.moneyExpense else colors.accentBrand,
+                    deltaText = savingsDeltaText,
+                    deltaSentiment = savingsDeltaSentiment,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -177,7 +247,28 @@ internal fun OverviewPeriodKpiCard(
 }
 
 @Composable
-private fun KpiMetricTile(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+private fun PeriodDeltaPill(text: String, sentiment: DeltaSentiment) {
+    val colors = StrataTheme.colors
+    val (bg, fg) =
+        when (sentiment) {
+            DeltaSentiment.POSITIVE -> colors.moneyIncome.copy(alpha = 0.14f) to colors.moneyIncome
+            DeltaSentiment.NEGATIVE -> colors.moneyExpense.copy(alpha = 0.14f) to colors.moneyExpense
+            DeltaSentiment.NEUTRAL -> colors.bgSurface to colors.textMuted
+        }
+    StrataBadge(text = text, containerColor = bg, contentColor = fg)
+}
+
+@Composable
+private fun KpiMetricTile(
+    label: String,
+    value: String,
+    valueColor: Color,
+    delta: MetricDelta? = null,
+    deltaNewLabel: String = "",
+    isRu: Boolean = false,
+    privacyBlur: Boolean = false,
+    modifier: Modifier = Modifier
+) {
     val colors = StrataTheme.colors
     Surface(
         modifier = modifier,
@@ -200,12 +291,28 @@ private fun KpiMetricTile(label: String, value: String, valueColor: Color, modif
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = valueColor
             )
+            delta?.let { d ->
+                val text =
+                    if (privacyBlur) {
+                        "••%"
+                    } else {
+                        PeriodComparisonEngine.formatDeltaPercent(d, deltaNewLabel, isRu)
+                    }
+                PeriodDeltaPill(text = text, sentiment = d.sentiment)
+            }
         }
     }
 }
 
 @Composable
-private fun KpiPercentTile(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+private fun KpiPercentTile(
+    label: String,
+    value: String,
+    valueColor: Color,
+    deltaText: String? = null,
+    deltaSentiment: DeltaSentiment = DeltaSentiment.NEUTRAL,
+    modifier: Modifier = Modifier
+) {
     val colors = StrataTheme.colors
     Surface(
         modifier = modifier,
@@ -234,6 +341,9 @@ private fun KpiPercentTile(label: String, value: String, valueColor: Color, modi
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            deltaText?.let { text ->
+                PeriodDeltaPill(text = text, sentiment = deltaSentiment)
+            }
         }
     }
 }
@@ -662,6 +772,8 @@ internal fun OverviewCategoryBreakdownCard(
                     }
                 }
 
+                val activeCatDeltas = snapshot.periodComparison?.takeIf { it.hasBaselineData }?.categoryDeltas
+                val deltaNewLabel = stringResource(R.string.analytics_delta_new)
                 snapshot.categoryBreakdown.forEachIndexed { idx, item ->
                     val dotColor = palette[idx % palette.size]
                     CategoryBreakdownRow(
@@ -671,6 +783,8 @@ internal fun OverviewCategoryBreakdownCard(
                         currency = snapshot.baseCurrency,
                         locale = locale,
                         privacyBlur = privacyBlur,
+                        delta = activeCatDeltas?.get(item.categoryId),
+                        deltaNewLabel = deltaNewLabel,
                         onClick = { onCategoryClick(item.categoryId) }
                     )
                 }
@@ -721,9 +835,12 @@ private fun CategoryBreakdownRow(
     currency: String,
     locale: AppLocale,
     privacyBlur: Boolean,
+    delta: MetricDelta? = null,
+    deltaNewLabel: String = "",
     onClick: () -> Unit
 ) {
     val colors = StrataTheme.colors
+    val isRu = locale == AppLocale.RU
     val shareText = if (privacyBlur) "••%" else "${(item.share * 100.0).roundToInt()}%"
 
     Column(
@@ -757,6 +874,15 @@ private fun CategoryBreakdownRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            delta?.let { d ->
+                val text =
+                    if (privacyBlur) {
+                        "••%"
+                    } else {
+                        PeriodComparisonEngine.formatDeltaPercent(d, deltaNewLabel, isRu)
+                    }
+                PeriodDeltaPill(text = text, sentiment = d.sentiment)
+            }
             Text(
                 text = shareText,
                 style = MaterialTheme.typography.labelSmall,

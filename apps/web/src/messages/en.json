@@ -293,7 +293,13 @@
       "manageBudgets": "Limits",
       "noCategorySpend": "No net category spending in this period.",
       "totalSpent": "Total spent",
-      "otherCategories": "Other"
+      "otherCategories": "Other",
+      "compareLabel": "Comparison mode",
+      "compareMom": "MoM",
+      "compareYoy": "YoY",
+      "deltaNew": "New",
+      "ppUnit": "pp",
+      "vsYear": "vs {year}"
     },
     "layout": {
       "customize": "Order",

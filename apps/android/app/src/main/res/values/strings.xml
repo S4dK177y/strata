@@ -124,6 +124,11 @@
 
     <string name="analytics_mode_month">Month</string>
     <string name="analytics_mode_year">Year</string>
+    <string name="analytics_compare_mom">MoM</string>
+    <string name="analytics_compare_yoy">YoY</string>
+    <string name="analytics_delta_new">New</string>
+    <string name="analytics_pp_unit">pp</string>
+    <string name="analytics_vs_year">vs %1$d</string>
     <string name="analytics_prev_period">Previous period</string>
     <string name="analytics_next_period">Next period</string>
     <string name="analytics_kpi_income">Income</string>

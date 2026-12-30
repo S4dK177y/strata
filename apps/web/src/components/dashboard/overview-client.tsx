@@ -45,6 +45,7 @@ import {
   computeDebtsLedger,
   computeMonthlySeries,
   computeNetWorth,
+  computePeriodComparison,
   computePeriodSummary,
   computeSafeToSpend,
   computeSavingsPortfolioSummary,
@@ -52,6 +53,9 @@ import {
   convertMinorAmount,
   convertTransactionsToBase,
   evaluateRecurringPayments,
+  formatDeltaPercent,
+  type ComparisonMode,
+  type MetricDelta,
 } from "@strata/finance-core";
 import { CashflowTrendChart } from "@/components/dashboard/cashflow-trend-chart";
 import { CategoryBreakdownCard } from "@/components/dashboard/category-breakdown-card";
@@ -167,6 +171,7 @@ export function OverviewClient({
   );
 
   const [periodMode, setPeriodMode] = useState<"month" | "year">("month");
+  const [comparisonMode, setComparisonMode] = useState<ComparisonMode>("mom");
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
 
@@ -305,6 +310,13 @@ export function OverviewClient({
       selectedYear,
       monthFilter
     );
+    const periodComparison = computePeriodComparison(
+      coreCats,
+      convTxs.convertedTransactions,
+      selectedYear,
+      monthFilter,
+      comparisonMode
+    );
     const categoryBreakdown = computeCategoryBreakdown(
       coreCats,
       convTxs.convertedTransactions,
@@ -332,6 +344,7 @@ export function OverviewClient({
       promoExpiredCount: savingsSummary.expiredCount,
       debtOverdueCount: debtLedger.overdueCount,
       periodSummary,
+      periodComparison,
       categoryBreakdown,
       monthlySeries,
       hasCreditCards: creditSummary.hasCreditCards,
@@ -355,6 +368,7 @@ export function OverviewClient({
     currentMonth,
     asOfDate,
     periodMode,
+    comparisonMode,
     selectedYear,
     selectedMonth,
   ]);
@@ -439,6 +453,37 @@ export function OverviewClient({
     toast.success(t.dashboard.layout.resetToast);
   }
 
+  const decimalSep = locale === "ru" ? "," : ".";
+  const renderDeltaPill = (delta: MetricDelta) => {
+    if (!metrics.periodComparison.hasBaselineData) return null;
+    const toneClass =
+      delta.sentiment === "positive"
+        ? "bg-[var(--strata-money-income)]/12 text-[var(--strata-money-income)]"
+        : delta.sentiment === "negative"
+          ? "bg-[var(--strata-money-expense)]/12 text-[var(--strata-money-expense)]"
+          : "bg-[var(--strata-bg-elevated)] text-[var(--strata-text-muted)]";
+    return (
+      <span
+        data-testid="kpi-delta-pill"
+        className={cn(
+          "strata-money mt-1.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+          toneClass
+        )}
+      >
+        {formatDeltaPercent(delta, t.dashboard.analytics.deltaNew, decimalSep)}
+      </span>
+    );
+  };
+  const savingsDeltaPp = metrics.periodComparison.savingsRateDeltaPp;
+  const savingsDeltaLabel =
+    savingsDeltaPp === null
+      ? null
+      : `${savingsDeltaPp > 0 ? "+" : savingsDeltaPp < 0 ? "−" : ""}${
+          Number.isInteger(Math.abs(savingsDeltaPp))
+            ? Math.abs(savingsDeltaPp)
+            : Math.abs(savingsDeltaPp).toFixed(1).replace(".", decimalSep)
+        } ${t.dashboard.analytics.ppUnit}`;
+
   const savingsRateFormatted = useMemo(() => {
     const pct = Math.round(metrics.periodSummary.savingsRate * 1000) / 10;
     return `${new Intl.NumberFormat(locale === "ru" ? "ru-RU" : "en-US", {
@@ -471,6 +516,7 @@ export function OverviewClient({
                   />
                 </div>
               ) : null}
+              {renderDeltaPill(metrics.periodComparison.income)}
             </Card>
 
             <Card className="min-w-0 p-4">
@@ -496,6 +542,7 @@ export function OverviewClient({
                   />
                 </div>
               ) : null}
+              {renderDeltaPill(metrics.periodComparison.netExpense)}
             </Card>
 
             <Card className="min-w-0 p-4">
@@ -509,6 +556,7 @@ export function OverviewClient({
                   showSign
                 />
               </div>
+              {renderDeltaPill(metrics.periodComparison.netBalance)}
             </Card>
 
             <Card className="min-w-0 p-4">
@@ -527,6 +575,21 @@ export function OverviewClient({
               >
                 {savingsRateFormatted}
               </div>
+              {savingsDeltaLabel !== null && savingsDeltaPp !== null ? (
+                <span
+                  data-testid="kpi-delta-pill"
+                  className={cn(
+                    "strata-money mt-1.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+                    savingsDeltaPp > 0
+                      ? "bg-[var(--strata-money-income)]/12 text-[var(--strata-money-income)]"
+                      : savingsDeltaPp < 0
+                        ? "bg-[var(--strata-money-expense)]/12 text-[var(--strata-money-expense)]"
+                        : "bg-[var(--strata-bg-elevated)] text-[var(--strata-text-muted)]"
+                  )}
+                >
+                  {savingsDeltaLabel}
+                </span>
+              ) : null}
             </Card>
           </div>
         );
@@ -547,6 +610,11 @@ export function OverviewClient({
             categories={categories}
             baseCurrency={profile.base_currency}
             periodLabel={periodLabel}
+            categoryDeltas={
+              metrics.periodComparison.hasBaselineData
+                ? metrics.periodComparison.categoryDeltas
+                : undefined
+            }
           />
         );
 
@@ -1210,7 +1278,7 @@ export function OverviewClient({
           </Button>
         </div>
 
-        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
           <div
             role="tablist"
             aria-label={t.dashboard.analytics.periodModeLabel}
@@ -1245,6 +1313,45 @@ export function OverviewClient({
               {t.dashboard.analytics.periodYear}
             </button>
           </div>
+
+          {periodMode === "month" ? (
+            <div
+              role="group"
+              aria-label={t.dashboard.analytics.compareLabel}
+              className="inline-flex rounded-full border border-[var(--strata-border-subtle)] bg-[var(--strata-bg-surface)] p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={comparisonMode === "mom"}
+                onClick={() => setComparisonMode("mom")}
+                className={cn(
+                  "min-h-8 cursor-pointer rounded-full px-2.5 text-xs font-semibold transition",
+                  comparisonMode === "mom"
+                    ? "bg-[var(--strata-bg-elevated)] text-[var(--strata-text-primary)]"
+                    : "text-[var(--strata-text-muted)] hover:text-[var(--strata-text-primary)]"
+                )}
+              >
+                {t.dashboard.analytics.compareMom}
+              </button>
+              <button
+                type="button"
+                aria-pressed={comparisonMode === "yoy"}
+                onClick={() => setComparisonMode("yoy")}
+                className={cn(
+                  "min-h-8 cursor-pointer rounded-full px-2.5 text-xs font-semibold transition",
+                  comparisonMode === "yoy"
+                    ? "bg-[var(--strata-bg-elevated)] text-[var(--strata-text-primary)]"
+                    : "text-[var(--strata-text-muted)] hover:text-[var(--strata-text-primary)]"
+                )}
+              >
+                {t.dashboard.analytics.compareYoy}
+              </button>
+            </div>
+          ) : (
+            <Badge tone="default">
+              {t.dashboard.analytics.vsYear.replace("{year}", String(selectedYear - 1))}
+            </Badge>
+          )}
 
           <Button
             type="button"

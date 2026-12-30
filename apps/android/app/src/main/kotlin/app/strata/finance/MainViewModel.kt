@@ -22,6 +22,7 @@ import app.strata.core.data.UserPreferences
 import app.strata.core.finance.AccountSelection
 import app.strata.core.finance.BalancesEngine
 import app.strata.core.finance.CategoryBreakdownItem
+import app.strata.core.finance.ComparisonMode
 import app.strata.core.finance.CreditCardSummary
 import app.strata.core.finance.CurrencyConversionOptions
 import app.strata.core.finance.CurrencyConverter
@@ -36,6 +37,8 @@ import app.strata.core.finance.FinanceRecurringPaymentMark
 import app.strata.core.finance.FinanceSavingsRule
 import app.strata.core.finance.FinanceTransaction
 import app.strata.core.finance.MonthlySeriesPoint
+import app.strata.core.finance.PeriodComparisonEngine
+import app.strata.core.finance.PeriodComparisonResult
 import app.strata.core.finance.PeriodSummary
 import app.strata.core.finance.PromoRadarInfo
 import app.strata.core.finance.RecurringEngine
@@ -71,7 +74,8 @@ enum class OverviewPeriodMode { MONTH, YEAR }
 data class OverviewPeriodState(
     val mode: OverviewPeriodMode = OverviewPeriodMode.MONTH,
     val year: Int = LocalDate.now().year,
-    val month: Int = LocalDate.now().monthValue
+    val month: Int = LocalDate.now().monthValue,
+    val comparisonMode: ComparisonMode = ComparisonMode.MOM
 )
 
 data class OverviewSnapshot(
@@ -98,6 +102,7 @@ data class OverviewSnapshot(
     val categoryIcons: Map<String, String?> = emptyMap(),
     val periodState: OverviewPeriodState = OverviewPeriodState(),
     val periodSummary: PeriodSummary = PeriodSummary(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0.0, 0),
+    val periodComparison: PeriodComparisonResult? = null,
     val monthlySeries: List<MonthlySeriesPoint> = emptyList(),
     val categoryBreakdown: List<CategoryBreakdownItem> = emptyList(),
     val recentTransactions: List<FinanceTransaction> = emptyList(),
@@ -194,19 +199,33 @@ constructor(
             initialValue = OverviewSnapshot()
         )
 
-    fun setOverviewPeriodMode(mode: OverviewPeriodMode) {
-        _overviewPeriod.update { it.copy(mode = mode) }
-    }
-
-    fun shiftOverviewPeriod(delta: Int) {
+    fun updateOverviewPeriod(
+        mode: OverviewPeriodMode? = null,
+        shiftDelta: Int = 0,
+        comparisonMode: ComparisonMode? = null
+    ) {
         _overviewPeriod.update { current ->
-            when (current.mode) {
-                OverviewPeriodMode.YEAR -> current.copy(year = current.year + delta)
-                OverviewPeriodMode.MONTH -> {
-                    val ym = YearMonth.of(current.year, current.month).plusMonths(delta.toLong())
-                    current.copy(year = ym.year, month = ym.monthValue)
+            val nextMode = mode ?: current.mode
+            val nextComp = comparisonMode ?: current.comparisonMode
+            val shifted =
+                if (shiftDelta == 0) {
+                    current.copy(mode = nextMode, comparisonMode = nextComp)
+                } else {
+                    when (nextMode) {
+                        OverviewPeriodMode.YEAR ->
+                            current.copy(mode = nextMode, year = current.year + shiftDelta, comparisonMode = nextComp)
+                        OverviewPeriodMode.MONTH -> {
+                            val ym = YearMonth.of(current.year, current.month).plusMonths(shiftDelta.toLong())
+                            current.copy(
+                                mode = nextMode,
+                                year = ym.year,
+                                month = ym.monthValue,
+                                comparisonMode = nextComp
+                            )
+                        }
+                    }
                 }
-            }
+            shifted
         }
     }
 
@@ -528,6 +547,14 @@ private fun buildOverviewSnapshot(
             .associate { it.accountId to SavingsEngine.getPromoRadarStatus(it, todayIso, promoWarningDays) }
     val monthOrNull = if (period.mode == OverviewPeriodMode.YEAR) null else period.month
     val periodSummary = BalancesEngine.computePeriodSummary(convTxs.convertedTransactions, period.year, monthOrNull)
+    val periodComparison =
+        PeriodComparisonEngine.computePeriodComparison(
+            categories = partA.categories,
+            transactions = convTxs.convertedTransactions,
+            year = period.year,
+            month = monthOrNull,
+            mode = period.comparisonMode
+        )
     val monthlySeries =
         BalancesEngine.computeMonthlySeries(
             accounts = sortedAccounts,
@@ -570,6 +597,7 @@ private fun buildOverviewSnapshot(
         categoryIcons = partB.categoryIcons,
         periodState = period,
         periodSummary = periodSummary,
+        periodComparison = periodComparison,
         monthlySeries = monthlySeries,
         categoryBreakdown = categoryBreakdown,
         recentTransactions = partA.transactions.sortedByDescending { it.occurredAt }.take(5),

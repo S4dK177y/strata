@@ -293,7 +293,13 @@
       "manageBudgets": "Лимиты",
       "noCategorySpend": "За выбранный период нет чистых расходов по категориям.",
       "totalSpent": "Всего расходов",
-      "otherCategories": "Прочее"
+      "otherCategories": "Прочее",
+      "compareLabel": "Режим сравнения",
+      "compareMom": "к пред. мес.",
+      "compareYoy": "г/г",
+      "deltaNew": "Новое",
+      "ppUnit": "п.п.",
+      "vsYear": "к {year}"
     },
     "layout": {
       "customize": "Порядок",

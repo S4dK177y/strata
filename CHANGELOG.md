@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.18.0] — Period Comparison `MoM` / `YoY` (`Web ⇄ Android`)
+### Added
+- **Чистый движок сравнения периодов (`packages/finance-core/src/comparison.ts` + `PeriodComparisonEngine.kt` + unit/golden-тесты):** сравнение `MoM` (с переходом `Jan → Dec` прошлого года) и `YoY` (принудительный `YoY` в режиме `Year`), расчёт абсолютных и процентных дельт с инверсией полярности для расходов/категорий, дельты нормы сбережений в `п.п.`/`pp`, признак `isNew` при нулевой базе и дельты по категориям.
+- **Web UI (`overview-client.tsx`, `category-breakdown-card.tsx`, EN/RU строки, `v118-period-comparison.spec.ts`):** переключатель `MoM` / `YoY` (или бейдж `к YYYY` в режиме `Year`), семантические бейджи `±X%` / `New` / `±X п.п.` на 4 KPI-карточках и строках категорий с полной поддержкой `Privacy Blur` (`.strata-money`).
+- **Android UI (`OverviewAnalyticsSection.kt`, `MainViewModel.kt`, `MainShellScreen.kt`, EN/RU строки):** переключатель `MoM` / `YoY` с тактильным откликом `TAB_SWITCH`, дельты на 4 KPI-плитках и строках категорий с маскировкой `••%` / `•• п.п.` при `Privacy Blur`.
+
+### Changed
+- **Сквозное QA `v1.18.0`:** монорепозиторный гейт (`Version sync OK: v1.18.0`, `build:tokens`, `typecheck`, `lint`, `test` включая `comparison.test.ts`, `next build`, `npm audit` `0 vulnerabilities`), Playwright E2E `7/7` (`v118-period-comparison.spec.ts` `MoM` `+100%`/`−25%` → `YoY` `+25%`/`+50%` → `Year vs prev` + `.strata-money` blur + `360px`/`412px`/`768px`/`1280px` без overflow + `core-user-journey` + `public-and-auth-gates`), Android `ktlintCheck` / `detekt` (`MainViewModel.updateOverviewPeriod` вместо двух методов) / `testDebugUnitTest` (включая `PeriodComparisonEngineTest` 1:1 с TS) / `lintDebug` / `assembleDebug` / подписанные ABI-split R8 APK (`11800002` `9.9M` / `11800000` `16M` / `11800003` `10M`, `v2=true`, `ZERO_GMS_OK`), живое R8 QA на `pixel-dev-api36` (`MoM`/`YoY` переключатель, `Year` → `vs 2025`, `Privacy Blur` → `•••%`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+
 ## [1.17.0] — Android Custom Merchant Auto-Categorization Rules (`:feature:push-capture`)
 ### Added
 - **Движок правил по мерчанту (`MerchantCategoryRule.kt` + `MerchantRuleEngineTest`):** модели `MerchantMatchMode` (`CONTAINS`, `STARTS_WITH`, `EXACT`), `MerchantCategoryRule` и `MerchantRuleEngine` с нормализацией `ё → е`, регистронезависимым матчингом, fallback по полному тексту пуша для `CONTAINS` и защитой от битого JSON / архивных категорий / несовпадения типа (`expense`/`income`).

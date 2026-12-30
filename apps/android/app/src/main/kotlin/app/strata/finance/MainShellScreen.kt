@@ -71,6 +71,7 @@ import app.strata.core.designsystem.rememberStrataHaptics
 import app.strata.core.designsystem.rememberStrataToastState
 import app.strata.core.designsystem.toTokenKey
 import app.strata.core.finance.AmountCalculator
+import app.strata.core.finance.ComparisonMode
 import app.strata.core.finance.FinanceTransaction
 import app.strata.core.model.AccentPalette
 import app.strata.core.model.AppLocale
@@ -163,6 +164,7 @@ fun MainShellScreen(
     onSignOut: () -> Unit,
     onOverviewPeriodModeChange: (OverviewPeriodMode) -> Unit = {},
     onShiftOverviewPeriod: (Int) -> Unit = {},
+    onComparisonModeChange: (ComparisonMode) -> Unit = {},
     onUpdateDashboardLayout: (List<DashboardSectionId>, ((Result<Unit>) -> Unit)?) -> Unit = { _, _ -> },
     onCompleteTour: () -> Unit = {},
     openDraftsToken: Int = 0,
@@ -480,6 +482,7 @@ fun MainShellScreen(
                                 onEditTransaction = { tx -> quickAddTarget = QuickAddTarget.Edit(tx) },
                                 onPeriodModeChange = onOverviewPeriodModeChange,
                                 onShiftPeriod = onShiftOverviewPeriod,
+                                onComparisonModeChange = onComparisonModeChange,
                                 onOpenSettings = { showSettings = true },
                                 onOpenCapital = { selectedTab = StrataNavTab.CAPITAL },
                                 heroModifier = Modifier.spotlightTarget(
@@ -1151,6 +1154,7 @@ private fun OverviewTabContent(
     onEditTransaction: (FinanceTransaction) -> Unit,
     onPeriodModeChange: (OverviewPeriodMode) -> Unit,
     onShiftPeriod: (Int) -> Unit,
+    onComparisonModeChange: (ComparisonMode) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenCapital: () -> Unit = {},
     heroModifier: Modifier = Modifier,
@@ -1207,7 +1211,8 @@ private fun OverviewTabContent(
                                 snapshot = snapshot,
                                 locale = locale,
                                 onPeriodModeChange = onPeriodModeChange,
-                                onShiftPeriod = onShiftPeriod
+                                onShiftPeriod = onShiftPeriod,
+                                onComparisonModeChange = onComparisonModeChange
                             )
                         DashboardSectionId.CASHFLOW_TREND ->
                             OverviewTrendChartCard(

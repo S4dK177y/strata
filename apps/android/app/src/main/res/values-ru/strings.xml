@@ -124,6 +124,11 @@
 
     <string name="analytics_mode_month">Месяц</string>
     <string name="analytics_mode_year">Год</string>
+    <string name="analytics_compare_mom">к пред. мес.</string>
+    <string name="analytics_compare_yoy">г/г</string>
+    <string name="analytics_delta_new">Новое</string>
+    <string name="analytics_pp_unit">п.п.</string>
+    <string name="analytics_vs_year">к %1$d</string>
     <string name="analytics_prev_period">Предыдущий период</string>
     <string name="analytics_next_period">Следующий период</string>
     <string name="analytics_kpi_income">Доходы</string>

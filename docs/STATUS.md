@@ -49,6 +49,7 @@
   - **v1.15.0 — Android Interactive Spotlight Tour (`SpotlightTour`, `SpotlightTargetRegistry`, `SpotlightTourOverlay`, `BlendMode.Clear` cutout, `profiles.tour_completed_at` sync + offline flush, Settings Replay + P0 tooltip sign fix)** ✅ **Completed & Verified**.
   - **v1.16.0 — Android Predictive Back (Android 14–16) & Haptics (`enableOnBackInvokedCallback="true"`, `PredictiveBackFrame` + unit tests, `PredictiveBackContainer`, API-gated `StrataHaptics` across nav/shell/Quick Add + gestural QA)** ✅ **Completed & Verified**.
   - **v1.17.0 — Android Custom Merchant Auto-Categorization Rules (`MerchantCategoryRule`, `MerchantRuleEngine` + 6 unit tests, priority #0 over history & heuristics in `AccountCategoryMatcher`, `MerchantRulesSection` UI in `:feature:push-capture`, live R8 QA)** ✅ **Completed & Verified**.
+  - **v1.18.0 — Period Comparison `MoM` / `YoY` (`Web ⇄ Android`: `comparison.ts` + `PeriodComparisonEngine.kt` + unit tests, `MoM`/`YoY` switcher & `vs YYYY` Year badge, KPI/category `±%` & `pp` delta pills, Privacy Blur masking, Playwright E2E `7/7` + live R8 QA)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -217,6 +218,11 @@
   - Wired rules as priority #0 inside `AccountCategoryMatcher.matchCategoryId` (overriding historical confirmed transactions and built-in heuristics), persisted in `PushCapturePreferencesStore`, applied in `PushCaptureProcessor`, and surfaced category preview in `PushCaptureViewModel.runTester`.
   - Built `MerchantRulesSection.kt` (rule cards, toggle/edit/delete, `MerchantRuleEditorSheet` with mode pills & active expense/income category picker) in `PushCaptureScreen.kt` + EN/RU strings.
   - Verified full monorepo gate (`0 vulnerabilities`), Android checks + signed ABI-split R8 APKs (`11700002` `9.9M`, `11700000` `16M`, `11700003` `10M`, `v2=true`, `ZERO_GMS_OK`), and live R8 QA on `pixel-dev-api36` (`COLD 604ms`, rule creation & rendering `VkusVill | Contains | → QA Custom Office`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+- **v1.18.0 — Period Comparison `MoM` / `YoY` (`Web ⇄ Android`):**
+  - Added pure comparison engine in `packages/finance-core/src/comparison.ts` (+ `tests/comparison.test.ts`) and 1:1 Kotlin port `PeriodComparisonEngine.kt` (+ `PeriodComparisonEngineTest.kt`): `MoM` (with `Jan → Dec` previous-year wrap) & `YoY` (forced `YoY` in `Year` mode), inverted polarity for expenses/categories, `isNew` zero-baseline handling, and savings rate delta in `pp`/`п.п.`.
+  - Web UI: `MoM` / `YoY` toggle (or `vs YYYY` badge in `Year` mode) in `overview-client.tsx`, semantic delta pills on 4 KPI cards and `category-breakdown-card.tsx` rows with `.strata-money` Privacy Blur, EN/RU copy, and `e2e/v118-period-comparison.spec.ts`.
+  - Android UI: `OverviewPeriodState.comparisonMode`, consolidated `MainViewModel.updateOverviewPeriod(...)` (23/25 detekt functions), `MoM`/`YoY` `StrataSegmentedPill` row with `TAB_SWITCH` haptic, `PeriodDeltaPill` on KPI tiles & category rows with `••%` / `•• pp` Privacy Blur masking, and EN/RU strings.
+  - Verified full monorepo gate (`0 vulnerabilities`), Playwright E2E `7/7`, Android checks + signed ABI-split R8 APKs (`11800002` `9.9M`, `11800000` `16M`, `11800003` `10M`, `v2=true`, `ZERO_GMS_OK`), and live R8 QA on `pixel-dev-api36` (`MoM`/`YoY` toggle, `Year` → `vs 2025`, `Privacy Blur` → `•••%`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
 
 ## QA & Testing Stage Requirements
 - **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**

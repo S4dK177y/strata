@@ -16,7 +16,7 @@
     <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
     <img src="https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-059669?style=flat-square&logo=supabase&logoColor=white" alt="Supabase Postgres + RLS" />
     <img src="https://img.shields.io/badge/API-Hono_OpenAPI_3.1-F59E0B?style=flat-square&logo=hono&logoColor=white" alt="Hono OpenAPI 3.1" />
-    <img src="https://img.shields.io/badge/Android-v1.17.0-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android v1.17.0" />
+    <img src="https://img.shields.io/badge/Android-v1.18.0-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android v1.18.0" />
     <img src="https://img.shields.io/badge/Tests-Vitest_%2B_Playwright-7C3AED?style=flat-square&logo=vitest&logoColor=white" alt="Vitest + Playwright" />
   </p>
 </div>

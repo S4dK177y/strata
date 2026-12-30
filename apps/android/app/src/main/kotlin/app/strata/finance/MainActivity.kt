@@ -207,8 +207,9 @@ class MainActivity : AppCompatActivity() {
                                     onInstallApk = ::installVerifiedApk,
                                     onShareFile = ::shareExportedFile,
                                     onSignOut = viewModel::signOut,
-                                    onOverviewPeriodModeChange = viewModel::setOverviewPeriodMode,
-                                    onShiftOverviewPeriod = viewModel::shiftOverviewPeriod,
+                                    onOverviewPeriodModeChange = { viewModel.updateOverviewPeriod(mode = it) },
+                                    onShiftOverviewPeriod = { viewModel.updateOverviewPeriod(shiftDelta = it) },
+                                    onComparisonModeChange = { viewModel.updateOverviewPeriod(comparisonMode = it) },
                                     onUpdateDashboardLayout = viewModel::updateDashboardLayout,
                                     onCompleteTour = viewModel::completeSpotlightTour,
                                     openDraftsToken = openDraftsToken
