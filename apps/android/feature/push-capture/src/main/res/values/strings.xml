@@ -56,6 +56,29 @@
     <string name="push_rule_err_too_long">Pattern is too long (max 200 characters)</string>
     <string name="push_rule_err_regex">Invalid regular expression</string>
 
+    <string name="push_merchant_rules_title">Merchant auto-categorization</string>
+    <string name="push_merchant_rules_subtitle">Custom rules take priority over history and heuristics</string>
+    <string name="push_merchant_rules_add">Add</string>
+    <string name="push_merchant_rules_empty">No merchant rules yet. Example: if description contains VkusVill → Groceries.</string>
+    <string name="push_merchant_rule_editor_new">New merchant rule</string>
+    <string name="push_merchant_rule_editor_edit">Edit merchant rule</string>
+    <string name="push_merchant_pattern_label">Merchant or keyword</string>
+    <string name="push_merchant_pattern_hint">e.g. VkusVill</string>
+    <string name="push_merchant_mode_label">Match mode</string>
+    <string name="push_merchant_mode_contains">Contains</string>
+    <string name="push_merchant_mode_starts">Starts with</string>
+    <string name="push_merchant_mode_exact">Exact</string>
+    <string name="push_merchant_category_label">Category</string>
+    <string name="push_merchant_category_archived">Archived category</string>
+    <string name="push_merchant_category_empty">Create a category in Capital first</string>
+    <string name="push_merchant_kind_expense">Expense</string>
+    <string name="push_merchant_kind_income">Income</string>
+    <string name="push_merchant_err_category">Select a category</string>
+    <string name="push_merchant_save">Save rule</string>
+    <string name="push_merchant_delete_cd">Delete merchant rule</string>
+    <string name="push_merchant_edit_cd">Edit merchant rule</string>
+    <string name="push_merchant_err_too_long">Pattern is too long (max 120 characters)</string>
+
     <string name="push_tester_title">Parser tester</string>
     <string name="push_tester_sender_label">Sender / Title</string>
     <string name="push_tester_body_label">Notification text</string>

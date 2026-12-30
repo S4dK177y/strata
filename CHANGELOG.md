@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.17.0] — Android Custom Merchant Auto-Categorization Rules (`:feature:push-capture`)
+### Added
+- **Движок правил по мерчанту (`MerchantCategoryRule.kt` + `MerchantRuleEngineTest`):** модели `MerchantMatchMode` (`CONTAINS`, `STARTS_WITH`, `EXACT`), `MerchantCategoryRule` и `MerchantRuleEngine` с нормализацией `ё → е`, регистронезависимым матчингом, fallback по полному тексту пуша для `CONTAINS` и защитой от битого JSON / архивных категорий / несовпадения типа (`expense`/`income`).
+- **Наивысший приоритет в `AccountCategoryMatcher`:** пользовательские правила по мерчанту проверяются **первым шагом** до истории подтверждённых операций и встроенных эвристик, а также работают в превью `ParserTester`.
+- **UI редактора (`MerchantRulesSection.kt` + EN/RU строки):** карточка «Автокатегоризация по мерчанту» в `:feature:push-capture` с добавлением/редактированием/переключением/удалением правил и выбором категории (расход/доход).
+
+### Changed
+- **Сквозное QA `v1.17.0`:** монорепозиторный гейт (`Version sync OK: v1.17.0`, `build:tokens`, `typecheck`, `lint`, `test`, `next build`, `npm audit` `0 vulnerabilities`), Android `ktlintCheck` / `detekt` / `testDebugUnitTest` (включая `MerchantRuleEngineTest` 6/6: приоритет над историей и эвристиками, `ё → е`, `CONTAINS`/`STARTS_WITH`/`EXACT`, `rawText` fallback, битый JSON) / `lintDebug` / `assembleDebug` / подписанные ABI-split R8 APK (`11700002` `9.9M` / `11700000` `16M` / `11700003` `10M`, `v2=true`, `ZERO_GMS_OK`), живое R8 QA на `pixel-dev-api36` (`COLD 604ms`, создание и отображение правила `VkusVill | Contains | → QA Custom Office`, `Parser tester`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+
 ## [1.16.0] — Android Predictive Back (Android 14–16) & Haptics
 ### Added
 - **Predictive Back примитив (`PredictiveBackFrame.kt`, `PredictiveBackContainer.kt` + `PredictiveBackTransformsTest`):** `android:enableOnBackInvokedCallback="true"` в `AndroidManifest.xml`, чистая функция масштабирования/смещения/скругления/затемнения (`scale 1.0 → 0.92`, edge-aware `translationX`, `cornerRadius 0 → 28dp`, `scrimAlpha 0.38 → 0`) и `PredictiveBackContainer` на `androidx.activity.compose.PredictiveBackHandler` для полноэкранных оверлеев (`Settings`, `PushCapture`, `Admin`, `Stories`, `Wrapped`).

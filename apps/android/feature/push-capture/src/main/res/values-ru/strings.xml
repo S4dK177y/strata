@@ -56,6 +56,29 @@
     <string name="push_rule_err_too_long">Шаблон слишком длинный (макс. 200 символов)</string>
     <string name="push_rule_err_regex">Некорректное регулярное выражение</string>
 
+    <string name="push_merchant_rules_title">Автокатегоризация по мерчанту</string>
+    <string name="push_merchant_rules_subtitle">Правила приоритетнее истории операций и эвристик</string>
+    <string name="push_merchant_rules_add">Добавить</string>
+    <string name="push_merchant_rules_empty">Правил пока нет. Пример: если содержит «ВкусВилл» → «Продукты».</string>
+    <string name="push_merchant_rule_editor_new">Новое правило мерчанта</string>
+    <string name="push_merchant_rule_editor_edit">Редактировать правило мерчанта</string>
+    <string name="push_merchant_pattern_label">Мерчант или слово</string>
+    <string name="push_merchant_pattern_hint">Например, ВкусВилл</string>
+    <string name="push_merchant_mode_label">Режим совпадения</string>
+    <string name="push_merchant_mode_contains">Содержит</string>
+    <string name="push_merchant_mode_starts">Начинается с</string>
+    <string name="push_merchant_mode_exact">Точно</string>
+    <string name="push_merchant_category_label">Категория</string>
+    <string name="push_merchant_category_archived">Архивная категория</string>
+    <string name="push_merchant_category_empty">Сначала создайте категорию в «Капитале»</string>
+    <string name="push_merchant_kind_expense">Расход</string>
+    <string name="push_merchant_kind_income">Доход</string>
+    <string name="push_merchant_err_category">Выберите категорию</string>
+    <string name="push_merchant_save">Сохранить правило</string>
+    <string name="push_merchant_delete_cd">Удалить правило мерчанта</string>
+    <string name="push_merchant_edit_cd">Изменить правило мерчанта</string>
+    <string name="push_merchant_err_too_long">Шаблон слишком длинный (макс. 120 символов)</string>
+
     <string name="push_tester_title">Тестер парсера</string>
     <string name="push_tester_sender_label">Отправитель / заголовок</string>
     <string name="push_tester_body_label">Текст уведомления</string>

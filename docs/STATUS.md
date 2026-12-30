@@ -48,6 +48,7 @@
   - **v1.14.0 — Web Keyboard Shortcuts & Command Palette (`Cmd/Ctrl + K`, `?`, `B` Privacy Blur, `G+O/L/C/P/F/S` EN/RU chords, instant entity & debounced tx search, non-admin `/admin` stealth — ALL P2 COMPLETE!)** ✅ **Completed & Verified**.
   - **v1.15.0 — Android Interactive Spotlight Tour (`SpotlightTour`, `SpotlightTargetRegistry`, `SpotlightTourOverlay`, `BlendMode.Clear` cutout, `profiles.tour_completed_at` sync + offline flush, Settings Replay + P0 tooltip sign fix)** ✅ **Completed & Verified**.
   - **v1.16.0 — Android Predictive Back (Android 14–16) & Haptics (`enableOnBackInvokedCallback="true"`, `PredictiveBackFrame` + unit tests, `PredictiveBackContainer`, API-gated `StrataHaptics` across nav/shell/Quick Add + gestural QA)** ✅ **Completed & Verified**.
+  - **v1.17.0 — Android Custom Merchant Auto-Categorization Rules (`MerchantCategoryRule`, `MerchantRuleEngine` + 6 unit tests, priority #0 over history & heuristics in `AccountCategoryMatcher`, `MerchantRulesSection` UI in `:feature:push-capture`, live R8 QA)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -211,6 +212,11 @@
   - Enabled `android:enableOnBackInvokedCallback="true"` in `AndroidManifest.xml`, added `api(libs.androidx.activity.compose)` to `:core:designsystem`, created `PredictiveBackFrame.kt` (+ 5 JVM tests `PredictiveBackTransformsTest.kt`), `PredictiveBackContainer.kt` (`PredictiveBackHandler` with edge-aware scale/shift/corner-radius/scrim), and API-gated `StrataHaptics.kt` (`TAB_SWITCH`, `KEYPAD_TAP`, `SWAP`, `CONFIRM`, `TOGGLE_ON`, `TOGGLE_OFF`, `REJECT`).
   - Wired Predictive Back & Haptics across `LiquidPillBottomBar`, `MainShellScreen` (5 full-screen overlays + `BackHandler` to Overview + Privacy Blur + Dashboard Layout + Draft Confirm + Soft Delete/Undo), and `ReceiptQuickAddSheet` (type switch, calculator ops, `=`, transfer swap, validation/split errors, submit confirm); extracted clean helpers to stay under detekt `CyclomaticComplexMethod`.
   - Verified full monorepo gate (`0 vulnerabilities`), Android checks + signed ABI-split R8 APKs (`11600002` `9.8M`, `11600000` `16M`, `11600003` `10M`, `v2=true`, `ZERO_GMS_OK`), and live R8 QA on `pixel-dev-api36` (gestural Android 16 left-edge back from `Settings` → `Overview`, `Ledger` → `Back` → `Overview`, `Privacy Blur` ON/OFF, `Transfer` `Swap accounts` `Main Card ↔ Reserve`, `Calculator` & validation `REJECT`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+- **v1.17.0 — Android Custom Merchant Auto-Categorization Rules (`:feature:push-capture`):**
+  - Added `MerchantCategoryRule.kt` (`MerchantMatchMode`: `CONTAINS`/`STARTS_WITH`/`EXACT`, `MerchantRuleEngine` with `ё → е` normalization, `rawText` fallback, JSON roundtrip/error resilience) + `MerchantRuleEngineTest.kt` (6/6 tests).
+  - Wired rules as priority #0 inside `AccountCategoryMatcher.matchCategoryId` (overriding historical confirmed transactions and built-in heuristics), persisted in `PushCapturePreferencesStore`, applied in `PushCaptureProcessor`, and surfaced category preview in `PushCaptureViewModel.runTester`.
+  - Built `MerchantRulesSection.kt` (rule cards, toggle/edit/delete, `MerchantRuleEditorSheet` with mode pills & active expense/income category picker) in `PushCaptureScreen.kt` + EN/RU strings.
+  - Verified full monorepo gate (`0 vulnerabilities`), Android checks + signed ABI-split R8 APKs (`11700002` `9.9M`, `11700000` `16M`, `11700003` `10M`, `v2=true`, `ZERO_GMS_OK`), and live R8 QA on `pixel-dev-api36` (`COLD 604ms`, rule creation & rendering `VkusVill | Contains | → QA Custom Office`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
 
 ## QA & Testing Stage Requirements
 - **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**

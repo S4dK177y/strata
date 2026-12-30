@@ -71,11 +71,14 @@ fun PushCaptureScreen(onBack: () -> Unit, viewModel: PushCaptureViewModel = hilt
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val categories by viewModel.categories.collectAsStateWithLifecycle()
     val listenerGranted by viewModel.listenerGranted.collectAsStateWithLifecycle()
     val entries by viewModel.inspectorEntries.collectAsStateWithLifecycle()
     val testerFeedback by viewModel.testerFeedback.collectAsStateWithLifecycle()
     var showRuleEditor by remember { mutableStateOf(false) }
     var editingRule by remember { mutableStateOf<CustomPushRule?>(null) }
+    var showMerchantRuleEditor by remember { mutableStateOf(false) }
+    var editingMerchantRule by remember { mutableStateOf<MerchantCategoryRule?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer =
@@ -172,6 +175,23 @@ fun PushCaptureScreen(onBack: () -> Unit, viewModel: PushCaptureViewModel = hilt
                 )
             }
 
+            item(key = "merchant_rules") {
+                MerchantRulesCard(
+                    rules = settings.merchantRules,
+                    categories = categories,
+                    onAddClick = {
+                        editingMerchantRule = null
+                        showMerchantRuleEditor = true
+                    },
+                    onEditClick = { rule ->
+                        editingMerchantRule = rule
+                        showMerchantRuleEditor = true
+                    },
+                    onToggle = viewModel::toggleMerchantRule,
+                    onDelete = viewModel::deleteMerchantRule
+                )
+            }
+
             item(key = "inspector_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -247,6 +267,22 @@ fun PushCaptureScreen(onBack: () -> Unit, viewModel: PushCaptureViewModel = hilt
                 viewModel.saveCustomRule(rule)
                 showRuleEditor = false
                 editingRule = null
+            }
+        )
+    }
+
+    if (showMerchantRuleEditor) {
+        MerchantRuleEditorSheet(
+            initialRule = editingMerchantRule,
+            categories = categories,
+            onDismiss = {
+                showMerchantRuleEditor = false
+                editingMerchantRule = null
+            },
+            onSave = { rule ->
+                viewModel.saveMerchantRule(rule)
+                showMerchantRuleEditor = false
+                editingMerchantRule = null
             }
         )
     }

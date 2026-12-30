@@ -199,13 +199,16 @@ constructor(
                 currency = parsed.currency,
                 accounts = matchableAccounts
             )
+        val merchantRules = pushPreferencesStore.snapshot().merchantRules
         val matchedCategoryId =
             AccountCategoryMatcher.matchCategoryId(
                 type = parsed.type,
                 merchant = parsed.merchant,
                 categories = categories,
                 recentTransactions = recentTxs,
-                categoryHints = categoryHints
+                categoryHints = categoryHints,
+                merchantRules = merchantRules,
+                rawText = "$title $text"
             )
         val matchedCategoryName = categories.firstOrNull { it.id == matchedCategoryId }?.name
 

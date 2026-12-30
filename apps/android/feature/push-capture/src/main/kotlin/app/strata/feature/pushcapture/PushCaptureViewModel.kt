@@ -5,6 +5,9 @@ import android.content.Context
 import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.strata.core.data.toFinance
+import app.strata.core.database.StrataDatabase
+import app.strata.core.finance.FinanceCategory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -12,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -31,7 +35,8 @@ constructor(
     @param:ApplicationContext private val context: Context,
     private val pushPreferencesStore: PushCapturePreferencesStore,
     private val inspectorBuffer: PushInspectorBuffer,
-    private val processor: PushCaptureProcessor
+    private val processor: PushCaptureProcessor,
+    private val database: StrataDatabase
 ) : ViewModel() {
     val settings: StateFlow<PushCaptureSettings> =
         pushPreferencesStore.settings.stateIn(
@@ -39,6 +44,15 @@ constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = PushCaptureSettings()
         )
+
+    val categories: StateFlow<List<FinanceCategory>> =
+        database.categoryDao().observeActive()
+            .map { entities -> entities.map { it.toFinance() } }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = emptyList()
+            )
 
     val inspectorEntries: StateFlow<List<InspectedNotification>> = inspectorBuffer.entries
 
@@ -78,6 +92,18 @@ constructor(
 
     fun deleteCustomRule(ruleId: String) {
         viewModelScope.launch { pushPreferencesStore.removeCustomRule(ruleId) }
+    }
+
+    fun saveMerchantRule(rule: MerchantCategoryRule) {
+        viewModelScope.launch { pushPreferencesStore.upsertMerchantRule(rule) }
+    }
+
+    fun toggleMerchantRule(ruleId: String, enabled: Boolean) {
+        viewModelScope.launch { pushPreferencesStore.toggleMerchantRule(ruleId, enabled) }
+    }
+
+    fun deleteMerchantRule(ruleId: String) {
+        viewModelScope.launch { pushPreferencesStore.removeMerchantRule(ruleId) }
     }
 
     fun clearInspector() {
@@ -132,9 +158,25 @@ constructor(
                                     if (tx.merchant.isNotBlank()) add(tx.merchant)
                                     tx.last4?.let { add("••$it") }
                                 }.joinToString(" · ")
+                            val catEntities = database.categoryDao().getActive()
+                            val catList = catEntities.map { it.toFinance() }
+                            val catHints = catEntities.associate { it.id to it.hint }
+                            val recentTxs = database.transactionDao().getActive().take(250).map { it.toFinance() }
+                            val matchedCatId =
+                                AccountCategoryMatcher.matchCategoryId(
+                                    type = tx.type,
+                                    merchant = tx.merchant,
+                                    categories = catList,
+                                    recentTransactions = recentTxs,
+                                    categoryHints = catHints,
+                                    merchantRules = pushPreferencesStore.snapshot().merchantRules,
+                                    rawText = "$title $text"
+                                )
+                            val matchedCatName = catList.firstOrNull { it.id == matchedCatId }?.name
                             PushTesterFeedback(
                                 status = InspectorEntryStatus.PARSED_DRAFT,
-                                summary = summary
+                                summary = summary,
+                                categoryName = matchedCatName
                             )
                         }
                     }

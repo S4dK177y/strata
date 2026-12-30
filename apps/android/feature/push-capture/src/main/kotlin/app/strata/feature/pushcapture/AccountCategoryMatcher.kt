@@ -54,7 +54,9 @@ object AccountCategoryMatcher {
         merchant: String,
         categories: List<FinanceCategory>,
         recentTransactions: List<FinanceTransaction>,
-        categoryHints: Map<String, String?> = emptyMap()
+        categoryHints: Map<String, String?> = emptyMap(),
+        merchantRules: List<MerchantCategoryRule> = emptyList(),
+        rawText: String = ""
     ): String? {
         val expectedKind =
             when (type) {
@@ -65,6 +67,14 @@ object AccountCategoryMatcher {
         val scopedCategories = categories.filter { it.kind == expectedKind }
         if (scopedCategories.isEmpty()) return null
         val allowedIds = scopedCategories.map { it.id }.toSet()
+
+        // 0. Custom user merchant auto-categorization rules (highest priority)
+        MerchantRuleEngine.matchCategoryId(
+            rules = merchantRules,
+            merchant = merchant,
+            rawText = rawText,
+            allowedCategoryIds = allowedIds
+        )?.let { return it }
 
         val normMerchant = BankNotificationParser.normalizeMerchant(merchant)
 

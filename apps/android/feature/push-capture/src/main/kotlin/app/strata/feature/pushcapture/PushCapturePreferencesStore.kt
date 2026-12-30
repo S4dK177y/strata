@@ -23,7 +23,8 @@ data class PushCaptureSettings(
     val autoCaptureEnabled: Boolean = true,
     val notifyOnDraft: Boolean = true,
     val customPackages: Set<String> = emptySet(),
-    val customRules: List<CustomPushRule> = emptyList()
+    val customRules: List<CustomPushRule> = emptyList(),
+    val merchantRules: List<MerchantCategoryRule> = emptyList()
 )
 
 @Singleton
@@ -36,7 +37,8 @@ constructor(@param:ApplicationContext private val context: Context) {
                 autoCaptureEnabled = prefs[KEY_ENABLED] ?: true,
                 notifyOnDraft = prefs[KEY_NOTIFY_DRAFT] ?: true,
                 customPackages = prefs[KEY_CUSTOM_PACKAGES].orEmpty(),
-                customRules = CustomRuleEngine.decodeRules(prefs[KEY_CUSTOM_RULES])
+                customRules = CustomRuleEngine.decodeRules(prefs[KEY_CUSTOM_RULES]),
+                merchantRules = MerchantRuleEngine.decodeRules(prefs[KEY_MERCHANT_RULES])
             )
         }
 
@@ -95,10 +97,41 @@ constructor(@param:ApplicationContext private val context: Context) {
         }
     }
 
+    suspend fun upsertMerchantRule(rule: MerchantCategoryRule) {
+        context.pushCaptureDataStore.edit { prefs ->
+            val current = MerchantRuleEngine.decodeRules(prefs[KEY_MERCHANT_RULES]).toMutableList()
+            val idx = current.indexOfFirst { it.id == rule.id }
+            if (idx >= 0) {
+                current[idx] = rule
+            } else {
+                current.add(rule)
+            }
+            prefs[KEY_MERCHANT_RULES] = MerchantRuleEngine.encodeRules(current)
+        }
+    }
+
+    suspend fun toggleMerchantRule(ruleId: String, enabled: Boolean) {
+        context.pushCaptureDataStore.edit { prefs ->
+            val updated =
+                MerchantRuleEngine.decodeRules(prefs[KEY_MERCHANT_RULES]).map { rule ->
+                    if (rule.id == ruleId) rule.copy(enabled = enabled) else rule
+                }
+            prefs[KEY_MERCHANT_RULES] = MerchantRuleEngine.encodeRules(updated)
+        }
+    }
+
+    suspend fun removeMerchantRule(ruleId: String) {
+        context.pushCaptureDataStore.edit { prefs ->
+            val updated = MerchantRuleEngine.decodeRules(prefs[KEY_MERCHANT_RULES]).filterNot { it.id == ruleId }
+            prefs[KEY_MERCHANT_RULES] = MerchantRuleEngine.encodeRules(updated)
+        }
+    }
+
     private companion object {
         val KEY_ENABLED = booleanPreferencesKey("auto_capture_enabled")
         val KEY_NOTIFY_DRAFT = booleanPreferencesKey("notify_on_draft")
         val KEY_CUSTOM_PACKAGES = stringSetPreferencesKey("custom_bank_packages")
         val KEY_CUSTOM_RULES = stringPreferencesKey("custom_push_rules_json")
+        val KEY_MERCHANT_RULES = stringPreferencesKey("custom_merchant_category_rules_json")
     }
 }
