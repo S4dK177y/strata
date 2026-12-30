@@ -62,6 +62,7 @@ constructor(
 
     @Volatile
     private var pendingDashboardLayout: List<String>? = null
+    private var pendingTourCompletedAt: String? = null
     private val _gateState = MutableStateFlow<AuthGateState>(AuthGateState.Loading)
     val gateState: StateFlow<AuthGateState> = _gateState.asStateFlow()
 
@@ -257,6 +258,26 @@ constructor(
         }
     }
 
+    suspend fun markTourCompleted(completedAtIso: String = java.time.Instant.now().toString()): Result<Unit> {
+        val current = cachedProfileDao.get()
+        if (current != null) {
+            val optimistic = current.copy(tourCompletedAt = completedAtIso)
+            cachedProfileDao.upsert(optimistic)
+            if (_gateState.value is AuthGateState.Authenticated) {
+                _gateState.value = AuthGateState.Authenticated(optimistic)
+            }
+        }
+        pendingTourCompletedAt = completedAtIso
+        return runCatching {
+            val updated = apiClient.patchMe(ProfilePatchRequestDto(tourCompletedAt = completedAtIso)).toCachedEntity()
+            pendingTourCompletedAt = null
+            cachedProfileDao.upsert(updated)
+            if (_gateState.value is AuthGateState.Authenticated) {
+                _gateState.value = AuthGateState.Authenticated(updated)
+            }
+        }
+    }
+
     suspend fun refreshGateQuietly() {
         val fallbackEmail = sessionCoordinator.getCurrentSession()?.email
         refreshGateFromServer(fallbackEmail = fallbackEmail, hasCached = true)
@@ -268,6 +289,7 @@ constructor(
             goTrueClient.signOutLocal(session.accessToken)
         }
         pendingDashboardLayout = null
+        pendingTourCompletedAt = null
         sessionCoordinator.clearSession()
         DeltaSyncWorker.cancelAll(appContext)
         SmartRemindersWorker.cancelAll(appContext)
@@ -285,11 +307,19 @@ constructor(
                     pendingDashboardLayout = null
                 }
             }
+            val pendingTourAt = pendingTourCompletedAt
+            if (pendingTourAt != null) {
+                runCatching {
+                    apiClient.patchMe(ProfilePatchRequestDto(tourCompletedAt = pendingTourAt))
+                    pendingTourCompletedAt = null
+                }
+            }
             val me = apiClient.getMe()
             val cached = me.toCachedEntity()
             val previous = cachedProfileDao.get()
             if (previous != null && previous.id != cached.id) {
                 pendingDashboardLayout = null
+                pendingTourCompletedAt = null
                 syncEngine.clearAllUserLocalData()
             }
             cachedProfileDao.upsert(cached)

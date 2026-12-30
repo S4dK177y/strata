@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+## [1.15.0] — Android Interactive Spotlight Tour (`tour_completed_at` Sync Parity)
+### Added
+- **Конечный автомат тура (`SpotlightTour.kt` + `SpotlightTourTest`):** 5 шагов (`HERO_BALANCE`, `PRIVACY_BLUR`, `QUICK_ADD`, `CAPITAL_TAB`, `SETTINGS_PUSH`), чистые переходы `start`/`next`/`previous`/`finish` и автозапуск `shouldAutoStart` при `tour_completed_at == null`.
+- **Синхронизация `profiles.tour_completed_at` (`AuthRepository.markTourCompleted`, `MainViewModel.completeSpotlightTour`):** оптимистичное сохранение в Room `cached_profile` и `PATCH /api/v1/me` с отложенной доотправкой при офлайне.
+- **Compose Spotlight-оверлей (`SpotlightTourOverlay.kt` + `SpotlightTargetRegistry.kt` + EN/RU строки):** тёмный scrim с вырезом `BlendMode.Clear` и акцентной рамкой, позиционирование тултипа сверху/снизу под `360dp`, блокировка фоновых тапов, `BackHandler`, счётчик `1 / 5`, кнопки `Пропустить`/`Назад`/`Далее`/`Готово`, а также кнопка **«Повторить обзорный тур»** в `SettingsScreen`.
+
+### Changed
+- **Сквозное QA `v1.15.0`:** монорепозиторный гейт (`Version sync OK: v1.15.0`, `build:tokens`, `typecheck`, `lint`, `test`, `next build`, `npm audit` `0 vulnerabilities`), Android `ktlintCheck` / `detekt` / `testDebugUnitTest` / `lintDebug` / `assembleDebug` / подписанные ABI-split R8 APK (`11500002` `9.8M` / `11500000` `16M` / `11500003` `10M`, `v2=true`, `ZERO_GMS_OK`), живое R8 QA на `pixel-dev-api36` (`COLD 738ms`, автозапуск `1/5`, проход `1/5 → 2/5 → 3/5 → Back → 4/5 → 5/5 → Done`, реальная запись `profiles.tour_completed_at` в Supabase, повторный запуск из Настроек `1/5 → Skip`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+
+### Fixed
+- **P0 `SpotlightTourOverlay.kt`:** исправлен приоритет унарного минуса в расчёте `offsetY` для нижних таргетов (`.coerceAtMost(-112.dp)` выполнялся до `-` и уводил тултип шагов `3/5` и `4/5` вниз за экран) — заменено на `coerceIn(minBottomPx, maxOffsetPx)` и убран двойной `statusBarsPadding`/`navigationBarsPadding`.
+- **Detekt:** вынесены `SpotlightTargetRegistry.kt` и `SpotlightAutoStartEffect`, объединены `setBiometricEnabled` + `setLockTimeoutSeconds` в `MainViewModel.updateAppLockOptions`.
+
 ## [1.14.0] — Web Keyboard Shortcuts & Command Palette (`Cmd/Ctrl + K`)
 ### Added
 - **Чистый движок поиска и аккордов (`command-matcher.ts` + `command-palette.test.ts`):** нормализация `ё → е`, многотокенный поиск по названию/подзаголовку/ключам, фильтр редактируемых полей (`input`/`textarea`/`select`/`contentEditable`) и RU/EN физические коды клавиш для `G`-аккордов (`O`/`L`/`C`/`P`/`F`/`S`).

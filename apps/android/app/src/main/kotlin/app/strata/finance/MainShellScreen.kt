@@ -75,6 +75,8 @@ import app.strata.core.model.AppReleaseInfo
 import app.strata.core.model.DashboardLayoutOrder
 import app.strata.core.model.DashboardSectionId
 import app.strata.core.model.QuickAddPreset
+import app.strata.core.model.SpotlightStepId
+import app.strata.core.model.SpotlightTourState
 import app.strata.core.model.ThemeMode
 import app.strata.core.model.UpdateCheckState
 import app.strata.core.network.StoryFeedItemDto
@@ -159,6 +161,7 @@ fun MainShellScreen(
     onOverviewPeriodModeChange: (OverviewPeriodMode) -> Unit = {},
     onShiftOverviewPeriod: (Int) -> Unit = {},
     onUpdateDashboardLayout: (List<DashboardSectionId>, ((Result<Unit>) -> Unit)?) -> Unit = { _, _ -> },
+    onCompleteTour: () -> Unit = {},
     openDraftsToken: Int = 0,
     operationsViewModel: OperationsViewModel = hiltViewModel(),
     capitalViewModel: CapitalViewModel = hiltViewModel(),
@@ -178,6 +181,17 @@ fun MainShellScreen(
     var activeStory by remember { mutableStateOf<StoryFeedItemDto?>(null) }
     var showWrapped by remember { mutableStateOf(false) }
     val toastState = rememberStrataToastState()
+    val spotlightRegistry = rememberSpotlightTargetRegistry()
+    var tourState by remember { mutableStateOf(SpotlightTourState()) }
+
+    SpotlightAutoStartEffect(
+        userId = snapshot.userId,
+        tourCompletedAt = snapshot.tourCompletedAt,
+        isOverviewTab = selectedTab == StrataNavTab.OVERVIEW,
+        noOverlayOpen = !showSettings && !showPushCapture && !showAdmin && !showWrapped && activeStory == null,
+        tourState = tourState,
+        onStart = { tourState = tourState.start() }
+    )
 
     androidx.compose.runtime.LaunchedEffect(snapshot.userId) {
         if (snapshot.userId.isNotBlank()) {
@@ -348,6 +362,11 @@ fun MainShellScreen(
                         showSettings = false
                         showPushCapture = true
                     },
+                    onReplayTour = {
+                        showSettings = false
+                        selectedTab = StrataNavTab.OVERVIEW
+                        tourState = tourState.start()
+                    },
                     onOpenAdmin = {
                         if (snapshot.role == "admin") {
                             showSettings = false
@@ -414,6 +433,8 @@ fun MainShellScreen(
                     onTogglePrivacy = { onPrivacyBlurChange(!preferences.privacyBlur) },
                     onSyncClick = { onSyncNow(showSyncToast) },
                     onSettingsClick = { showSettings = true },
+                    privacyModifier = Modifier.spotlightTarget(SpotlightStepId.PRIVACY_BLUR, spotlightRegistry),
+                    settingsModifier = Modifier.spotlightTarget(SpotlightStepId.SETTINGS_PUSH, spotlightRegistry),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                 )
 
@@ -439,6 +460,10 @@ fun MainShellScreen(
                                 onShiftPeriod = onShiftOverviewPeriod,
                                 onOpenSettings = { showSettings = true },
                                 onOpenCapital = { selectedTab = StrataNavTab.CAPITAL },
+                                heroModifier = Modifier.spotlightTarget(
+                                    SpotlightStepId.HERO_BALANCE,
+                                    spotlightRegistry
+                                ),
                                 onUpdateDashboardLayout = { order, isReset ->
                                     if (isReset) {
                                         toastState.show(layoutResetMsg, StrataToastKind.SUCCESS)
@@ -696,6 +721,8 @@ fun MainShellScreen(
                 onTabSelected = { selectedTab = it },
                 onQuickAddClick = { quickAddTarget = QuickAddTarget.New() },
                 quickAddContentDescription = stringResource(R.string.quick_add_title),
+                quickAddModifier = Modifier.spotlightTarget(SpotlightStepId.QUICK_ADD, spotlightRegistry),
+                capitalTabModifier = Modifier.spotlightTarget(SpotlightStepId.CAPITAL_TAB, spotlightRegistry),
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
 
@@ -704,6 +731,25 @@ fun MainShellScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 116.dp, start = 16.dp, end = 16.dp)
+            )
+
+            SpotlightTourOverlay(
+                state = tourState,
+                registry = spotlightRegistry,
+                onNext = {
+                    val nextState = tourState.next()
+                    tourState = nextState
+                    if (!nextState.active) onCompleteTour()
+                },
+                onPrevious = { tourState = tourState.previous() },
+                onSkip = {
+                    tourState = tourState.finish()
+                    onCompleteTour()
+                },
+                onDone = {
+                    tourState = tourState.finish()
+                    onCompleteTour()
+                }
             )
         }
     }
@@ -769,7 +815,9 @@ private fun ShellTopBar(
     onTogglePrivacy: () -> Unit,
     onSyncClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    privacyModifier: Modifier = Modifier,
+    settingsModifier: Modifier = Modifier
 ) {
     val colors = StrataTheme.colors
     Row(
@@ -820,14 +868,14 @@ private fun ShellTopBar(
                     }
                 }
             }
-            IconButton(onClick = onTogglePrivacy) {
+            IconButton(onClick = onTogglePrivacy, modifier = privacyModifier) {
                 Icon(
                     imageVector = if (privacyBlur) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                     contentDescription = stringResource(R.string.settings_privacy_blur),
                     tint = if (privacyBlur) colors.accentBrand else colors.textSecondary
                 )
             }
-            IconButton(onClick = onSettingsClick) {
+            IconButton(onClick = onSettingsClick, modifier = settingsModifier) {
                 Icon(
                     imageVector = Icons.Rounded.Settings,
                     contentDescription = stringResource(R.string.settings_title),
@@ -845,14 +893,15 @@ private fun HeroSummaryCard(
     locale: AppLocale,
     pendingCount: Int,
     onOpenSettings: () -> Unit = {},
-    onOpenCapital: () -> Unit = {}
+    onOpenCapital: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val colors = StrataTheme.colors
     val stops = StrataTokens.accent(accent.toTokenKey(), colors.isDark).heroGradientStops.map { Color(it) }
     val gradient = Brush.linearGradient(colors = stops)
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = colors.bgSurface,
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
@@ -1072,6 +1121,7 @@ private fun OverviewTabContent(
     onShiftPeriod: (Int) -> Unit,
     onOpenSettings: () -> Unit = {},
     onOpenCapital: () -> Unit = {},
+    heroModifier: Modifier = Modifier,
     onUpdateDashboardLayout: (List<DashboardSectionId>, Boolean) -> Unit = { _, _ -> },
     onCategoryClick: (String) -> Unit
 ) {
@@ -1100,7 +1150,8 @@ private fun OverviewTabContent(
                 locale = locale,
                 pendingCount = pendingMutationsCount,
                 onOpenSettings = onOpenSettings,
-                onOpenCapital = onOpenCapital
+                onOpenCapital = onOpenCapital,
+                modifier = heroModifier
             )
         }
         item(key = "overview_layout_toolbar") {

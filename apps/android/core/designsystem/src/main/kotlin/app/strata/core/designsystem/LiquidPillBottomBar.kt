@@ -46,7 +46,9 @@ fun LiquidPillBottomBar(
     onTabSelected: (StrataNavTab) -> Unit,
     onQuickAddClick: () -> Unit,
     quickAddContentDescription: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    quickAddModifier: Modifier = Modifier,
+    capitalTabModifier: Modifier = Modifier
 ) {
     val colors = StrataTheme.colors
     val slotIndex =
@@ -123,7 +125,7 @@ fun LiquidPillBottomBar(
                     ) {
                         Box(
                             modifier =
-                            Modifier
+                            quickAddModifier
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .background(
@@ -146,7 +148,7 @@ fun LiquidPillBottomBar(
                         label = labels[StrataNavTab.CAPITAL].orEmpty(),
                         selected = selectedTab == StrataNavTab.CAPITAL,
                         onClick = { onTabSelected(StrataNavTab.CAPITAL) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).then(capitalTabModifier)
                     )
                     NavBarTabItem(
                         tab = StrataNavTab.PLANS,

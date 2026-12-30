@@ -218,4 +218,22 @@
     <string name="reminders_quiet_hours">Quiet hours</string>
     <string name="reminders_check_now">Check reminders now</string>
     <string name="reminders_checked_toast">Checking local reminders…</string>
+
+    <!-- Spotlight Tour -->
+    <string name="tour_step_counter">%1$d / %2$d</string>
+    <string name="tour_skip">Skip</string>
+    <string name="tour_back">Back</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_done">Done</string>
+    <string name="tour_replay_button">Replay onboarding tour</string>
+    <string name="tour_hero_title">Net Worth &amp; Safe-to-Spend</string>
+    <string name="tour_hero_body">Track total Net Worth, Safe-to-Spend, and credit card grace coverage right from Overview.</string>
+    <string name="tour_privacy_title">Privacy Blur &amp; FLAG_SECURE</string>
+    <string name="tour_privacy_body">One tap masks every amount across the app and blocks screenshots and recents previews.</string>
+    <string name="tour_quick_add_title">Instant Quick Add</string>
+    <string name="tour_quick_add_body">Tap + anytime to record expenses, income, transfers, splits, or debts with an inline calculator.</string>
+    <string name="tour_capital_title">Accounts &amp; budgets</string>
+    <string name="tour_capital_body">Manage debit, savings, deposits, multi-currency balances, and monthly category limits here.</string>
+    <string name="tour_settings_title">Security &amp; Push auto-capture</string>
+    <string name="tour_settings_body">Open Settings to enable 2FA, App Lock, encrypted backups, smart reminders, and bank push parsing.</string>
 </resources>

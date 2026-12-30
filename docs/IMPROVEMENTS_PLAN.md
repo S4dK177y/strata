@@ -116,7 +116,7 @@
 
 ## P3 — На будущее / Nice-to-Have
 
-### 15. `[ ]` `[Android]` Интерактивный Spotlight Tour на Android
+### 15. `[x]` `[Android]` Интерактивный Spotlight Tour на Android *(выпущено в `v1.15.0`)*
 - Пошаговое онбординг-подсвечивание ключевых элементов Обзора (`Privacy Blur`, `+`, `Капитал`, `Настройки → Автоперехват пушей`) с сохранением `profiles.tour_completed_at` (паритет с Web).
 
 ### 16. `[ ]` `[Android]` Предиктивный `Back` (Android 14–16) и тактильные Haptics

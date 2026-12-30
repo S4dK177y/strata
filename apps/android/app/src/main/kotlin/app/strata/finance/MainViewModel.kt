@@ -79,6 +79,7 @@ data class OverviewSnapshot(
     val role: String = "user",
     val aal: String = "aal1",
     val mfaEnabled: Boolean = false,
+    val tourCompletedAt: String? = null,
     val wrappedSettings: WrappedSettingsDto = WrappedSettingsDto(),
     val displayName: String = "",
     val email: String? = null,
@@ -280,6 +281,12 @@ constructor(
         }
     }
 
+    fun completeSpotlightTour() {
+        viewModelScope.launch {
+            authRepository.markTourCompleted()
+        }
+    }
+
     fun setCustomServerUrl(url: String) {
         viewModelScope.launch { preferencesStore.setCustomServerUrl(url) }
     }
@@ -378,12 +385,11 @@ constructor(
         viewModelScope.launch { appLockManager.enableWithPin(pin, biometricEnabled) }
     }
 
-    fun setBiometricEnabled(enabled: Boolean) {
-        viewModelScope.launch { appLockManager.setBiometricEnabled(enabled) }
-    }
-
-    fun setLockTimeoutSeconds(seconds: Int) {
-        viewModelScope.launch { appLockManager.setTimeoutSeconds(seconds) }
+    fun updateAppLockOptions(biometricEnabled: Boolean? = null, timeoutSeconds: Int? = null) {
+        viewModelScope.launch {
+            biometricEnabled?.let { appLockManager.setBiometricEnabled(it) }
+            timeoutSeconds?.let { appLockManager.setTimeoutSeconds(it) }
+        }
     }
 
     fun disableAppLock() {
@@ -545,6 +551,7 @@ private fun buildOverviewSnapshot(
         role = profile?.role ?: "user",
         aal = profile?.aal ?: "aal1",
         mfaEnabled = profile?.mfaEnabled ?: false,
+        tourCompletedAt = profile?.tourCompletedAt,
         wrappedSettings = wrapped ?: WrappedSettingsDto(),
         displayName = profile?.displayName.orEmpty(),
         email = profile?.email,

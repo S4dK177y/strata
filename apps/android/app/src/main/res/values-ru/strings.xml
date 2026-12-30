@@ -218,4 +218,22 @@
     <string name="reminders_quiet_hours">Тихие часы</string>
     <string name="reminders_check_now">Проверить сейчас</string>
     <string name="reminders_checked_toast">Проверяю локальные напоминания…</string>
+
+    <!-- Spotlight Tour -->
+    <string name="tour_step_counter">%1$d / %2$d</string>
+    <string name="tour_skip">Пропустить</string>
+    <string name="tour_back">Назад</string>
+    <string name="tour_next">Далее</string>
+    <string name="tour_done">Готово</string>
+    <string name="tour_replay_button">Повторить обзорный тур</string>
+    <string name="tour_hero_title">Капитал и Safe-to-Spend</string>
+    <string name="tour_hero_body">Следите за чистым капиталом, свободным остатком и покрытием кредиток прямо на Обзоре.</string>
+    <string name="tour_privacy_title">Privacy Blur и FLAG_SECURE</string>
+    <string name="tour_privacy_body">Одно нажатие скрывает все суммы и блокирует скриншоты и превью в списке приложений.</string>
+    <string name="tour_quick_add_title">Быстрый ввод операции</string>
+    <string name="tour_quick_add_body">Нажмите + в любой момент, чтобы внести расход, доход, перевод, сплит или долг с калькулятором.</string>
+    <string name="tour_capital_title">Счета и бюджеты</string>
+    <string name="tour_capital_body">Управляйте картами, копилками, мультивалютностью и лимитами категорий на вкладке «Капитал».</string>
+    <string name="tour_settings_title">Защита и автоперехват пушей</string>
+    <string name="tour_settings_body">В Настройках доступны App Lock, бэкапы, умные напоминания и локальный парсинг банковских пушей.</string>
 </resources>

@@ -196,8 +196,8 @@ class MainActivity : AppCompatActivity() {
                                         applyLocale(locale)
                                     },
                                     onEnableAppLock = viewModel::enableAppLock,
-                                    onSetBiometricEnabled = viewModel::setBiometricEnabled,
-                                    onSetLockTimeout = viewModel::setLockTimeoutSeconds,
+                                    onSetBiometricEnabled = { viewModel.updateAppLockOptions(biometricEnabled = it) },
+                                    onSetLockTimeout = { viewModel.updateAppLockOptions(timeoutSeconds = it) },
                                     onDisableAppLock = viewModel::disableAppLock,
                                     onLockNow = viewModel::lockNow,
                                     onCustomServerUrlSave = viewModel::setCustomServerUrl,
@@ -210,6 +210,7 @@ class MainActivity : AppCompatActivity() {
                                     onOverviewPeriodModeChange = viewModel::setOverviewPeriodMode,
                                     onShiftOverviewPeriod = viewModel::shiftOverviewPeriod,
                                     onUpdateDashboardLayout = viewModel::updateDashboardLayout,
+                                    onCompleteTour = viewModel::completeSpotlightTour,
                                     openDraftsToken = openDraftsToken
                                 )
                             }

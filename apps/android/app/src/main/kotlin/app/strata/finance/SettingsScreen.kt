@@ -122,6 +122,7 @@ fun SettingsScreen(
     onShareFile: (File, String) -> Unit,
     onOpenPushCapture: () -> Unit,
     onOpenAdmin: () -> Unit,
+    onReplayTour: () -> Unit = {},
     onToast: (String, Boolean) -> Unit,
     onSignOut: () -> Unit,
     securityViewModel: AccountSecurityViewModel = hiltViewModel()
@@ -544,6 +545,17 @@ fun SettingsScreen(
                         onCheckUpdates = onCheckUpdates,
                         onDownloadUpdate = onDownloadUpdate,
                         onInstallApk = onInstallApk
+                    )
+                }
+            }
+
+            // 8.5 Replay Spotlight Tour
+            item(key = "replay_tour") {
+                FrostedGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    StrataSecondaryButton(
+                        text = stringResource(R.string.tour_replay_button),
+                        onClick = onReplayTour,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }

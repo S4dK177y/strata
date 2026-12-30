@@ -46,6 +46,7 @@
   - **v1.12.0 — Cashflow Forecast 30/90 Days (`Web ⇄ Android`: `forecast.ts` + `CashflowForecastEngine.kt`, recurring/credit/promo-expiry savings interest projection, cash-gap detector, Recharts/Compose `Canvas` charts, Privacy Blur & 5-tab `/plans`)** ✅ **Completed & Verified**.
   - **v1.13.0 — Android Local Room DB Encryption (`net.zetetic:sqlcipher-android:4.22.0` 16 KB page-size + `DatabaseKeyManager` wrapped in `AndroidKeyStore` + safe one-time `SqlCipherMigration` with live `v1.12.0 → v1.13.0` upgrade verification)** ✅ **Completed & Verified**.
   - **v1.14.0 — Web Keyboard Shortcuts & Command Palette (`Cmd/Ctrl + K`, `?`, `B` Privacy Blur, `G+O/L/C/P/F/S` EN/RU chords, instant entity & debounced tx search, non-admin `/admin` stealth — ALL P2 COMPLETE!)** ✅ **Completed & Verified**.
+  - **v1.15.0 — Android Interactive Spotlight Tour (`SpotlightTour`, `SpotlightTargetRegistry`, `SpotlightTourOverlay`, `BlendMode.Clear` cutout, `profiles.tour_completed_at` sync + offline flush, Settings Replay + P0 tooltip sign fix)** ✅ **Completed & Verified**.
 
 ## Completed
 - Architecture, DB schema, UX navigation, Expressive Neobank visual style, and brand **Strata** approved.
@@ -201,6 +202,10 @@
 - **v1.14.0 — Web Keyboard Shortcuts & Command Palette (`Cmd/Ctrl + K`):**
   - Added pure matcher & RU/EN chord resolver (`apps/web/src/lib/command-palette/command-matcher.ts` + `tests/command-palette.test.ts`), exposed live reference data from `QuickAddProvider`, built native `<dialog>` `CommandPalette` (ARIA `combobox`/`listbox`/`option`, actions/navigation/accounts/categories/goals/debts/debounced `transactions?search=`, non-admin `/admin` stealth, `B` Privacy Blur, `G+O/L/C/P/F/S` chords, `?` help), wired Desktop `⌘K` & Mobile `Search` triggers in `AppShell`, and added EN/RU copy.
   - Verified full monorepo gate (`version:sync -- --check`, `typecheck`, `lint` `0` errors, `test`, `next build`, `npm audit` `0 vulnerabilities`) and Playwright E2E `7/7` (`v114-command-palette.spec.ts`, `core-user-journey.spec.ts`, `public-and-auth-gates.spec.ts`).
+- **v1.15.0 — Android Interactive Spotlight Tour (`profiles.tour_completed_at` sync):**
+  - Added 5-step pure state machine (`SpotlightTour.kt` + `SpotlightTourTest`), `SpotlightTargetRegistry.kt`, `SpotlightTourOverlay.kt` (`BlendMode.Clear` cutout, accent border, `BackHandler`, smart top/bottom placement, `SpotlightAutoStartEffect`), `AuthRepository.markTourCompleted()` with optimistic Room cache + offline pending flush, `MainViewModel.completeSpotlightTour()`, `SettingsScreen` **Replay onboarding tour** button, and EN/RU strings.
+  - Fixed P0 tooltip offset sign bug caught during live R8 QA (unary `-` precedence pushed bottom-bar tooltips off-screen on steps `3/5` & `4/5`) and 3 `:app:detekt` violations (`SpotlightTargetRegistry.kt`, `SpotlightAutoStartEffect`, `MainViewModel.updateAppLockOptions`).
+  - Verified full monorepo gate (`0 vulnerabilities`), Android checks + signed ABI-split R8 APKs (`11500002` `9.8M`, `11500000` `16M`, `11500003` `10M`, `v2=true`, `ZERO_GMS_OK`), and live R8 QA on `pixel-dev-api36` (`COLD 738ms`, `1/5 → 2/5 → 3/5 → Back → 4/5 → 5/5 → Done`, Supabase `tour_completed_at` persisted non-null, Replay `1/5 → Skip`, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
 
 ## QA & Testing Stage Requirements
 - **Real-world QA engineer workflow (mandatory on EVERY feature, stage, and PR — not only PR 8.5):**
