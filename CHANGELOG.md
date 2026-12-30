@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.16.0] — Android Predictive Back (Android 14–16) & Haptics
+### Added
+- **Predictive Back примитив (`PredictiveBackFrame.kt`, `PredictiveBackContainer.kt` + `PredictiveBackTransformsTest`):** `android:enableOnBackInvokedCallback="true"` в `AndroidManifest.xml`, чистая функция масштабирования/смещения/скругления/затемнения (`scale 1.0 → 0.92`, edge-aware `translationX`, `cornerRadius 0 → 28dp`, `scrimAlpha 0.38 → 0`) и `PredictiveBackContainer` на `androidx.activity.compose.PredictiveBackHandler` для полноэкранных оверлеев (`Settings`, `PushCapture`, `Admin`, `Stories`, `Wrapped`).
+- **Централизованный `StrataHaptics` (`StrataHaptics.kt`):** API-gated обёртка над `HapticFeedbackConstants` (`TAB_SWITCH`, `KEYPAD_TAP`, `SWAP`, `CONFIRM`, `TOGGLE_ON`, `TOGGLE_OFF`, `REJECT`) с фоллбэками для API 29–33, уважающая системные настройки тактильного отклика.
+- **Интеграция тактильного отклика и навигации Back:** `LiquidPillBottomBar` (вкладки и `+`), `MainShellScreen` (`BackHandler` возврата на Обзор, `Privacy Blur`, `Order`/`Reset` макета, подтверждение черновиков, удаление/отмена), `ReceiptQuickAddSheet` (калькулятор, `=`, `Swap` перевода, смена типа, валидация и сохранение).
+
+### Changed
+- **Сквозное QA `v1.16.0`:** монорепозиторный гейт (`Version sync OK: v1.16.0`, `build:tokens`, `typecheck`, `lint`, `test`, `next build`, `npm audit` `0 vulnerabilities`), Android `ktlintCheck` / `detekt` / `testDebugUnitTest` (включая `PredictiveBackTransformsTest` 5/5) / `lintDebug` / `assembleDebug` / подписанные ABI-split R8 APK (`11600002` `9.8M` / `11600000` `16M` / `11600003` `10M`, `v2=true`, `ZERO_GMS_OK`), живое R8 QA на `pixel-dev-api36` (настоящий жест Android 16 Predictive Back слева из `Settings` → `Overview`, `Ledger` → `Back` → `Overview`, `Privacy Blur` ON/OFF, `Transfer` → `Swap accounts` `Main Card ↔ Reserve`, `Calculator` & валидация `Add operation` с пустой суммой, `LOGCAT_APP_ERRORS=0`, `TOTAL_LEFTOVERS 0`).
+
 ## [1.15.0] — Android Interactive Spotlight Tour (`tour_completed_at` Sync Parity)
 ### Added
 - **Конечный автомат тура (`SpotlightTour.kt` + `SpotlightTourTest`):** 5 шагов (`HERO_BALANCE`, `PRIVACY_BLUR`, `QUICK_ADD`, `CAPITAL_TAB`, `SETTINGS_PUSH`), чистые переходы `start`/`next`/`previous`/`finish` и автозапуск `shouldAutoStart` при `tour_completed_at == null`.

@@ -59,12 +59,15 @@ import app.strata.core.designsystem.AmountText
 import app.strata.core.designsystem.AuroraBackground
 import app.strata.core.designsystem.LiquidPillBottomBar
 import app.strata.core.designsystem.MoneyFormatter
+import app.strata.core.designsystem.PredictiveBackContainer
+import app.strata.core.designsystem.StrataHapticType
 import app.strata.core.designsystem.StrataNavTab
 import app.strata.core.designsystem.StrataPrimaryButton
 import app.strata.core.designsystem.StrataTextField
 import app.strata.core.designsystem.StrataTheme
 import app.strata.core.designsystem.StrataToastHost
 import app.strata.core.designsystem.StrataToastKind
+import app.strata.core.designsystem.rememberStrataHaptics
 import app.strata.core.designsystem.rememberStrataToastState
 import app.strata.core.designsystem.toTokenKey
 import app.strata.core.finance.AmountCalculator
@@ -181,6 +184,7 @@ fun MainShellScreen(
     var activeStory by remember { mutableStateOf<StoryFeedItemDto?>(null) }
     var showWrapped by remember { mutableStateOf(false) }
     val toastState = rememberStrataToastState()
+    val haptics = rememberStrataHaptics()
     val spotlightRegistry = rememberSpotlightTargetRegistry()
     var tourState by remember { mutableStateOf(SpotlightTourState()) }
 
@@ -264,12 +268,14 @@ fun MainShellScreen(
         )
 
     fun triggerSoftDelete(tx: FinanceTransaction) {
+        haptics.perform(StrataHapticType.TOGGLE_OFF)
         operationsViewModel.softDelete(tx.id) {
             toastState.show(
                 text = deletedMsg,
                 kind = StrataToastKind.INFO,
                 actionLabel = undoLabel,
                 onAction = {
+                    haptics.perform(StrataHapticType.CONFIRM)
                     operationsViewModel.undoLastDelete {
                         toastState.show(restoredMsg, StrataToastKind.SUCCESS)
                     }
@@ -295,10 +301,11 @@ fun MainShellScreen(
             showPushCapture = false
             showSettings = true
         }
-        BackHandler(onBack = backToSettings)
-        AuroraBackground {
-            Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-                PushCaptureScreen(onBack = backToSettings)
+        PredictiveBackContainer(onDismiss = backToSettings) {
+            AuroraBackground {
+                Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                    PushCaptureScreen(onBack = backToSettings)
+                }
             }
         }
         return
@@ -309,78 +316,80 @@ fun MainShellScreen(
             showAdmin = false
             showSettings = true
         }
-        BackHandler(onBack = backToSettings)
-        AuroraBackground {
-            Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-                AdminScreen(
-                    isAdmin = true,
-                    aal = snapshot.aal,
-                    onBack = backToSettings,
-                    onOpenSecurity = backToSettings
-                )
+        PredictiveBackContainer(onDismiss = backToSettings) {
+            AuroraBackground {
+                Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                    AdminScreen(
+                        isAdmin = true,
+                        aal = snapshot.aal,
+                        onBack = backToSettings,
+                        onOpenSecurity = backToSettings
+                    )
+                }
             }
         }
         return
     }
 
     if (showSettings) {
-        BackHandler { showSettings = false }
-        AuroraBackground {
-            Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-                SettingsScreen(
-                    snapshot = snapshot,
-                    preferences = preferences,
-                    currentLocale = currentLocale,
-                    primaryAbi = primaryAbi,
-                    appLockSettings = appLockSettings,
-                    updateState = updateState,
-                    needsNotificationPermission = needsNotificationPermission,
-                    onBack = { showSettings = false },
-                    onThemeModeChange = onThemeModeChange,
-                    onAccentChange = onAccentChange,
-                    onPrivacyBlurChange = onPrivacyBlurChange,
-                    onBackgroundSyncEnabledChange = onBackgroundSyncEnabledChange,
-                    onBackgroundSyncWifiOnlyChange = onBackgroundSyncWifiOnlyChange,
-                    onBackgroundSyncIntervalChange = onBackgroundSyncIntervalChange,
-                    onUpdateSmartReminders = onUpdateSmartReminders,
-                    onLocaleChange = onLocaleChange,
-                    onEnableAppLock = onEnableAppLock,
-                    onSetBiometricEnabled = onSetBiometricEnabled,
-                    onSetLockTimeout = onSetLockTimeout,
-                    onDisableAppLock = onDisableAppLock,
-                    onLockNow = {
-                        showSettings = false
-                        onLockNow()
-                    },
-                    onCustomServerUrlSave = onCustomServerUrlSave,
-                    onRequestNotificationPermission = onRequestNotificationPermission,
-                    onCheckUpdates = onCheckUpdates,
-                    onDownloadUpdate = onDownloadUpdate,
-                    onInstallApk = onInstallApk,
-                    onShareFile = onShareFile,
-                    onOpenPushCapture = {
-                        showSettings = false
-                        showPushCapture = true
-                    },
-                    onReplayTour = {
-                        showSettings = false
-                        selectedTab = StrataNavTab.OVERVIEW
-                        tourState = tourState.start()
-                    },
-                    onOpenAdmin = {
-                        if (snapshot.role == "admin") {
+        PredictiveBackContainer(onDismiss = { showSettings = false }) {
+            AuroraBackground {
+                Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                    SettingsScreen(
+                        snapshot = snapshot,
+                        preferences = preferences,
+                        currentLocale = currentLocale,
+                        primaryAbi = primaryAbi,
+                        appLockSettings = appLockSettings,
+                        updateState = updateState,
+                        needsNotificationPermission = needsNotificationPermission,
+                        onBack = { showSettings = false },
+                        onThemeModeChange = onThemeModeChange,
+                        onAccentChange = onAccentChange,
+                        onPrivacyBlurChange = onPrivacyBlurChange,
+                        onBackgroundSyncEnabledChange = onBackgroundSyncEnabledChange,
+                        onBackgroundSyncWifiOnlyChange = onBackgroundSyncWifiOnlyChange,
+                        onBackgroundSyncIntervalChange = onBackgroundSyncIntervalChange,
+                        onUpdateSmartReminders = onUpdateSmartReminders,
+                        onLocaleChange = onLocaleChange,
+                        onEnableAppLock = onEnableAppLock,
+                        onSetBiometricEnabled = onSetBiometricEnabled,
+                        onSetLockTimeout = onSetLockTimeout,
+                        onDisableAppLock = onDisableAppLock,
+                        onLockNow = {
                             showSettings = false
-                            showAdmin = true
+                            onLockNow()
+                        },
+                        onCustomServerUrlSave = onCustomServerUrlSave,
+                        onRequestNotificationPermission = onRequestNotificationPermission,
+                        onCheckUpdates = onCheckUpdates,
+                        onDownloadUpdate = onDownloadUpdate,
+                        onInstallApk = onInstallApk,
+                        onShareFile = onShareFile,
+                        onOpenPushCapture = {
+                            showSettings = false
+                            showPushCapture = true
+                        },
+                        onReplayTour = {
+                            showSettings = false
+                            selectedTab = StrataNavTab.OVERVIEW
+                            tourState = tourState.start()
+                        },
+                        onOpenAdmin = {
+                            if (snapshot.role == "admin") {
+                                showSettings = false
+                                showAdmin = true
+                            }
+                        },
+                        onToast = { msg, ok ->
+                            toastState.show(msg, if (ok) StrataToastKind.SUCCESS else StrataToastKind.ERROR)
+                        },
+                        onSignOut = {
+                            showSettings = false
+                            onSignOut()
                         }
-                    },
-                    onToast = { msg, ok ->
-                        toastState.show(msg, if (ok) StrataToastKind.SUCCESS else StrataToastKind.ERROR)
-                    },
-                    onSignOut = {
-                        showSettings = false
-                        onSignOut()
-                    }
-                )
+                    )
+                }
             }
         }
         return
@@ -388,38 +397,47 @@ fun MainShellScreen(
 
     val openStory = activeStory
     if (openStory != null) {
-        StoryPlayerOverlay(
-            story = openStory,
-            locale = currentLocale,
-            onClose = { activeStory = null },
-            onInternalRoute = { route ->
-                handleStoryRoute(
-                    route = route,
-                    onOpenWrapped = { showWrapped = true },
-                    onSelectTab = { selectedTab = it },
-                    onOpenSettings = { showSettings = true }
-                )
-            }
-        )
+        PredictiveBackContainer(onDismiss = { activeStory = null }) {
+            StoryPlayerOverlay(
+                story = openStory,
+                locale = currentLocale,
+                onClose = { activeStory = null },
+                onInternalRoute = { route ->
+                    handleStoryRoute(
+                        route = route,
+                        onOpenWrapped = { showWrapped = true },
+                        onSelectTab = { selectedTab = it },
+                        onOpenSettings = { showSettings = true }
+                    )
+                }
+            )
+        }
         return
     }
 
     val wrappedReport = storiesState.wrappedReport
     if (showWrapped && wrappedReport != null) {
-        YearlyWrappedOverlay(
-            report = wrappedReport,
-            availableYears = storiesState.availableYears,
-            currency = storiesState.baseCurrency,
-            accent = preferences.accentPalette,
-            locale = currentLocale,
-            wrappedSettings = storiesState.wrappedSettings,
-            onSelectYear = storiesViewModel::selectWrappedYear,
-            onSaveCoefficients = storiesViewModel::saveWrappedCoefficients,
-            onRenderShare = storiesViewModel::renderShareCard,
-            onShareFile = { file -> onShareFile(file, "image/png") },
-            onClose = { showWrapped = false }
-        )
+        PredictiveBackContainer(onDismiss = { showWrapped = false }) {
+            YearlyWrappedOverlay(
+                report = wrappedReport,
+                availableYears = storiesState.availableYears,
+                currency = storiesState.baseCurrency,
+                accent = preferences.accentPalette,
+                locale = currentLocale,
+                wrappedSettings = storiesState.wrappedSettings,
+                onSelectYear = storiesViewModel::selectWrappedYear,
+                onSaveCoefficients = storiesViewModel::saveWrappedCoefficients,
+                onRenderShare = storiesViewModel::renderShareCard,
+                onShareFile = { file -> onShareFile(file, "image/png") },
+                onClose = { showWrapped = false }
+            )
+        }
         return
+    }
+
+    BackHandler(enabled = selectedTab != StrataNavTab.OVERVIEW && !tourState.active) {
+        haptics.perform(StrataHapticType.TAB_SWITCH)
+        selectedTab = StrataNavTab.OVERVIEW
     }
 
     AuroraBackground {
@@ -430,7 +448,11 @@ fun MainShellScreen(
                     privacyBlur = preferences.privacyBlur,
                     syncState = syncState,
                     pendingCount = pendingMutationsCount,
-                    onTogglePrivacy = { onPrivacyBlurChange(!preferences.privacyBlur) },
+                    onTogglePrivacy = {
+                        val next = !preferences.privacyBlur
+                        haptics.perform(toggleHaptic(next))
+                        onPrivacyBlurChange(next)
+                    },
                     onSyncClick = { onSyncNow(showSyncToast) },
                     onSettingsClick = { showSettings = true },
                     privacyModifier = Modifier.spotlightTarget(SpotlightStepId.PRIVACY_BLUR, spotlightRegistry),
@@ -465,6 +487,7 @@ fun MainShellScreen(
                                     spotlightRegistry
                                 ),
                                 onUpdateDashboardLayout = { order, isReset ->
+                                    haptics.perform(layoutHaptic(isReset))
                                     if (isReset) {
                                         toastState.show(layoutResetMsg, StrataToastKind.SUCCESS)
                                     }
@@ -510,7 +533,10 @@ fun MainShellScreen(
                                             toastState.show(draftNeedsAccountMsg, StrataToastKind.INFO)
                                             quickAddTarget = QuickAddTarget.Edit(missingAccTx)
                                         },
-                                        onConfirmed = { toastState.show(confirmedMsg, StrataToastKind.SUCCESS) }
+                                        onConfirmed = {
+                                            haptics.perform(StrataHapticType.CONFIRM)
+                                            toastState.show(confirmedMsg, StrataToastKind.SUCCESS)
+                                        }
                                     )
                                 },
                                 onSoftDelete = ::triggerSoftDelete,
@@ -805,6 +831,12 @@ fun MainShellScreen(
         )
     }
 }
+
+private fun toggleHaptic(enabled: Boolean): StrataHapticType =
+    if (enabled) StrataHapticType.TOGGLE_ON else StrataHapticType.TOGGLE_OFF
+
+private fun layoutHaptic(isReset: Boolean): StrataHapticType =
+    if (isReset) StrataHapticType.CONFIRM else StrataHapticType.TAB_SWITCH
 
 @Composable
 private fun ShellTopBar(

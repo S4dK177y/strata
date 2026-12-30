@@ -80,11 +80,14 @@ import androidx.compose.ui.unit.sp
 import app.strata.core.data.TransactionDraftInput
 import app.strata.core.designsystem.AmountText
 import app.strata.core.designsystem.MoneyFormatter
+import app.strata.core.designsystem.StrataHapticType
+import app.strata.core.designsystem.StrataHaptics
 import app.strata.core.designsystem.StrataPrimaryButton
 import app.strata.core.designsystem.StrataSecondaryButton
 import app.strata.core.designsystem.StrataSegmentedPill
 import app.strata.core.designsystem.StrataTextField
 import app.strata.core.designsystem.StrataTheme
+import app.strata.core.designsystem.rememberStrataHaptics
 import app.strata.core.finance.AccountSelection
 import app.strata.core.finance.AmountCalculator
 import app.strata.core.finance.DebtDirection
@@ -358,6 +361,7 @@ fun ReceiptQuickAddSheet(
     }
     var swapRotationTarget by remember { mutableFloatStateOf(0f) }
     var activeDialog by remember { mutableStateOf<QuickAddDialogKind?>(null) }
+    val haptics = rememberStrataHaptics()
 
     val meta = transactionTypeMeta(form.txType)
     val activeCurrency = form.accountFromId?.let { accountCurrencies[it] } ?: baseCurrency
@@ -390,7 +394,10 @@ fun ReceiptQuickAddSheet(
                 )
             )
         when (validation) {
-            is QuickAddValidationResult.Invalid -> form = form.copy(validationError = validation.error)
+            is QuickAddValidationResult.Invalid -> {
+                haptics.perform(StrataHapticType.REJECT)
+                form = form.copy(validationError = validation.error)
+            }
             is QuickAddValidationResult.Valid -> {
                 val occurredIso =
                     LocalDateTime.of(form.selectedDate, form.selectedTime)
@@ -406,6 +413,7 @@ fun ReceiptQuickAddSheet(
                         isSplitActive -> {
                             val summary = computeSplitRowsSummary(form.splitRows, validation.amountMinor)
                             if (!summary.matched) {
+                                haptics.perform(StrataHapticType.REJECT)
                                 form = form.copy(splitError = true)
                                 return
                             }
@@ -414,6 +422,7 @@ fun ReceiptQuickAddSheet(
                         isEditing && form.hadExistingSplits -> emptyList()
                         else -> null
                     }
+                haptics.perform(StrataHapticType.CONFIRM)
                 onSubmit(
                     editingTx?.id,
                     TransactionDraftInput(
@@ -461,7 +470,9 @@ fun ReceiptQuickAddSheet(
                 isEditing = isEditing,
                 activeCurrency = activeCurrency,
                 locale = locale,
-                onTypeSelect = { next -> form = applyTypeChange(form, next, selectableAccounts, categories, debts) },
+                onTypeSelect = { next ->
+                    form = applyTypeChangeWithHaptic(haptics, form, next, selectableAccounts, categories, debts)
+                },
                 onToggleExtended = { form = form.copy(showExtendedTypes = !form.showExtendedTypes) },
                 onAmountChange = { raw ->
                     val clean = QuickAddFormLogic.sanitizeAmountInput(raw)
@@ -482,20 +493,10 @@ fun ReceiptQuickAddSheet(
                 },
                 onToggleCalc = { form = form.copy(showCalc = !form.showCalc) },
                 onAppendOperator = { op ->
+                    haptics.perform(StrataHapticType.KEYPAD_TAP)
                     form = form.copy(amountInput = QuickAddFormLogic.appendOperator(form.amountInput, op))
                 },
-                onEvaluate = {
-                    val evaluated = AmountCalculator.evaluateAmountExpression(form.amountInput)
-                    form =
-                        if (evaluated != null) {
-                            form.copy(
-                                amountInput = QuickAddFormLogic.minorToEditableInput(evaluated),
-                                validationError = null
-                            )
-                        } else {
-                            form.copy(validationError = QuickAddValidationError.INVALID_AMOUNT)
-                        }
-                },
+                onEvaluate = { form = evaluateAmountWithHaptic(haptics, form) },
                 onDeleteClick = { activeDialog = QuickAddDialogKind.DELETE_CONFIRM }
             )
 
@@ -517,6 +518,7 @@ fun ReceiptQuickAddSheet(
                             onPickFrom = { activeDialog = QuickAddDialogKind.ACCOUNT_FROM },
                             onPickTo = { activeDialog = QuickAddDialogKind.ACCOUNT_TO },
                             onSwap = {
+                                haptics.perform(StrataHapticType.SWAP)
                                 form =
                                     form.copy(
                                         accountFromId = form.accountToId,
@@ -611,6 +613,32 @@ fun ReceiptQuickAddSheet(
             editingTx?.let(onDelete)
         }
     )
+}
+
+private fun applyTypeChangeWithHaptic(
+    haptics: StrataHaptics,
+    form: QuickAddFormState,
+    next: TransactionType,
+    accounts: List<FinanceAccount>,
+    categories: List<FinanceCategory>,
+    debts: List<FinanceDebt>
+): QuickAddFormState {
+    if (next != form.txType) haptics.perform(StrataHapticType.TAB_SWITCH)
+    return applyTypeChange(form, next, accounts, categories, debts)
+}
+
+private fun evaluateAmountWithHaptic(haptics: StrataHaptics, form: QuickAddFormState): QuickAddFormState {
+    val evaluated = AmountCalculator.evaluateAmountExpression(form.amountInput)
+    return if (evaluated != null) {
+        haptics.perform(StrataHapticType.CONFIRM)
+        form.copy(
+            amountInput = QuickAddFormLogic.minorToEditableInput(evaluated),
+            validationError = null
+        )
+    } else {
+        haptics.perform(StrataHapticType.REJECT)
+        form.copy(validationError = QuickAddValidationError.INVALID_AMOUNT)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

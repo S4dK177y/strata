@@ -51,6 +51,7 @@ fun LiquidPillBottomBar(
     capitalTabModifier: Modifier = Modifier
 ) {
     val colors = StrataTheme.colors
+    val haptics = rememberStrataHaptics()
     val slotIndex =
         when (selectedTab) {
             StrataNavTab.OVERVIEW -> 0
@@ -109,14 +110,24 @@ fun LiquidPillBottomBar(
                         tab = StrataNavTab.OVERVIEW,
                         label = labels[StrataNavTab.OVERVIEW].orEmpty(),
                         selected = selectedTab == StrataNavTab.OVERVIEW,
-                        onClick = { onTabSelected(StrataNavTab.OVERVIEW) },
+                        onClick = {
+                            if (selectedTab != StrataNavTab.OVERVIEW) {
+                                haptics.perform(StrataHapticType.TAB_SWITCH)
+                                onTabSelected(StrataNavTab.OVERVIEW)
+                            }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     NavBarTabItem(
                         tab = StrataNavTab.OPERATIONS,
                         label = labels[StrataNavTab.OPERATIONS].orEmpty(),
                         selected = selectedTab == StrataNavTab.OPERATIONS,
-                        onClick = { onTabSelected(StrataNavTab.OPERATIONS) },
+                        onClick = {
+                            if (selectedTab != StrataNavTab.OPERATIONS) {
+                                haptics.perform(StrataHapticType.TAB_SWITCH)
+                                onTabSelected(StrataNavTab.OPERATIONS)
+                            }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     Box(
@@ -132,7 +143,10 @@ fun LiquidPillBottomBar(
                                     Brush.linearGradient(
                                         colors = listOf(colors.accentBrand, colors.accentSecondary)
                                     )
-                                ).clickable(onClick = onQuickAddClick),
+                                ).clickable {
+                                    haptics.perform(StrataHapticType.KEYPAD_TAP)
+                                    onQuickAddClick()
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -147,14 +161,24 @@ fun LiquidPillBottomBar(
                         tab = StrataNavTab.CAPITAL,
                         label = labels[StrataNavTab.CAPITAL].orEmpty(),
                         selected = selectedTab == StrataNavTab.CAPITAL,
-                        onClick = { onTabSelected(StrataNavTab.CAPITAL) },
+                        onClick = {
+                            if (selectedTab != StrataNavTab.CAPITAL) {
+                                haptics.perform(StrataHapticType.TAB_SWITCH)
+                                onTabSelected(StrataNavTab.CAPITAL)
+                            }
+                        },
                         modifier = Modifier.weight(1f).then(capitalTabModifier)
                     )
                     NavBarTabItem(
                         tab = StrataNavTab.PLANS,
                         label = labels[StrataNavTab.PLANS].orEmpty(),
                         selected = selectedTab == StrataNavTab.PLANS,
-                        onClick = { onTabSelected(StrataNavTab.PLANS) },
+                        onClick = {
+                            if (selectedTab != StrataNavTab.PLANS) {
+                                haptics.perform(StrataHapticType.TAB_SWITCH)
+                                onTabSelected(StrataNavTab.PLANS)
+                            }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
